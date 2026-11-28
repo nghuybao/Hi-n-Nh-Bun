@@ -72,7 +72,7 @@
       if (steps.length) steps.forEach((s) => out.push({ key: t.id + ':' + s.id, task: t, step: s, est: s.est }));
       else {
         let est = t.spent > 0 ? Math.max(10, round5(t.est - t.spent)) : t.est;
-      if (shrink?.[t.id]) est = Math.min(est, shrink[t.id]);
+      if (shrink?.[t.id]) { est = Math.min(est, shrink[t.id]); }
         out.push({ key: t.id, task: t, step: null, est });
       }
     });
@@ -131,8 +131,8 @@
       if (t.deadline === date) return 'Có hạn trong hôm nay';
       if (!prev && deep && (t.priority === 'ui' || t.priority === 'i')) return t.diff === 'hard' ? 'Việc khó và quan trọng nhất, làm khi đầu óc còn tỉnh' : 'Việc quan trọng làm trước, khi năng lượng còn cao';
       if (prev && prev.task.id === t.id) return 'Làm tiếp bước kế của cùng một việc';
-    if (prev?.task.load === 'light' && deep) return 'Quay lại việc cần tập trung sau quãng nhẹ';
-      if (prev && prev.task.cat !== t.cat) return 'Đổi lĩnh vực để đỡ nhàm';
+      if (prev?.task.load === 'light' && deep) { return 'Quay lại việc cần tập trung sau quãng nhẹ'; }
+      if (prev && prev.task.cat !== t.cat) { return 'Đổi lĩnh vực để đỡ nhàm'; }
       if (t.priority === 'ui') return 'Gấp và quan trọng';
       return deep ? 'Việc cần tập trung' : 'Việc nhẹ, làm nhanh gọn';
     }

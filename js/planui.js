@@ -286,7 +286,7 @@
       if (sc) sc.innerHTML = scopeLine(f, h);
       if (gs) gs.textContent = `Bun đoán: ${h.cat} · ${B.LOADS[h.load]}`;
       if (dod) dod.placeholder = h.scope;
-    } else if (el.name === 'est') { if (+el.value >= 5) { f.est = Math.round(+el.value); const sc = $('#panel .f-scope'); if (sc) sc.innerHTML = scopeLine(f, formHints(f)); $$('#panel .task-form [data-dur]').forEach((b) => b.classList.toggle('on', +b.dataset.dur === f.est)); el.classList.add('on'); } }
+    } else if (el.name === 'est') { if (+el.value >= 5) { f.est = Math.round(+el.value); const sc = $('#panel .f-scope'); if (sc) { sc.innerHTML = scopeLine(f, formHints(f)); } $$('#panel .task-form [data-dur]').forEach((b) => b.classList.toggle('on', +b.dataset.dur === f.est)); el.classList.add('on'); } }
     else if (el.name === 'catNew') f.cat = el.value.trim() || null;
     else if (el.name === 'split') f.split = el.checked;
     else if (['deadline', 'prefTime', 'dod', 'notes'].includes(el.name)) f[el.name] = el.value;

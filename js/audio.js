@@ -280,7 +280,7 @@
       if (x === 'fav') { const i = a.favs.indexOf(id); if (i >= 0) { a.favs.splice(i, 1); } else { a.favs.push(id); } B.store.save(); return render(); }
       if (x === 'prev') return preview(id);
       if (x === 'stopprev') { stopPreview(); return render(); }
-      if (x === 'use') { stopPreview(); a.trackId = id; B.store.save(); if (a.enabled && level('music') > 0) void playMusic(id).then(render).catch(() => { B.ui.toast('Không thể phát nhạc này.', { icon: 'x' }); render(); }); else render(); return; }
+      if (x === 'use') { stopPreview(); a.trackId = id; B.store.save(); if (a.enabled && level('music') > 0) { void playMusic(id).then(render).catch(() => { B.ui.toast('Không thể phát nhạc này.', { icon: 'x' }); render(); }); } else { render(); } return; }
       if (x === 'del') B.ui.confirm('Xóa tệp nhạc này?', `"${esc(trackOf(id)?.name || '')}" sẽ bị xóa khỏi bộ nhớ trình duyệt. Tệp gốc trên máy bạn không bị ảnh hưởng.`, 'Xóa', true).then(async (ok) => { if (ok) { await removeTrack(id); render(); } });
     });
     modal.body.addEventListener('input', (e) => {
