@@ -90,20 +90,30 @@
     const dt = Math.min(0.12, (t - last) / 1000);
     last = t;
     if (el?.isConnected && !B.S.bun.away) {
-      if (st.target) {
-        const dx = st.target.x - st.x, dy = st.target.y - st.y, d = Math.hypot(dx, dy), sp = (st.run ? 340 : 100) * moodSpeed() * (reduce() ? 5 : 1);
-        if (Math.abs(dx) > 2) st.dir = dx > 0 ? 1 : -1;
-        if (d <= sp * dt) {
-          st.x = st.target.x; st.y = st.target.y;
-          const fn = st.onArrival;
-          stopMoving(); applyTransform();
-          if (fn) fn();
-        } else { st.x += (dx / d) * sp * dt; st.y += (dy / d) * sp * dt; applyTransform(); st.stepAcc = (st.stepAcc || 0) + sp * dt; if (st.stepAcc > (st.run ? 46 : 34)) { st.stepAcc = 0; snd(st.run ? 'run' : 'step'); } }
-      } else if (!st.busy && t > st.until) decide();
-      if (bubble && t < st.bubbleUntil) placeBubble();
-    else if (bubble?.classList.contains('on')) bubble.classList.remove('on');
+      if (st.target) moveFrame(dt);
+      else if (!st.busy && t > st.until) decide();
+      updateBubble(t);
     }
     requestAnimationFrame(frame);
+  }
+  function moveFrame(dt) {
+    const dx = st.target.x - st.x, dy = st.target.y - st.y, distance = Math.hypot(dx, dy), speed = (st.run ? 340 : 100) * moodSpeed() * (reduce() ? 5 : 1);
+    if (Math.abs(dx) > 2) st.dir = dx > 0 ? 1 : -1;
+    if (distance <= speed * dt) return arriveAtTarget();
+    st.x += (dx / distance) * speed * dt; st.y += (dy / distance) * speed * dt;
+    applyTransform();
+    st.stepAcc = (st.stepAcc || 0) + speed * dt;
+    if (st.stepAcc > (st.run ? 46 : 34)) { st.stepAcc = 0; snd(st.run ? 'run' : 'step'); }
+  }
+  function arriveAtTarget() {
+    st.x = st.target.x; st.y = st.target.y;
+    const onArrival = st.onArrival;
+    stopMoving(); applyTransform();
+    if (onArrival) onArrival();
+  }
+  function updateBubble(t) {
+    if (bubble && t < st.bubbleUntil) placeBubble();
+    else if (bubble?.classList.contains('on')) bubble.classList.remove('on');
   }
 
   /* ---------- Kịch bản có thể ngắt ---------- */
@@ -460,17 +470,28 @@
   function onSceneClick(e) {
     if (!el || (B.room?.state.on)) return; // đang sắp xếp phòng thì bấm không làm Bun đi lại
     const fr = e.target.closest?.('.friend');
-    if (fr && B.friends) { B.friends.pet(fr.dataset.id); return B.pets.openMenu(fr.dataset.id); }
+    if (fr && B.friends) return openFriend(fr.dataset.id);
     if (e.target.closest?.('#bun')) return pet();
     const p = B.scene.fromScreen(e.clientX, e.clientY), L = Lay(), w = L.win, d = L.door;
     if (p.x > w.x1 - 30 && p.x < w.x2 + 30 && p.y > w.top - 30 && p.y < w.bot + 30) {
-      B.emit('windowTap');
-      if (!st.busy && st.pose !== 'sleep') { const s = B.scene.spots().window; goTo(s.x, s.y, { onArrival() { setPose('back'); st.until = pnow() + 12000; } }); }
+      tapWindow();
     } else if (p.x > d.x && p.x < d.x + d.w && p.y > d.top && p.y < 545) {
-      if (!st.busy && st.pose !== 'sleep') { const s = B.scene.spots().door; goTo(s.x, s.y, { onArrival() { setPose('sit'); if (cool('doorSay', 60000)) { sayCat('door'); } st.until = pnow() + 8000; } }); }
+      tapDoor();
     } else if (p.y >= 560 && !st.busy && st.pose !== 'sleep') {
       goTo(p.x, Math.max(p.y, L.floor.y1), { onArrival() { st.until = pnow() + 2600; } });
     }
+  }
+  function openFriend(id) { B.friends.pet(id); B.pets.openMenu(id); }
+  function tapWindow() {
+    B.emit('windowTap');
+    if (st.busy || st.pose === 'sleep') return;
+    const spot = B.scene.spots().window;
+    goTo(spot.x, spot.y, { onArrival() { setPose('back'); st.until = pnow() + 12000; } });
+  }
+  function tapDoor() {
+    if (st.busy || st.pose === 'sleep') return;
+    const spot = B.scene.spots().door;
+    goTo(spot.x, spot.y, { onArrival() { setPose('sit'); if (cool('doorSay', 60000)) sayCat('door'); st.until = pnow() + 8000; } });
   }
   function init() {
     bubble = document.getElementById('bubble');
