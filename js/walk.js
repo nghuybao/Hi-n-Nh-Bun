@@ -37,9 +37,10 @@
   }
   function tree(x, y, s, i) {
     const c = i % 2 ? C.leaf1 : C.leaf2;
+    const bloom = C.season === 'spring' ? '<circle cx="-30" cy="-160" r="6" fill="' + C.bloom + '"/><circle cx="22" cy="-140" r="6" fill="' + C.bloom + '"/><circle cx="40" cy="-176" r="5" fill="' + C.bloom + '"/>' : '';
     return `<g transform="translate(${x},${y}) scale(${s})"><rect x="-9" y="-120" width="18" height="120" rx="6" fill="${C.trunk}"/>
       <circle cx="0" cy="-150" r="62" fill="${c}"/><circle cx="-46" cy="-118" r="44" fill="${c}"/><circle cx="48" cy="-122" r="46" fill="${c}"/><circle cx="-12" cy="-186" r="40" fill="${C.leaf1}"/>
-      ${C.season === 'spring' ? `<circle cx="-30" cy="-160" r="6" fill="${C.bloom}"/><circle cx="22" cy="-140" r="6" fill="${C.bloom}"/><circle cx="40" cy="-176" r="5" fill="${C.bloom}"/>` : ''}</g>`;
+      ${bloom}</g>`;
   }
   function flowers(x, y, seed) {
     const cols = ['#F3B6C2', '#F6D36B', '#FFFFFF', '#E58E84', '#B8A6E0'];
@@ -60,8 +61,9 @@
   }
   function lamp(x, y) {
     const lit = C.dark > 0.3;
+    const glow = lit ? '<circle class="wk-glow" cx="0" cy="-208" r="70" fill="url(#wkHalo)"/>' : '';
     return `<g transform="translate(${x},${y})"><rect x="-4" y="-200" width="8" height="200" fill="${C.dim('#4A4A52')}"/><path d="M-18,-200 h36 l-8,-26 h-20Z" fill="${C.dim('#3E3E46')}"/>
-      <circle cx="0" cy="-208" r="9" fill="${lit ? '#FFE7A8' : C.dim('#EDE6D2')}"/>${lit ? '<circle class="wk-glow" cx="0" cy="-208" r="70" fill="url(#wkHalo)"/>' : ''}</g>`;
+      <circle cx="0" cy="-208" r="9" fill="${lit ? '#FFE7A8' : C.dim('#EDE6D2')}"/>${glow}</g>`;
   }
   function pond(x, y) {
     return `<g transform="translate(${x},${y})"><ellipse cx="0" cy="0" rx="190" ry="40" fill="${C.stone}"/><ellipse cx="0" cy="-2" rx="176" ry="32" fill="${C.water}"/>
@@ -92,8 +94,11 @@
     let stars = '';
     if (C.night) for (let i = 0; i < 40; i++) stars += `<circle cx="${(rnd(i) * VW).toFixed(0)}" cy="${(rnd(i + 50) * 320).toFixed(0)}" r="${(0.8 + rnd(i + 99) * 1.4).toFixed(1)}" fill="#fff" class="star" style="animation-delay:${(rnd(i) * 4).toFixed(1)}s"/>`;
     const h = B.time.visualHour(), dp = (h - 5.6) / 13;
+    let celestial = '';
+    if (dp > 0 && dp < 1 && !C.rain) celestial = `<circle cx="${(VW * (0.15 + dp * 0.7)).toFixed(0)}" cy="${(320 - Math.sin(Math.PI * dp) * 220).toFixed(0)}" r="34" fill="#FFEFB0"/>`;
+    else if (C.night && !C.rain) celestial = `<circle cx="${(VW * 0.78).toFixed(0)}" cy="120" r="24" fill="#F6F1DC"/>`;
     $('#wkSky').innerHTML = `<rect width="${VW}" height="800" fill="url(#wkSkyG)"/>${stars}
-      ${dp > 0 && dp < 1 && !C.rain ? `<circle cx="${(VW * (0.15 + dp * 0.7)).toFixed(0)}" cy="${(320 - Math.sin(Math.PI * dp) * 220).toFixed(0)}" r="34" fill="#FFEFB0"/>` : C.night && !C.rain ? `<circle cx="${(VW * 0.78).toFixed(0)}" cy="120" r="24" fill="#F6F1DC"/>` : ''}
+      ${celestial}
       <g class="cloud c1" opacity="${C.rain ? 0.9 : 0.75}"><ellipse cx="${VW * 0.2}" cy="130" rx="80" ry="22" fill="${C.dim('#FFFFFF')}"/><ellipse cx="${VW * 0.2 + 50}" cy="116" rx="50" ry="22" fill="${C.dim('#FFFFFF')}"/></g>
       <g class="cloud c2" opacity="${C.rain ? 0.9 : 0.6}"><ellipse cx="${VW * 0.66}" cy="190" rx="70" ry="18" fill="${C.dim('#FFFFFF')}"/></g>`;
     $('#wkSkyG').innerHTML = `<stop offset="0" stop-color="${C.top}"/><stop offset=".75" stop-color="${C.bot}"/>`;
@@ -212,10 +217,17 @@
     st.visited[p.x] = 1;
     st.spots.push(p.name);
     say(p.say, p.ms + 400);
-    snd(p.act === 'look' && p.kind === 'pond' ? 'duck' : p.act === 'sniff' ? 'sniff' : p.act === 'chase' ? 'bark' : 'happy');
+    let sound = 'happy';
+    if (p.act === 'look' && p.kind === 'pond') sound = 'duck';
+    else if (p.act === 'sniff') sound = 'sniff';
+    else if (p.act === 'chase') sound = 'bark';
+    snd(sound);
     if (p.act === 'chase') { st.mode = 'run'; st.until = pnow() + p.ms; setMove('run'); const bf = $('#wkBfly'); if (bf) { bf.classList.add('fly'); } return; }
     st.mode = 'stop'; st.until = pnow() + (reduce() ? 900 : p.ms); setMove('stop');
-    setPose(p.act === 'sniff' ? 'eat' : p.act === 'rest' || p.act === 'look' ? 'sit' : 'stand');
+    let pose = 'stand';
+    if (p.act === 'sniff') pose = 'eat';
+    else if (p.act === 'rest' || p.act === 'look') pose = 'sit';
+    setPose(pose);
     if (p.act === 'play') { const bun = $('#wkBun .bun-inner'); if (bun && !reduce()) { bun.classList.remove('jump'); void bun.getBoundingClientRect(); bun.style.setProperty('--jumps', 3); bun.classList.add('jump'); } snd('squeak'); }
     if (p.kind === 'fountain') st.ending = true;
   }
@@ -272,7 +284,10 @@
     requestAnimationFrame(() => ov.classList.add('on'));
     document.body.classList.add('is-walking');
     const s = B.S.bun.stats;
-    setTimeout(() => say(s.hunger < 50 ? 'Tớ hơi đói, mình đi chậm thôi nha.' : c.recent ? 'Lại được đi dạo nữa! Vui quá!' : 'Đi dạo thôi! Gâu!', 3200), 500);
+    let greeting = 'Đi dạo thôi! Gâu!';
+    if (s.hunger < 50) greeting = 'Tớ hơi đói, mình đi chậm thôi nha.';
+    else if (c.recent) greeting = 'Lại được đi dạo nữa! Vui quá!';
+    setTimeout(() => say(greeting, 3200), 500);
     snd('bark');
     if (B.audio) B.audio.setScene('outdoor');
     st.last = pnow();
@@ -292,10 +307,13 @@
     B.bun.welcome(4 * 3600000);
     const meters = Math.round(st.dist * M_PER_UNIT), d = r.delta, sign = (n) => (n > 0 ? '+' + n : String(n));
     const time = secs >= 60 ? `${Math.floor(secs / 60)} phút ${secs % 60} giây` : `${secs} giây`;
-    B.ui.modal({ title: why === 'end' ? 'Đi hết một vòng công viên!' : 'Về nhà rồi!', cls: 'small', html: `<div class="hello">${A.avatar(B.S.bun.outfit)}<div><p>Bun đi được khoảng <b>${meters} m</b> trong ${time}${st.spots.length ? ` và ghé ${st.spots.length} chỗ` : ''}.</p>${st.spots.length ? `<p class="hint" style="margin:0">${st.spots.map((spot) => esc(spot)).join(' · ')}</p>` : ''}</div></div>
+    const stops = st.spots.length ? ` và ghé ${st.spots.length} chỗ` : '';
+    const stopList = st.spots.length ? `<p class="hint" style="margin:0">${st.spots.map((spot) => esc(spot)).join(' · ')}</p>` : '';
+    const recentNote = r.recent ? '<p class="hint">Bun vừa đi dạo trong 2 giờ qua nên lần này lợi ích chỉ còn một nửa. Nghỉ một lúc rồi đi tiếp sẽ tốt hơn.</p>' : '';
+    const thirstNote = d.thirst <= -6 ? '<p class="hint">Bun hơi khát sau buổi đi dạo, nhớ cho Bun uống nước nhé.</p>' : '';
+    B.ui.modal({ title: why === 'end' ? 'Đi hết một vòng công viên!' : 'Về nhà rồi!', cls: 'small', html: `<div class="hello">${A.avatar(B.S.bun.outfit)}<div><p>Bun đi được khoảng <b>${meters} m</b> trong ${time}${stops}.</p>${stopList}</div></div>
       <div class="sum-grid"><div class="card"><b>${sign(d.joy)}</b><span>Niềm vui</span></div><div class="card"><b>${sign(d.energy)}</b><span>Năng lượng</span></div><div class="card"><b>${sign(d.stress)}</b><span>Căng thẳng</span></div></div>
-      ${r.recent ? '<p class="hint">Bun vừa đi dạo trong 2 giờ qua nên lần này lợi ích chỉ còn một nửa. Nghỉ một lúc rồi đi tiếp sẽ tốt hơn.</p>' : ''}
-      ${d.thirst <= -6 ? '<p class="hint">Bun hơi khát sau buổi đi dạo, nhớ cho Bun uống nước nhé.</p>' : ''}
+      ${recentNote}${thirstNote}
       <div class="row end"><button class="btn primary" data-close data-autofocus>Vào nhà thôi</button></div>` });
   }
   function init() {
