@@ -206,7 +206,10 @@
     const left = B.focus.remaining(), task = f.taskId && B.tasks.get(f.taskId);
     if (bar.hidden) { bar.hidden = false; bar.innerHTML = `${ic('timer')}<b></b><span></span><button data-stopfocus>Dừng</button>`; renderActions(); }
     bar.querySelector('b').textContent = U.fmtClock(left);
-    bar.querySelector('span').textContent = f.kind === 'break' ? 'Đang nghỉ giữa giờ' : task ? task.title : 'Đang ngồi cùng Bun';
+    let title = 'Đang ngồi cùng Bun';
+    if (f.kind === 'break') title = 'Đang nghỉ giữa giờ';
+    else if (task) title = task.title;
+    bar.querySelector('span').textContent = title;
     bar.classList.toggle('is-break', f.kind === 'break');
     document.title = `${U.fmtClock(left)} · Hiên Nhà Bun`;
     if (B.focusui) B.focusui.tickClock();
@@ -222,8 +225,12 @@
     if (tab === 'house') {
       html += '<div class="house-list">' + B.HOUSE.map((h) => {
         const cur = h.level === S.house.level, own = h.level <= S.house.level, next = h.level === S.house.level + 1;
+        let action = '';
+        if (cur) action = '<span class="tags"><span>Đang ở</span></span>';
+        else if (next) action = `<button class="btn primary sm price-btn" data-upgrade>${ic('coin')}${h.price}</button>`;
+        else if (!own) action = `<span class="hint" style="margin:0">${h.price} xu</span>`;
         return `<div class="house-row ${cur ? 'cur' : ''} ${!own && !next ? 'future' : ''}">${A.houseThumb(h.level)}<div><strong>Cấp ${h.level}: ${h.name}</strong><small>${h.desc}</small></div>
-          ${cur ? '<span class="tags"><span>Đang ở</span></span>' : own ? '' : next ? `<button class="btn primary sm price-btn" data-upgrade>${ic('coin')}${h.price}</button>` : `<span class="hint" style="margin:0">${h.price} xu</span>`}</div>`;
+          ${action}</div>`;
       }).join('') + '</div>';
       return html;
     }
@@ -304,6 +311,9 @@
   function openProfile() {
     const S = B.S, st = S.bun.stats, bond = B.bond(S.bun.bondXp), c = S.bun.counters, limit = B.DIFF[S.settings.difficulty].limitH, mood = B.mood();
     const moodText = { happy: 'Đang rất vui', ok: 'Bình yên', needy: 'Đang đói hoặc khát', sad: 'Hơi buồn, muốn được chơi cùng', sleepy: 'Buồn ngủ' }[mood];
+    let careMessage = 'Chế độ Thong thả: Bun luôn ở đây chờ bạn.';
+    if (B.rest.activeAt(B.now())) careMessage = 'Bà đang trông Bun, mọi chỉ số được giữ ổn định.';
+    else if (limit) careMessage = `Lần chăm sóc gần nhất: ${U.fmtAway(B.now() - S.lastCareAt)} trước. Nếu vắng quá ${limit} giờ, Bun sẽ về quê ở với ông bà.`;
     const m = modal({ title: 'Hồ sơ của Bun', cls: 'wide', html: `<div class="profile"><div>${A.portrait(S.bun.outfit, 'sit', mood === 'sad' ? 'sad' : 'happy')}</div><div>
       <label class="hint" for="bunName" style="margin:0 0 4px;display:block">Tên gọi</label><input type="text" id="bunName" maxlength="16" value="${esc(S.bun.name)}">
       <p style="margin-top:8px">Đời thứ ${S.bun.gen} · ngày thứ ${B.gen.daysTogether()} bên nhau · ${moodText}</p>
@@ -312,7 +322,7 @@
       <div class="kv">${STAT_DEFS.map((d) => `<span style="color:${d[3]};display:grid">${ic(d[1])}</span><span><span style="font-size:12.5px">${d[2]}</span><div class="meter" style="--v:${Math.round(st[d[0]])};--c:${d[3]}"><i></i></div></span><b>${Math.round(st[d[0]])}%</b>`).join('')}</div>
       <div class="facts"><div><b>${c.tasks}</b> việc cùng hoàn thành</div><div><b>${c.focusMin}</b> phút ngồi cùng</div><div><b>${c.pet}</b> lần vuốt ve</div><div><b>${c.play}</b> lần chơi đùa</div><div><b>${c.feed}</b> bữa ăn</div><div><b>${S.tickets}</b> vé xe về nhà</div><div><b>${(S.bun.weight || 1).toFixed(2).replace('.', ',')} kg</b> ${B.nutri.condition().label.toLowerCase()}</div><div><b>${B.nutri.health()}</b> điểm sức khỏe</div></div>
       ${S.pets.length ? `<div class="tags">${S.pets.map((p) => `<span>${esc(p.name)}: ${B.pets.bondName(p.bond || 0)}</span>`).join('')}</div>` : ''}
-      <p class="hint">${B.rest.activeAt(B.now()) ? 'Bà đang trông Bun, mọi chỉ số được giữ ổn định.' : limit ? `Lần chăm sóc gần nhất: ${U.fmtAway(B.now() - S.lastCareAt)} trước. Nếu vắng quá ${limit} giờ, Bun sẽ về quê ở với ông bà.` : 'Chế độ Thong thả: Bun luôn ở đây chờ bạn.'}</p>
+      <p class="hint">${careMessage}</p>
     </div></div>` });
     const inp = $('#bunName', m.body);
     inp.addEventListener('change', () => { const v = inp.value.trim().slice(0, 16); if (v) { S.bun.name = v; B.store.save(); B.emit('change'); } });
@@ -404,11 +414,13 @@
     else if (pct === 100) line = 'Bạn đã làm xong tất cả. Bun rất tự hào.';
     else if (pct >= 60) line = 'Một ngày khá ổn. Phần còn lại để mai làm tiếp.';
     const tipsHTML = tips.length ? tips.map((t) => `<li>${ic('arrow')}<span>${esc(t)}</span></li>`).join('') : `<li>${ic('arrow')}<span>Cứ giữ nhịp như hôm nay.</span></li>`;
+    let nightAction = '<button class="btn primary" data-night data-autofocus>' + ic('moon') + (late ? 'Tắt đèn, chúc Bun ngủ ngon' : 'Ghi vào nhật ký hôm nay') + ' (+5 xu)</button>';
+    if (S.day.eveningDone) nightAction = '<p class="hint" style="margin:0;text-align:center">Bạn đã chúc Bun ngủ ngon hôm nay rồi.</p>';
     const m = modal({ title: 'Tổng kết hôm nay', html: `<div class="sum-top"><div class="ring" style="--p:${pct}"><span>${pct}<small>%</small></span></div><div><strong style="font:700 17px var(--font-h);color:var(--brown-d)">${s.done}/${s.total} việc hoàn thành</strong><p style="margin:2px 0 0">${line}</p></div></div>
       <div class="sum-grid"><div class="card"><b>${s.am[0]}/${s.am[1]}</b><span>Ca sáng</span></div><div class="card"><b>${s.pm[0]}/${s.pm[1]}</b><span>Ca chiều tối</span></div><div class="card"><b>${s.coins}</b><span>Xu kiếm được</span></div></div>
       <h3 class="sec-title" style="margin-top:0">Gợi ý cho ngày mai</h3><ul class="tips">${tipsHTML}</ul>
       <div class="col-btns"><button class="btn soft" data-plan>${ic('list')}Lên kế hoạch ngày mai</button>
-        ${S.day.eveningDone ? '<p class="hint" style="margin:0;text-align:center">Bạn đã chúc Bun ngủ ngon hôm nay rồi.</p>' : `<button class="btn primary" data-night data-autofocus>${ic('moon')}${late ? 'Tắt đèn, chúc Bun ngủ ngon' : 'Ghi vào nhật ký hôm nay'} (+5 xu)</button>`}</div>` });
+        ${nightAction}</div>` });
     m.body.addEventListener('click', (e) => {
       if (e.target.closest('[data-plan]')) { m.close(); setTab('tomorrow'); }
       if (e.target.closest('[data-night]')) {
