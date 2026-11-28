@@ -163,6 +163,12 @@ function loadPlanUi({ tasks = [], blocks = [], overflow = [] } = {}) {
   return B;
 }
 
+function loadPureModule(source, B = { util: { clamp: (value, min, max) => Math.max(min, Math.min(max, value)), esc: String }, S: { photos: [] } }) {
+  const context = vm.createContext({ window: { B }, URL });
+  run(source, context);
+  return B;
+}
+
 test('day renderer shows summary, late notice and today controls', () => {
   const B = loadPlanUi();
   const element = { innerHTML: '' };
@@ -194,4 +200,75 @@ test('day renderer builds task, appointment and overflow rows', () => {
   assert.match(element.innerHTML, /giờ cố định/);
   assert.match(element.innerHTML, /Khám thú y/);
   assert.match(element.innerHTML, /Chưa xếp vừa hôm nay/);
+});
+
+test('YouTube parser accepts supported URL formats and rejects invalid identifiers', () => {
+  const B = loadPureModule('js/focusui.js', { util: { $: () => null, esc: String }, icon: () => '', plan: {} });
+  const id = 'abcdefghijk';
+
+  assert.deepEqual({ ...B.focusui.parseYT(id) }, { v: id, list: null });
+  assert.deepEqual({ ...B.focusui.parseYT(`https://youtu.be/${id}?list=PL1234567890`) }, { v: id, list: 'PL1234567890' });
+  assert.deepEqual({ ...B.focusui.parseYT(`youtube.com/shorts/${id}`) }, { v: id, list: null });
+  assert.deepEqual({ ...B.focusui.parseYT('youtube.com/playlist?list=PL1234567890') }, { v: null, list: 'PL1234567890' });
+  assert.equal(B.focusui.parseYT('https://example.com/watch?v=abcdefghijk'), null);
+  assert.equal(B.focusui.parseYT('https://youtube.com/watch?v=short'), null);
+});
+
+test('photo placement clamps stored positions and derives frame dimensions', () => {
+  const B = loadPureModule('js/photos.js');
+  const placed = B.photos.place({ size: 'm', ar: 2, x: 1.5, y: -0.2 }, 800);
+
+  assert.deepEqual({ ...placed }, { cx: 776, cy: 96, w: 90, h: 45 });
+});
+
+test('illustration helpers return SVG for Bun, furniture and room thumbnails', () => {
+  const B = loadPureModule('js/art.js');
+  const art = B.art;
+  const outputs = [
+    art.head({ head: 'cap', face: 'shades', neck: 'bandana_blue' }),
+    art.bun({ pose: 'stand', outfit: { head: 'cap', face: 'shades', neck: 'bandana_blue' } }),
+    art.portrait({}, 'sit', 'happy'), art.avatar({}), art.thumb({ id: 'bed1', slot: 'bed' }), art.rug('rug1', 120, 50),
+    art.plant('plant1'), art.lamp('lamp1'), art.wall('wall1', {}), art.lights(180, 70),
+    art.toy('toy_ball'), art.bowl('food', 50), art.trophy('star'), art.treasure('leaf', true),
+    art.thumb({ id: 'plant1', slot: 'plant' }), art.houseThumb(1),
+  ];
+
+  assert.ok(outputs.every((svg) => typeof svg === 'string' && svg.length > 0), outputs.map((svg) => svg.length));
+  assert.ok(outputs.some((svg) => svg.includes('<svg')));
+});
+
+test('care and pet helpers keep needs within bounds and refill owned bowls', () => {
+  const B = loadTaskApp();
+  loadPureModule('js/care.js', B);
+  loadPureModule('js/pets.js', B);
+  B.S.pets = [{ id: 'pet-1', kind: 'cat', name: 'Mướp', hunger: 40, thirst: 30, joy: 50, bond: 0, items: [], bowlFood: 0, bowlWater: 0 }];
+  B.S.coins = 100;
+  B.store.save = () => true;
+  B.scene = { build: () => {} };
+
+  const [pet] = B.pets.list();
+  B.pets.sim(1, false);
+  const result = B.pets.refill(pet.id, 'food');
+
+  assert.ok(pet.items.some((owned) => owned.id === 'cat_food' && owned.placed));
+  assert.ok(pet.hunger < 40);
+  assert.deepEqual({ ...result }, { ok: true, price: 12 });
+  assert.equal(pet.bowlFood, 2);
+  assert.equal(B.pets.bondName(60), 'Bạn thân');
+});
+
+test('scene color mixing and seasons stay deterministic; park path stays walkable', () => {
+  const B = loadPureModule('js/scene.js', {
+    util: { clamp: (value, min, max) => Math.max(min, Math.min(max, value)), dateKey: () => '2026-07-01' },
+    S: { house: { level: 1, pos: {} } },
+    now: () => Date.parse('2026-07-01T12:00:00'),
+    time: { weatherPreview: 'rain', visualHour: () => 12 },
+    art: {},
+  });
+  const walkBun = loadPureModule('js/walk.js', { util: { $: () => null, esc: String }, art: {}, icon: () => '' });
+
+  assert.equal(B.scene.mix('#000000', '#ffffff', 0.5), '#808080');
+  assert.equal(B.scene.weather(), 'rain');
+  assert.equal(B.scene.season(), 'summer');
+  assert.ok(walkBun.walk.pathY(1500) >= 666 && walkBun.walk.pathY(1500) <= 722);
 });
