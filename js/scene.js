@@ -280,41 +280,35 @@
     return h >= 22.5 || h < 5 || (S.day.eveningDone && h >= 19) || (!S.day.morningDone && h < 12);
   }
   let lightState = {};
-  function updateLight() {
-    if (!L) return;
-    const S = B.S, h = B.time.visualHour(), wx = weather(), k = sample(h), w = L.win, scene = el('scene');
+  function updateSky(h, wx, k, w) {
     let top = k.top, bot = k.bot;
-    if (wx === 'rain') { top = mix(top, '#6F7C8C', 0.6); bot = mix(bot, '#A9B4BE', 0.6); } else if (wx === 'cloudy') { top = mix(top, '#9AA9B8', 0.35); bot = mix(bot, '#D5DCE0', 0.35); }
+    if (wx === 'rain') { top = mix(top, '#6F7C8C', 0.6); bot = mix(bot, '#A9B4BE', 0.6); }
+    else if (wx === 'cloudy') { top = mix(top, '#9AA9B8', 0.35); bot = mix(bot, '#D5DCE0', 0.35); }
     el('skyTop').setAttribute('stop-color', top); el('skyBot').setAttribute('stop-color', bot);
-
-    const sun = el('sun'), moon = el('moon'), dp = (h - 5.6) / 13, np = (((h - 18.6) % 24) + 24) % 24 / 11;
-    if (dp > 0 && dp < 1 && wx !== 'rain') {
-      sun.style.display = '';
-      sun.setAttribute('cx', (w.x1 + dp * w.w).toFixed(1)); sun.setAttribute('cy', (w.bot - 40 - Math.sin(Math.PI * dp) * (w.bot - w.top) * 0.95).toFixed(1));
-      sun.setAttribute('opacity', wx === 'cloudy' ? 0.45 : 1); sun.setAttribute('fill', mix('#FFEFB0', '#FFB36B', Math.pow(Math.abs(dp - 0.5) * 2, 3)));
-    } else sun.style.display = 'none';
-    if (np > 0 && np < 1 && wx === 'clear') {
-      moon.style.display = '';
-      moon.setAttribute('transform', `translate(${(w.x1 + 20 + np * (w.w - 40)).toFixed(1)},${(w.bot - 70 - Math.sin(Math.PI * np) * (w.bot - w.top) * 0.55).toFixed(1)})`);
-    } else moon.style.display = 'none';
+    const dp = (h - 5.6) / 13, np = (((h - 18.6) % 24) + 24) % 24 / 11;
+    updateSun(dp, wx, w); updateMoon(np, wx, w);
     el('stars').setAttribute('opacity', (k.star * (wx === 'clear' ? 1 : 0.15)).toFixed(2));
     U.$$('#svgBg .dim').forEach((e) => e.setAttribute('fill', mix(e.dataset.c, '#0C1430', k.dark)));
-    let overcast = 0;
-    if (wx === 'rain') overcast = 0.5;
-    else if (wx === 'cloudy') overcast = 0.22;
-    el('overcast').setAttribute('opacity', overcast);
+    el('overcast').setAttribute('opacity', wx === 'rain' ? 0.5 : wx === 'cloudy' ? 0.22 : 0);
     el('rain').style.display = wx === 'rain' ? '' : 'none';
     el('clouds').setAttribute('opacity', wx === 'clear' ? 0.9 : 0.5);
-
-    const dark = h >= 17.7 || h < 6.6;
-    const lightsOff = (S.day.eveningDone && B.time.preview == null && (h >= 19 || h < 5)) || h >= 23.5 || h < 5;
-    const lampOn = (dark || (wx === 'rain' && h >= 15.5)) && !lightsOff;
-    const fireOn = L.lvl >= 4 && (dark || season() === 'winter' || wx === 'rain');
-    let amb = k.amb;
-    if (wx === 'rain') amb = mix(amb, '#8E97AB', 0.3); else if (wx === 'cloudy') amb = mix(amb, '#C9CCD3', 0.15);
-    if (lampOn) amb = mix(amb, '#DDBB96', 0.36);
-    el('amb').setAttribute('fill', amb);
-
+  }
+  function updateSun(dp, wx, w) {
+    const sun = el('sun');
+    if (dp <= 0 || dp >= 1 || wx === 'rain') { sun.style.display = 'none'; return; }
+    sun.style.display = '';
+    sun.setAttribute('cx', (w.x1 + dp * w.w).toFixed(1));
+    sun.setAttribute('cy', (w.bot - 40 - Math.sin(Math.PI * dp) * (w.bot - w.top) * 0.95).toFixed(1));
+    sun.setAttribute('opacity', wx === 'cloudy' ? 0.45 : 1);
+    sun.setAttribute('fill', mix('#FFEFB0', '#FFB36B', Math.pow(Math.abs(dp - 0.5) * 2, 3)));
+  }
+  function updateMoon(np, wx, w) {
+    const moon = el('moon');
+    if (np <= 0 || np >= 1 || wx !== 'clear') { moon.style.display = 'none'; return; }
+    moon.style.display = '';
+    moon.setAttribute('transform', `translate(${(w.x1 + 20 + np * (w.w - 40)).toFixed(1)},${(w.bot - 70 - Math.sin(Math.PI * np) * (w.bot - w.top) * 0.55).toFixed(1)})`);
+  }
+  function drawLightSources(S, lampOn, fireOn, dark) {
     const src = [];
     if (lampOn) {
       src.push({ x: L.deskLamp.x, y: L.deskLamp.y + 30, r: 440, a: 1, halo: 64, hy: L.deskLamp.y });
@@ -326,22 +320,38 @@
     if (!lampOn && dark) src.push({ x: L.jar.x, y: L.jar.y, r: 110, a: 0.55, halo: 26, hy: L.jar.y });
     el('cuts').innerHTML = src.map((s) => `<circle class="${s.cls || ''}" cx="${s.x}" cy="${s.y}" r="${s.r}" fill="url(#cut)" opacity="${s.a}"/>`).join('');
     el('halos').innerHTML = src.filter((s) => s.halo).map((s) => `<circle class="${s.cls || ''}" cx="${s.x}" cy="${s.hy}" r="${s.halo * 1.7}" fill="url(#halo)" opacity=".55"/>`).join('');
-
-    const closed = curtainsClosed(h);
-    let weatherFactor = 1;
-    if (wx === 'rain') weatherFactor = 0.08;
-    else if (wx === 'cloudy') weatherFactor = 0.45;
+  }
+  function updateBeam(h, wx, k, w, lampOn, closed) {
+    let weatherFactor = wx === 'rain' ? 0.08 : wx === 'cloudy' ? 0.45 : 1;
     let ba = k.beam * weatherFactor, bc = k.bc, dx = -150 + 300 * U.clamp((h - 6) / 12, 0, 1);
     if (ba < 0.02 && (h >= 20 || h < 4.6) && wx === 'clear' && !lampOn) { ba = 0.3; bc = '#C9D6FF'; dx = 70; }
     if (closed) ba *= 0.12;
     const beam = el('beam'), patch = el('patch');
-    if (ba > 0.015) {
-      const p1 = w.x1 + dx, p2 = w.x2 + dx, q1 = p1 + dx * 0.45 - 12, q2 = p2 + dx * 0.45 + 12;
-      beam.setAttribute('points', `${w.x1},${w.top} ${w.x2},${w.top} ${q2},736 ${q1},736`);
-      patch.setAttribute('points', `${p1},604 ${p2},604 ${q2},736 ${q1},736`);
-      patch.setAttribute('fill', bc); el('beamC1').setAttribute('stop-color', bc); el('beamC2').setAttribute('stop-color', bc);
-      beam.setAttribute('opacity', (ba * 0.42).toFixed(3)); patch.setAttribute('opacity', (ba * 0.62).toFixed(3));
-    } else { beam.setAttribute('opacity', 0); patch.setAttribute('opacity', 0); }
+    if (ba <= 0.015) { beam.setAttribute('opacity', 0); patch.setAttribute('opacity', 0); return; }
+    const p1 = w.x1 + dx, p2 = w.x2 + dx, q1 = p1 + dx * 0.45 - 12, q2 = p2 + dx * 0.45 + 12;
+    beam.setAttribute('points', `${w.x1},${w.top} ${w.x2},${w.top} ${q2},736 ${q1},736`);
+    patch.setAttribute('points', `${p1},604 ${p2},604 ${q2},736 ${q1},736`);
+    patch.setAttribute('fill', bc); el('beamC1').setAttribute('stop-color', bc); el('beamC2').setAttribute('stop-color', bc);
+    beam.setAttribute('opacity', (ba * 0.42).toFixed(3)); patch.setAttribute('opacity', (ba * 0.62).toFixed(3));
+  }
+  function updateLight() {
+    if (!L) return;
+    const S = B.S, h = B.time.visualHour(), wx = weather(), k = sample(h), w = L.win, scene = el('scene');
+    updateSky(h, wx, k, w);
+
+    const dark = h >= 17.7 || h < 6.6;
+    const lightsOff = (S.day.eveningDone && B.time.preview == null && (h >= 19 || h < 5)) || h >= 23.5 || h < 5;
+    const lampOn = (dark || (wx === 'rain' && h >= 15.5)) && !lightsOff;
+    const fireOn = L.lvl >= 4 && (dark || season() === 'winter' || wx === 'rain');
+    let amb = k.amb;
+    if (wx === 'rain') amb = mix(amb, '#8E97AB', 0.3); else if (wx === 'cloudy') amb = mix(amb, '#C9CCD3', 0.15);
+    if (lampOn) amb = mix(amb, '#DDBB96', 0.36);
+    el('amb').setAttribute('fill', amb);
+
+    drawLightSources(S, lampOn, fireOn, dark);
+
+    const closed = curtainsClosed(h);
+    updateBeam(h, wx, k, w, lampOn, closed);
 
     scene.classList.toggle('lamp-on', lampOn);
     scene.classList.toggle('fire-on', fireOn);
