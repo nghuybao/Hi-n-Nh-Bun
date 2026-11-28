@@ -195,7 +195,7 @@
   }
   function onMenu(e) {
     const b = e.target.closest('[data-pet]'), pop = document.getElementById('popover');
-    if (!b || !/^pet:/.test(pop.dataset.kind || '')) return;
+      if (!b || !(pop.dataset.kind || '').startsWith('pet:')) return;
     const petId = pop.dataset.kind.slice(4), p = pets().find((x) => x.id === petId), a = b.dataset.pet;
     pop.hidden = true;
     if (!p) return;

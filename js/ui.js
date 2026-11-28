@@ -201,7 +201,7 @@
       return html;
     }
     const slots = B.SHOP_TABS.find((t) => t.id === tab).slots;
-    html += '<div class="shop-grid">' + B.ITEMS.filter((it) => slots.indexOf(it.slot) >= 0).map((it) => {
+    html += '<div class="shop-grid">' + B.ITEMS.filter((it) => slots.includes(it.slot)).map((it) => {
       const own = B.shop.owns(it.id), using = own && B.shop.placed(it), lockLv = it.level && S.house.level < it.level, fixed = it.slot === 'bed' || it.slot === 'rug' || it.slot === 'curtain';
       let btn;
       if (!own) btn = lockLv ? `<button class="btn soft sm" disabled>Cần nhà cấp ${it.level}</button>` : `<button class="btn primary sm price-btn" data-buy="${it.id}">${ic('coin')}${it.price}</button>`;
@@ -247,7 +247,7 @@
       html += list.length ? `<ul class="mems">${list.map((m) => `<li><span class="mem-ic">${ic(m.icon)}</span><div><strong>${esc(m.title)}</strong><p>${esc(m.text)}</p><small>${U.fmtDateTime(m.at)}</small></div></li>`).join('')}</ul>` : '<p class="empty">Chưa có kỷ niệm nào. Hãy hoàn thành việc đầu tiên, hoặc chơi với Bun một lúc.</p>';
     } else if (tab === 'tre') {
       html += `<p class="hint" style="margin:0 0 10px">Thỉnh thoảng Bun tha về một món đồ nhỏ. Đã tìm thấy ${S.treasures.length}/${B.TREASURES.length}.</p><div class="treasures">${B.TREASURES.map((t) => {
-        const f = S.treasures.indexOf(t.id) >= 0;
+        const f = S.treasures.includes(t.id);
         return `<div class="treasure ${f ? '' : 'unknown'}">${A.treasure(t.id, f)}<strong>${f ? t.name : 'Chưa tìm thấy'}</strong>${f ? `<small>${t.text}</small>` : ''}</div>`;
       }).join('')}</div>`;
     } else {
@@ -316,11 +316,12 @@
   function importFromText(text) {
     let s, photos = [];
     try { s = B.store.parseImport(text); photos = JSON.parse(text).photos || []; } catch (err) { return toast(esc(err.message), { icon: 'x', ms: 6000 }); }
-    return confirmBox('Nhập dữ liệu từ tệp?', `Tệp này có ${s.tasks.length} việc đang mở, ${s.coins || 0} xu, Bun đời thứ ${(s.bun?.gen) || 1}${photos.length ? `, ${photos.length} ảnh` : ''}. Dữ liệu hiện tại trên máy sẽ bị thay thế.`, 'Thay thế', true).then((ok) => {
+    return confirmBox('Nhập dữ liệu từ tệp?', `Tệp này có ${s.tasks.length} việc đang mở, ${s.coins || 0} xu, Bun đời thứ ${(s.bun?.gen) || 1}${photos.length ? `, ${photos.length} ảnh` : ''}. Dữ liệu hiện tại trên máy sẽ bị thay thế.`, 'Thay thế', true).then(async (ok) => {
       if (!ok) return;
       if (!B.store.applyImport(s)) return toast('Không lưu được dữ liệu vừa nhập.', { icon: 'x' });
       B.skipSave = true;
-      return B.photos.importAll(photos).then(() => location.reload());
+      await B.photos.importAll(photos);
+      location.reload();
     });
   }
   function openSettings() {
@@ -339,7 +340,11 @@
       if (t.closest('[data-export]')) return doExport();
       if (t.closest('[data-import]')) return $('#importFile').click();
       if (t.closest('[data-realtime]')) { B.time.preview = null; B.time.weatherPreview = null; B.scene.updateLight(); renderHud(); return draw(); }
-      if (t.closest('[data-reset]')) confirmBox('Xóa toàn bộ dữ liệu?', 'Mọi thứ sẽ trở về ngày đầu tiên và không thể khôi phục, trừ khi bạn đã xuất tệp sao lưu.', 'Xóa hết', true).then((ok) => { if (ok) { B.skipSave = true; B.store.reset(); B.photos.clearAll().then(() => location.reload()).catch(() => toast('Không thể xóa ảnh đã lưu. Hãy thử lại.', { icon: 'x' })); } }).catch(() => toast('Không thể xác nhận thao tác này.', { icon: 'x' }));
+      if (t.closest('[data-reset]')) confirmBox('Xóa toàn bộ dữ liệu?', 'Mọi thứ sẽ trở về ngày đầu tiên và không thể khôi phục, trừ khi bạn đã xuất tệp sao lưu.', 'Xóa hết', true).then(async (ok) => {
+        if (!ok) return;
+        B.skipSave = true; B.store.reset();
+        try { await B.photos.clearAll(); location.reload(); } catch (error) { toast('Không thể xóa ảnh đã lưu. Hãy thử lại.', { icon: 'x' }); }
+      }).catch(() => toast('Không thể xác nhận thao tác này.', { icon: 'x' }));
     });
     m.body.addEventListener('input', (e) => {
       if (e.target.id === 'hourPrev') { B.time.preview = +e.target.value; $('#hourLbl', m.body).textContent = hourLabel(B.time.preview); B.scene.updateLight(); renderHud(); }
@@ -425,7 +430,7 @@
     const S = B.S, now = B.now(), bs = B.bun.state;
     if (S.bun.away || S.focus || (B.walk?.state.on) || ui.modals.length || now - S.lastSurprise < 4 * HOUR || bs.pose === 'sleep' || bs.busy) return false;
     S.lastSurprise = now;
-    const pool = B.TREASURES.filter((t) => S.treasures.indexOf(t.id) < 0);
+    const pool = B.TREASURES.filter((t) => !S.treasures.includes(t.id));
     if (pool.length && Math.random() < 0.55) {
       const t = U.pick(pool);
       S.treasures.push(t.id);
@@ -469,16 +474,13 @@
     $('#importFile').addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
-      const rd = new FileReader();
-      rd.onload = () => importFromText(String(rd.result));
-      rd.onerror = () => toast('Không đọc được tệp.', { icon: 'x' });
-      rd.readAsText(file);
+      file.text().then(importFromText).catch(() => toast('Không đọc được tệp.', { icon: 'x' }));
       e.target.value = '';
     });
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       if (!$('#popover').hidden) return closePopover();
-      const top = ui.modals[ui.modals.length - 1];
+      const top = ui.modals.at(-1);
       if (top) { if (!top.locked) top.close(); } else if (B.planui.state.form || B.planui.state.menu) { B.planui.state.form = null; B.planui.state.menu = null; renderTabs(); }
     });
     B.on('tasks', () => { renderTabs(); renderHud(); B.scene.updateJar(); });

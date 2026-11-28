@@ -248,7 +248,7 @@
     dp.plan.blocks.forEach((b) => { if (b.type === 'task') { const t = B.tasks.get(b.taskId); if (t) t.shift = b.s < noonAt ? 'am' : 'pm'; } });
     if (date === B.time.today()) {
       const noon = noonAt;
-      dp.plan.blocks.forEach((b) => { if (b.type === 'task' && b.s < noon && dp.amIds.indexOf(b.taskId) < 0) dp.amIds.push(b.taskId); });
+      dp.plan.blocks.forEach((b) => { if (b.type === 'task' && b.s < noon && !dp.amIds.includes(b.taskId)) dp.amIds.push(b.taskId); });
     }
     return dp.plan;
   }
@@ -408,9 +408,9 @@
     const d0 = U.parseKey(today), noonTs = d0.getTime() + noonM * 60000;
     const list = S.tasks.filter((t) => t.date === today).map(norm);
     const doneAm = list.filter((t) => t.done && t.doneAt < noonTs);
-    doneAm.forEach((t) => { if (dp.amIds.indexOf(t.id) < 0) dp.amIds.push(t.id); });
-    list.forEach((t) => { if (!t.plan && t.shift === 'am' && t.createdAt < noonTs && !t.auto && dp.amIds.indexOf(t.id) < 0) dp.amIds.push(t.id); });
-    const planned = list.filter((t) => dp.amIds.indexOf(t.id) >= 0);
+    doneAm.forEach((t) => { if (!dp.amIds.includes(t.id)) dp.amIds.push(t.id); });
+    list.forEach((t) => { if (!t.plan && t.shift === 'am' && t.createdAt < noonTs && !t.auto && !dp.amIds.includes(t.id)) dp.amIds.push(t.id); });
+    const planned = list.filter((t) => dp.amIds.includes(t.id));
     const left = list.filter((t) => !t.done);
     const minutes = doneAm.reduce((a, t) => a + (t.actual || t.spent || 0), 0) + left.reduce((a, t) => a + (t.spent || 0), 0);
     const acc = accuracy(doneAm), insights = [];
@@ -420,7 +420,7 @@
     else if (doneAm.length) insights.push('Sáng nay bạn chủ yếu xử lý việc nhẹ. Buổi chiều hãy dành một phiên cho việc cần tập trung.');
     if (!doneAm.length && planned.length) insights.push('Buổi sáng trôi qua mà chưa khép được việc nào. Thử bắt đầu buổi chiều bằng một phiên 25 phút thật gọn.');
     if (!planned.length && !doneAm.length) insights.push('Sáng nay chưa có kế hoạch. Chỉ cần chọn một việc quan trọng cho buổi chiều là đủ.');
-    return { planned, doneAm, important: doneAm.filter((t) => t.priority === 'ui' || t.priority === 'i'), left, minutes, acc, insights, rate: planned.length ? doneAm.filter((t) => dp.amIds.indexOf(t.id) >= 0).length / planned.length : doneAm.length ? 1 : 0 };
+    return { planned, doneAm, important: doneAm.filter((t) => t.priority === 'ui' || t.priority === 'i'), left, minutes, acc, insights, rate: planned.length ? doneAm.filter((t) => dp.amIds.includes(t.id)).length / planned.length : doneAm.length ? 1 : 0 };
   }
   // Việc quan trọng nhất còn lại
   function mit(plan) {

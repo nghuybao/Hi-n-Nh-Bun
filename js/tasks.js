@@ -161,7 +161,7 @@
         S.day.bonus.streak = true;
         const c = Math.min(20, S.streak.current * 2);
         B.earn(c); bonuses.push({ label: `Chuỗi ${S.streak.current} ngày`, coins: c });
-        if ([3, 7, 14, 30, 50, 100].indexOf(S.streak.current) >= 0) B.mem.add({ key: 'streak_' + S.streak.current, icon: 'flame', title: `Chuỗi ${S.streak.current} ngày`, text: 'Mỗi ngày một chút, và Bun đều ở đó.' });
+        if ([3, 7, 14, 30, 50, 100].includes(S.streak.current)) B.mem.add({ key: 'streak_' + S.streak.current, icon: 'flame', title: `Chuỗi ${S.streak.current} ngày`, text: 'Mỗi ngày một chút, và Bun đều ở đó.' });
       }
       const st = B.tasks.stats(today);
       const sk = t.shift, sh = st[sk];

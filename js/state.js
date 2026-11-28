@@ -138,7 +138,7 @@
       if (raw) { try { S = JSON.parse(raw); } catch (e) { /* dữ liệu hỏng sẽ được khôi phục từ bản sao lưu */ S = null; } }
       if (!S || typeof S !== 'object' || !S.bun) {
         S = null;
-        try { const b = localStorage.getItem(BACKUP); if (b) { S = JSON.parse(b); B.restoredFromBackup = true; } } catch (e) { /* bỏ bản sao lưu hỏng và khởi tạo trạng thái mới */ S = null; }
+        try { const b = localStorage.getItem(BACKUP); if (b) { S = JSON.parse(b); B.restoredFromBackup = true; } } catch (e) { /* Ignore malformed backup and continue with defaults. */ S = null; }
       }
       B.isFirstRun = !S;
       B.S = merge(S || {}, defaults());
@@ -396,7 +396,7 @@
       const S = B.S, st = S.bun.stats;
       if (st.energy < 15) return { ok: false, reason: 'tired' };
       if (st.hunger < 30) return { ok: false, reason: 'hungry' }; // đói quá thì không còn sức chơi
-      const toys = S.house.owned.filter((id) => id.indexOf('toy_') === 0).length;
+      const toys = S.house.owned.filter((id) => id.startsWith('toy_')).length;
       st.joy = U.clamp(st.joy + (22 + toys * 3) * (st.hunger < 50 ? 0.5 : 1), 0, 100); // đói thì chơi kém hăng
       B.calm(8);
       st.energy = U.clamp(st.energy - 9, 0, 100);
@@ -421,11 +421,11 @@
 
   /* ---------- Mua sắm ---------- */
   B.shop = {
-    owns: (id) => B.S.house.owned.indexOf(id) >= 0,
+    owns: (id) => B.S.house.owned.includes(id),
     placed(item) {
       const S = B.S;
       if (item.slot === 'toy') return B.shop.owns(item.id);
-      if (B.WEAR_SLOTS.indexOf(item.slot) >= 0) return S.bun.outfit[item.slot] === item.id;
+      if (B.WEAR_SLOTS.includes(item.slot)) return S.bun.outfit[item.slot] === item.id;
       return S.house.placed[item.slot] === item.id;
     },
     buy(id) {
@@ -433,10 +433,10 @@
       if (!it || B.shop.owns(id)) return { ok: false };
       if (it.level && S.house.level < it.level) return { ok: false, reason: 'level' };
       if (!B.spend(it.price)) return { ok: false, reason: 'coins' };
-      if (B.ledgerAdd) B.ledgerAdd(B.WEAR_SLOTS.indexOf(it.slot) >= 0 ? 'wear' : 'item', it.name, it.price);
+      if (B.ledgerAdd) B.ledgerAdd(B.WEAR_SLOTS.includes(it.slot) ? 'wear' : 'item', it.name, it.price);
       S.house.owned.push(id);
       B.shop.use(id, true);
-      const isWear = B.WEAR_SLOTS.indexOf(it.slot) >= 0;
+      const isWear = B.WEAR_SLOTS.includes(it.slot);
       B.mem.add({ key: 'buy_' + id, icon: isWear ? 'paw' : 'gift', title: `${it.name} về nhà`, text: it.desc });
       S.bun.stats.joy = U.clamp(S.bun.stats.joy + 8, 0, 100);
       B.store.save(); B.emit('change'); B.emit('house', { item: it, bought: true });
@@ -446,7 +446,7 @@
     use(id, silent) {
       const S = B.S, it = B.item(id);
       if (!it || !B.shop.owns(id) || it.slot === 'toy') return;
-      const wear = B.WEAR_SLOTS.indexOf(it.slot) >= 0;
+      const wear = B.WEAR_SLOTS.includes(it.slot);
       const box = wear ? S.bun.outfit : S.house.placed;
       const required = it.slot === 'bed' || it.slot === 'rug' || it.slot === 'curtain';
       box[it.slot] = box[it.slot] === id && !required ? null : id;
@@ -479,7 +479,7 @@
         const r = a.reward || {};
         if (r.coins) B.earn(r.coins);
         if (r.ticket) S.tickets = Math.min(3, S.tickets + r.ticket);
-        if (r.trophy && S.house.trophies.indexOf(r.trophy) < 0) S.house.trophies.push(r.trophy);
+        if (r.trophy && !S.house.trophies.includes(r.trophy)) S.house.trophies.push(r.trophy);
         B.mem.add({ key: 'ach_' + a.id, icon: 'star', title: `Thành tích: ${a.name}`, text: a.desc + '.' });
         got.push(a);
       });

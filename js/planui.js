@@ -21,7 +21,7 @@
     return `Với ${h.est} phút, mục tiêu vừa sức là: <b>${esc(h.scope)}</b>`;
   }
   function formHTML() {
-    const f = st.form, h = formHints(f), custom = B.DURS.indexOf(+f.est) < 0;
+    const f = st.form, h = formHints(f), custom = !B.DURS.includes(+f.est);
     const pill = (attr, val, label, on, cls) => `<button type="button" class="pill ${cls || ''} ${on ? 'on' : ''}" data-${attr}="${val}" aria-pressed="${on}">${label}</button>`;
     return `<li class="task-form"><form data-form>
       <input type="text" name="title" maxlength="140" placeholder="Việc cần làm…" value="${esc(f.title)}" autocomplete="off" aria-label="Tên công việc">
@@ -50,7 +50,7 @@
     const est = U.clamp(Math.round(+f.est || 30), 5, 600);
     const data = { title, est, priority: f.priority, cat: f.cat || undefined, load: f.load || undefined, diff: f.diff, deadline: f.deadline || null, prefTime: f.prefTime || null, dod: f.dod, notes: f.notes, date: f.date, shiftPref: f.shiftPref || 'auto' };
     st.watch = true; // báo cho người dùng nếu lịch phải xếp lại vì thay đổi này
-    if (f.cat && B.CATS.indexOf(f.cat) < 0 && (B.S.plan.cats || []).indexOf(f.cat) < 0) B.S.plan.cats = (B.S.plan.cats || []).concat([f.cat]).slice(-8);
+    if (f.cat && !B.CATS.includes(f.cat) && !(B.S.plan.cats || []).includes(f.cat)) B.S.plan.cats = (B.S.plan.cats || []).concat([f.cat]).slice(-8);
     if (!f.id && f.split && est <= 90) data.steps = P().makeSteps(title, est, est >= 60 ? 30 : 15);
     const res = f.id ? B.tasks.update(f.id, data) : B.tasks.add(data);
     if (res?.capped) B.ui.toast('Mỗi ngày chỉ nên có ba việc Gấp & Quan trọng. Việc này được xếp vào mức Quan trọng.', { icon: 'star', ms: 5500 });
@@ -163,7 +163,7 @@
       return `<section class="shift"><header><span class="sh-ic">${ic(sh === 'am' ? 'sun' : 'moon')}</span><h3>${label}</h3><small>${sub}</small><span class="grow"></span>${n + dn ? `<span class="sh-count">${isToday ? dn + '/' : ''}${n + dn}</span>` : ''}</header>
         <ul class="tasks sched" data-date="${date}">${d}${rows[sh]}</ul>${!d && !rows[sh] && !formHere ? `<p class="empty">${sh === 'am' ? 'Chưa có khối việc nào cho buổi sáng.' : 'Chưa có khối việc nào cho buổi chiều tối.'}</p>` : ''}${formHere}${addBtn}</section>`;
     };
-    const overIds = [], over = plan.overflow.filter((x) => (overIds.indexOf(x.taskId) < 0 ? overIds.push(x.taskId) : false)).map((x) => B.tasks.get(x.taskId)).filter(Boolean);
+    const overIds = [], over = plan.overflow.filter((x) => (!overIds.includes(x.taskId) ? overIds.push(x.taskId) : false)).map((x) => B.tasks.get(x.taskId)).filter(Boolean);
     const endLabel = P().fmtMin(plan.endMin);
     // Giải thích vì sao từng việc chưa xếp vừa
     const whyOver = (t) => {
@@ -247,7 +247,7 @@
     const id = row.dataset.id, key = row.dataset.key || id, task = B.tasks.get(id), date = task ? task.date : B.time.today(), a = act.dataset.act;
     if (!task) return true;
     // Mọi thao tác làm thay đổi lịch: theo dõi để báo nếu việc khác được xếp lại
-    if (['toggle', 'del', 'minus', 'plus', 'steps', 'half', 'up', 'down', 'skip', 'unskip', 'tomorrow', 'totoday'].indexOf(a) >= 0) st.watch = true;
+    if (['toggle', 'del', 'minus', 'plus', 'steps', 'half', 'up', 'down', 'skip', 'unskip', 'tomorrow', 'totoday'].includes(a)) st.watch = true;
     if (a === 'toggle') completeBlock(row, act);
     else if (a === 'menu') { st.menu = st.menu === key ? null : key; done(); }
     else if (a === 'start') startBlock(task, row.dataset.step);
@@ -289,7 +289,7 @@
     } else if (el.name === 'est') { if (+el.value >= 5) { f.est = Math.round(+el.value); const sc = $('#panel .f-scope'); if (sc) sc.innerHTML = scopeLine(f, formHints(f)); $$('#panel .task-form [data-dur]').forEach((b) => b.classList.toggle('on', +b.dataset.dur === f.est)); el.classList.add('on'); } }
     else if (el.name === 'catNew') f.cat = el.value.trim() || null;
     else if (el.name === 'split') f.split = el.checked;
-    else if (['deadline', 'prefTime', 'dod', 'notes'].indexOf(el.name) >= 0) f[el.name] = el.value;
+    else if (['deadline', 'prefTime', 'dod', 'notes'].includes(el.name)) f[el.name] = el.value;
   }
   function onKey(e) {
     if (e.key === 'Enter' && e.target.dataset && e.target.dataset.actualinput !== undefined) { e.preventDefault(); recordActual(e.target.closest('.task').dataset.id, +e.target.value); }
@@ -372,7 +372,7 @@
       if (l) { prm.minutes = +l.dataset.less; return recalc(); }
       if (e.target.closest('[data-apply]')) { if (kind === 'busy') { const sE = $('#bzS', m.body); prm.s = P().toMin(sE.value); prm.e = Math.max(prm.s + 10, P().toMin($('#bzE', m.body).value)); prm.title = $('#bzT', m.body).value; pr = P().propose(kind, prm); } P().apply(pr); m.close(); B.ui.toast('Đã sắp lại ngày hôm nay. Cứ làm từng khối một.', { icon: 'check' }); if (S.bun && !S.bun.away) B.bun.say('Không sao đâu, mình làm lại từ đây nha.', 4200); }
     });
-    m.body.addEventListener('change', (e) => { if (['bzS', 'bzE'].indexOf(e.target.id) >= 0) recalc(); });
+    m.body.addEventListener('change', (e) => { if (['bzS', 'bzE'].includes(e.target.id)) recalc(); });
   }
   function openBusy(date) {
     const now = date === B.time.today() ? P().nowMin() : 14 * 60;
@@ -421,7 +421,7 @@
       const endFree = Math.max(0, pr.plan.endMin - P().nowMin());
       m.render(`<div class="noon-grid"><div>
           <div class="sum-top"><div class="ring" style="--p:${pct}"><span>${d.doneAm.length}<small> việc</small></span></div><div><strong style="font:700 17px var(--font-h);color:var(--brown-d)">${d.doneAm.length ? `Sáng nay bạn đã xong ${d.doneAm.length} việc` : 'Buổi sáng đã qua'}</strong>
-            <p style="margin:2px 0 0">${d.planned.length ? `Kế hoạch buổi sáng có ${d.planned.length} việc, bạn hoàn thành ${d.doneAm.filter((t) => d.planned.indexOf(t) >= 0).length}.` : 'Sáng nay chưa có kế hoạch cụ thể.'} ${d.minutes ? `Thời gian đã ghi nhận: ${dur(Math.round(d.minutes))}.` : ''}</p></div></div>
+            <p style="margin:2px 0 0">${d.planned.length ? `Kế hoạch buổi sáng có ${d.planned.length} việc, bạn hoàn thành ${d.doneAm.filter((t) => d.planned.includes(t)).length}.` : 'Sáng nay chưa có kế hoạch cụ thể.'} ${d.minutes ? `Thời gian đã ghi nhận: ${dur(Math.round(d.minutes))}.` : ''}</p></div></div>
           ${d.doneAm.length ? `<h3 class="sec-title" style="margin-top:4px">Điều bạn đã làm được</h3><ul class="plain-list good">${d.doneAm.map((t) => `<li>${esc(t.title)}${t.actual ? ` <small>(${t.actual}′ / ${t.est}′)</small>` : ''}${t.priority === 'ui' || t.priority === 'i' ? ' <small class="chip-p p-' + t.priority + '">' + B.PRI[t.priority].short + '</small>' : ''}</li>`).join('')}</ul>` : ''}
           ${d.left.length ? `<h3 class="sec-title">Còn dang dở</h3><ul class="plain-list">${d.left.slice(0, 6).map((t) => `<li>${esc(t.title)} <small>(${dur(P().remainingOf(t))})</small></li>`).join('')}${d.left.length > 6 ? `<li>và ${d.left.length - 6} việc nữa</li>` : ''}</ul>` : ''}
           ${d.insights.length ? `<h3 class="sec-title">Điều rút ra</h3><ul class="tips">${d.insights.map((x) => `<li>${ic('star')}<span>${esc(x)}</span></li>`).join('')}</ul>` : ''}

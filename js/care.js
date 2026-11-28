@@ -167,7 +167,7 @@
       B.mem.add({ key: 'health_' + it.kind, icon: 'heart', title: `${B.HEALTH_KINDS[it.kind].label}: ${it.name}`, text: it.kind === 'vaccine' ? 'Bun hơi run một chút, rồi được thưởng một cái xoa đầu.' : 'Bun được chăm sóc cẩn thận và ra về với cái đuôi vẫy.' });
       let next = null;
       if (it.repeat > 0) {
-        const d = U.parseKey([it.date, B.time.today()].sort()[1]);
+        const d = U.parseKey([it.date, B.time.today()].sort((a, b) => a.localeCompare(b)).at(-1));
         d.setMonth(d.getMonth() + it.repeat);
         next = B.healthcare.add({ kind: it.kind, name: it.name, date: U.dateKey(d), cost: it.cost, note: it.note, repeat: it.repeat });
       }

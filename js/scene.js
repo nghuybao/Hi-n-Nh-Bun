@@ -218,7 +218,7 @@
     }
     if (p.lamp) s += `<g id="floorLamp" ${tf('lamp', L.lamp.x, L.lamp.y)}>${A.lamp(p.lamp)}</g>`;
     s += `<g id="bowlFood" ${tf('bowlFood', L.bowls.fx, L.bowls.fy)}></g><g id="bowlWater" ${tf('bowlWater', L.bowls.wx, L.bowls.wy)}></g>`;
-    S.house.owned.filter((id) => id.indexOf('toy_') === 0 && stored.indexOf(id) < 0).forEach((id) => {
+    S.house.owned.filter((id) => id.startsWith('toy_') && !stored.includes(id)).forEach((id) => {
       const q = L.toys[id];
       if (q) s += `<g class="toy" data-toy="${id}" ${tf(id, q.x, q.y)}>${A.toy(id)}</g>`;
     });

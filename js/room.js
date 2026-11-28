@@ -8,7 +8,7 @@
   /* ---------- Thông tin về từng món trong phòng ---------- */
   function info(key) {
     const S = B.S, p = S.house.placed;
-    if (SLOTS.indexOf(key) >= 0) { const it = B.item(p[key]); return it ? { key, name: it.name, owner: 'Bun', type: 'slot', slot: key, id: it.id, store: true, del: true } : null; }
+    if (SLOTS.includes(key)) { const it = B.item(p[key]); return it ? { key, name: it.name, owner: 'Bun', type: 'slot', slot: key, id: it.id, store: true, del: true } : null; }
     if (key === 'bowlFood' || key === 'bowlWater') return { key, name: key === 'bowlFood' ? 'Bát ăn của Bun' : 'Bát nước của Bun', owner: 'Bun', type: 'bowl', store: false, del: false };
     if (key.startsWith('toy_')) { const it = B.item(key); return it ? { key, name: it.name, owner: 'Bun', type: 'toy', id: key, store: true, del: true } : null; }
     if (key.startsWith('pi:')) {
@@ -22,10 +22,13 @@
   }
   const els = (key) => $$(`#svgActors [data-obj="${key}"]`);
   const posOf = (key) => { const m = /translate\(([-\d.]+),([-\d.]+)\)/.exec((els(key)[0] || { getAttribute: () => '' }).getAttribute('transform') || ''); return m ? { x: +m[1], y: +m[2] } : null; };
-  const cur = (key) => ({ s: 1, f: 0, ...(B.S.house.pos?.[key] || {}) });
+  const cur = (key) => {
+    const p = B.S.house.pos?.[key];
+    return { s: p?.s ?? 1, f: p?.f ?? 0 };
+  };
   function savePos(key, patch) {
     const S = B.S, pos = (S.house.pos = S.house.pos || {}), p = posOf(key) || { x: 0, y: 0 };
-    pos[key] = { x: p.x, y: p.y, ...(pos[key] || {}), ...patch };
+    pos[key] = { ...(pos[key] || { x: p.x, y: p.y }), ...patch };
     B.store.save();
   }
 
@@ -51,7 +54,7 @@
   }
   function stored() {
     const S = B.S, out = [];
-    B.ITEMS.filter((it) => SLOTS.indexOf(it.slot) >= 0 && B.shop.owns(it.id) && S.house.placed[it.slot] !== it.id).forEach((it) => out.push({ owner: 'Bun', name: it.name, ref: 'slot:' + it.id, thumb: B.art.thumb(it, S.bun.outfit) }));
+    B.ITEMS.filter((it) => SLOTS.includes(it.slot) && B.shop.owns(it.id) && S.house.placed[it.slot] !== it.id).forEach((it) => out.push({ owner: 'Bun', name: it.name, ref: 'slot:' + it.id, thumb: B.art.thumb(it, S.bun.outfit) }));
     (S.house.stored || []).forEach((id) => { const it = B.item(id); if (it) out.push({ owner: 'Bun', name: it.name, ref: 'toy:' + id, thumb: B.art.thumb(it, S.bun.outfit) }); });
     B.pets.list().forEach((p) => p.items.filter((x) => !x.placed).forEach((x) => { const it = B.pets.item(x.id); if (it) out.push({ owner: p.name, name: it.name, ref: `pet:${p.id}:${x.uid}`, thumb: B.pets.thumb(x.id) }); }));
     return out;
@@ -141,7 +144,7 @@
   function storeIt(i) {
     const S = B.S;
     if (i.type === 'slot') S.house.placed[i.slot] = null;
-    else if (i.type === 'toy') { S.house.stored = S.house.stored || []; if (S.house.stored.indexOf(i.id) < 0) S.house.stored.push(i.id); }
+    else if (i.type === 'toy') { S.house.stored = S.house.stored || []; if (!S.house.stored.includes(i.id)) S.house.stored.push(i.id); }
     else if (i.type === 'pet') B.pets.place(i.petId, i.uid, false);
     B.store.save(); B.scene.build(); select(null); renderBar();
   }

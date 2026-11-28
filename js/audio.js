@@ -167,7 +167,7 @@
       const el = st.music;
       if (el.dataset.id !== t.id) { el.src = src; el.dataset.id = t.id; }
       el.volume = level('music');
-      try { await el.play(); renderBtn(); startScene(); return true; } catch (e) { return false; }
+      try { await el.play(); renderBtn(); startScene(); return true; } catch (e) { /* Ignore autoplay rejection; controls remain available. */ return false; }
     }).catch(() => { B.ui.toast('Không tìm thấy tệp nhạc này trong bộ nhớ của trình duyệt.', { icon: 'x' }); return false; });
   }
   function pauseMusic() { if (st.music) st.music.pause(); renderBtn(); }
@@ -181,7 +181,7 @@
   function importFiles(files) {
     const a = cfg();
     return files.reduce((p, f) => p.then(() => {
-      if (!/^audio\//.test(f.type) && !/\.(mp3|m4a|aac|ogg|oga|wav|flac|webm)$/i.test(f.name)) throw new Error(`"${f.name}" không phải tệp âm thanh.`);
+      if (!f.type.startsWith('audio/') && !/\.(mp3|m4a|aac|ogg|oga|wav|flac|webm)$/i.test(f.name)) throw new Error(`"${f.name}" không phải tệp âm thanh.`);
       if (f.size > MAX_MB * 1048576) throw new Error(`"${f.name}" lớn hơn ${MAX_MB} MB.`);
       const id = 'user:' + U.uid();
       return B.idb.put('audio', id, f).then(() => { a.tracks.push({ id, name: f.name.replace(/\.[^.]+$/, '').slice(0, 60), size: f.size, addedAt: B.now() }); B.store.save(); });
@@ -239,7 +239,7 @@
   }
   let modal = null;
   function html() {
-    const a = cfg(), list = tracks().sort((x, y) => (a.favs.indexOf(y.id) >= 0) - (a.favs.indexOf(x.id) >= 0));
+    const a = cfg(), list = tracks().sort((x, y) => Number(a.favs.includes(y.id)) - Number(a.favs.includes(x.id)));
     const row = (k) => `<div class="au-row"><button class="pill ${a.ch[k].on ? 'on' : ''}" data-au="toggle" data-ch="${k}" aria-pressed="${a.ch[k].on}">${a.ch[k].on ? 'Bật' : 'Tắt'}</button><label for="auv-${k}">${CH[k]}</label>
       <input type="range" id="auv-${k}" data-vol="${k}" min="0" max="100" value="${a.ch[k].vol}" aria-label="Âm lượng ${CH[k].toLowerCase()}"><span class="au-num">${a.ch[k].vol}</span>${k === 'music' ? '' : `<button class="mini" data-au="test" data-ch="${k}">Nghe thử</button>`}</div>`;
     return `${!a.enabled || ctx?.state !== 'running' ? `<div class="au-unlock"><div><strong>${a.enabled ? 'Bấm để tiếp tục âm thanh' : 'Âm thanh đang tắt'}</strong><span>Trình duyệt chỉ cho phát tiếng sau khi bạn bấm. Bấm một lần để bật.</span></div><button class="btn primary" data-au="enable" data-autofocus>${ic('speaker')}Bật âm thanh</button></div>` : `<div class="row" style="margin-bottom:6px"><span class="tags"><span>Âm thanh đang bật</span></span><span class="grow"></span><button class="btn ghost sm" data-au="disable">${ic('mute')}Tắt hết</button></div>`}
@@ -247,7 +247,7 @@
       <label class="check" style="margin:6px 0 0"><input type="checkbox" id="auIdle" ${a.idle ? 'checked' : ''}>Thỉnh thoảng Bun phát tiếng khi rảnh (thở lúc ngủ, rên khi đói)</label>
       <h3 class="sec-title">Thư viện nhạc nền <small>${musicPlaying() ? 'đang phát: ' + esc(trackOf(a.trackId)?.name || '') : 'đang dừng'}</small></h3>
       <div class="row" style="margin-bottom:8px"><button class="btn primary sm" data-au="${musicPlaying() ? 'pause' : 'play'}">${ic(musicPlaying() ? 'pause' : 'play')}${musicPlaying() ? 'Tạm dừng nhạc' : 'Phát nhạc nền'}</button><button class="btn soft sm" data-au="next">Bài yêu thích tiếp theo</button><button class="btn soft sm" data-au="import">${ic('upload')}Nhập tệp nhạc</button></div>
-      <ul class="hlist">${list.map((t) => `<li class="${t.id === a.trackId ? 'au-cur' : ''}"><button class="mini" data-au="fav" data-id="${t.id}" aria-label="Yêu thích" title="Yêu thích">${ic('star')}</button><div><strong>${esc(t.name)}${a.favs.indexOf(t.id) >= 0 ? ' <small class="chip-c ok">yêu thích</small>' : ''}</strong><small>${t.note ? esc(t.note) : `Bạn nhập · ${(t.size / 1048576).toFixed(1).replace('.', ',')} MB`}${t.id === a.trackId ? ' · đang chọn' : ''}</small></div>
+      <ul class="hlist">${list.map((t) => `<li class="${t.id === a.trackId ? 'au-cur' : ''}"><button class="mini" data-au="fav" data-id="${t.id}" aria-label="Yêu thích" title="Yêu thích">${ic('star')}</button><div><strong>${esc(t.name)}${a.favs.includes(t.id) ? ' <small class="chip-c ok">yêu thích</small>' : ''}</strong><small>${t.note ? esc(t.note) : `Bạn nhập · ${(t.size / 1048576).toFixed(1).replace('.', ',')} MB`}${t.id === a.trackId ? ' · đang chọn' : ''}</small></div>
         <button class="mini" data-au="${st.previewId === t.id ? 'stopprev' : 'prev'}" data-id="${t.id}">${st.previewId === t.id ? 'Dừng nghe thử' : 'Nghe thử'}</button>${t.id !== a.trackId ? `<button class="mini" data-au="use" data-id="${t.id}">Dùng làm nhạc nền</button>` : ''}${t.src ? '' : `<button class="mini danger" data-au="del" data-id="${t.id}" aria-label="Xóa">${ic('trash')}</button>`}</li>`).join('')}</ul>
       <p class="hint">Nhạc nhập vào chỉ lưu trong trình duyệt trên máy này (không có trong tệp sao lưu). Mỗi tệp tối đa ${MAX_MB} MB. Khi nhạc YouTube đang phát, nhạc nền tự tạm dừng.</p>
       <input type="file" id="auFile" accept="audio/*" multiple hidden>`;

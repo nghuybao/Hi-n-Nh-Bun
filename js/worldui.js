@@ -60,6 +60,13 @@
   }
   function shopChange(e) { if (e.target.dataset?.petname) { B.pets.rename(e.target.dataset.petname, e.target.value); return true; } return false; }
 
+  async function addPhotoFiles(files, replaceId, draw) {
+    if (replaceId) await B.photos.replace(replaceId, files[0]);
+    else for (const file of files) st.sel = (await B.photos.add(file)).id;
+    if (!replaceId) B.mem.add({ key: 'first_photo', icon: 'frame', title: 'Tấm ảnh đầu tiên trên tường', text: 'Căn phòng của Bun giờ có thêm một kỷ niệm thật.' });
+    draw();
+  }
+
   /* ---------- Sổ sức khỏe ---------- */
   function spark() {
     const l = (B.S.bun.wlog || []).slice(-30);
@@ -179,8 +186,7 @@
       const files = Array.from(e.target.files || []);
       e.target.value = '';
       if (!files.length) return;
-      const job = replaceId ? B.photos.replace(replaceId, files[0]) : files.reduce((pr, f) => pr.then(() => B.photos.add(f).then((np) => { st.sel = np.id; })), Promise.resolve());
-      job.then(() => { if (!replaceId) B.mem.add({ key: 'first_photo', icon: 'frame', title: 'Tấm ảnh đầu tiên trên tường', text: 'Căn phòng của Bun giờ có thêm một kỷ niệm thật.' }); draw(); }).catch((err) => { B.ui.toast(esc(err.message || 'Không thêm được ảnh.'), { icon: 'x', ms: 6000 }); draw(); });
+      addPhotoFiles(files, replaceId, draw).catch((err) => { B.ui.toast(esc(err.message || 'Không thêm được ảnh.'), { icon: 'x', ms: 6000 }); draw(); });
     });
   }
 

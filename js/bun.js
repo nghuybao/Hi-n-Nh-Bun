@@ -183,8 +183,8 @@
       S.day.habitSaid = true;
       return goTo(sp.desk.x, sp.desk.y, { onArrival() { setPose('sit'); sayCat('habit', 5000); st.until = pnow() + 14000; } });
     }
-    const rainy = B.scene.weather() === 'rain', toys = S.house.owned.filter((id) => id.indexOf('toy_') === 0), c = S.bun.counters;
-    const low = ['sad', 'hungry', 'stressed', 'needy'].indexOf(B.mood()) >= 0;
+    const rainy = B.scene.weather() === 'rain', toys = S.house.owned.filter((id) => id.startsWith('toy_')), c = S.bun.counters;
+    const low = ['sad', 'hungry', 'stressed', 'needy'].includes(B.mood());
     // Khi đói hay buồn, Bun ít nghịch hơn: nằm một chỗ và ngồi chờ ở cửa nhiều hơn
     const opts = low ? [['wander', 12], ['sit', 16], ['rug', 26], ['window', 14], ['mope', 22], ['door', 10]] : [['wander', 30], ['sit', 13], ['rug', 14], ['window', rainy ? 24 : 10], ['front', c.pet >= 30 ? 20 : 10], ['door', h >= 16 && h < 19 ? 8 : 3], ['trick', 4]];
     if (toys.length && !low) opts.push(['toy', c.play >= 10 ? 18 : 9]);
