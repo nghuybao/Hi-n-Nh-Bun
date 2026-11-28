@@ -227,7 +227,8 @@
   // Bun đầy đủ (dùng cho cả diễn viên trong phòng lẫn chân dung tĩnh)
   function bun(opts) {
     const o = opts || {};
-    return `<g class="bun ${o.cls || ''}" ${o.id ? `id="${o.id}"` : ''} data-pose="${o.pose || 'stand'}" data-eyes="${o.eyes || 'open'}" data-mouth="${o.mouth || 'open'}" data-mood="${o.mood || 'happy'}">
+    const idAttr = o.id ? `id="${o.id}"` : '';
+    return `<g class="bun ${o.cls || ''}" ${idAttr} data-pose="${o.pose || 'stand'}" data-eyes="${o.eyes || 'open'}" data-mouth="${o.mouth || 'open'}" data-mood="${o.mood || 'happy'}">
       <ellipse class="bun-shadow" cx="0" cy="0" rx="84" ry="11"/>
       <g class="bun-flip"><g class="bun-inner">${poses(o.outfit?.body)}<g class="head-anchor">${head(o.outfit)}</g></g></g>
       <g class="bun-fx"></g>
@@ -447,7 +448,10 @@
     const wrap = (vb, inner) => `<svg viewBox="${vb}" aria-hidden="true">${inner}</svg>`;
     if (s === 'bed') { const b = bed(item.id); return wrap('-150 -112 300 160', b.back + b.front); }
     if (s === 'rug') return wrap('-130 -62 260 124', rug(item.id, 112, 44));
-    if (s === 'plant') return wrap(item.id === 'plant1' ? '-70 -120 140 132' : item.id === 'plant2' ? '-110 -196 220 210' : '-120 -310 240 324', plant(item.id));
+    if (s === 'plant') {
+      const viewBoxes = { plant1: '-70 -120 140 132', plant2: '-110 -196 220 210' };
+      return wrap(viewBoxes[item.id] || '-120 -310 240 324', plant(item.id));
+    }
     if (s === 'lamp') return wrap('-110 -292 220 304', lamp(item.id));
     if (s === 'wall') return wrap('-70 -64 140 128', wall(item.id, outfit));
     if (s === 'toy') return wrap('-40 -46 80 54', toy(item.id));

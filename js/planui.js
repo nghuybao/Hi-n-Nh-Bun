@@ -148,7 +148,9 @@
     if (isToday) actions += '<button class="mini" data-act="tomorrow">Dời sang mai</button>';
     actions += '<button class="mini" data-act="edit">Sửa</button><button class="mini" data-act="del">Xóa</button>';
     const actionMenu = `<div class="blk-menu">${actions}</div>`;
-    return `<li class="task loose p-${t.priority}" data-id="${t.id}"><span class="dot"></span><div class="t-main"><div class="t-title">${esc(t.title)}</div><div class="t-meta">${chips(t, [`<span class="chip-c">${dur(P().remainingOf(t))}</span>`])}</div>${whyHtml}${actionMenu}</div></li>`;
+    const remainingChip = `<span class="chip-c">${dur(P().remainingOf(t))}</span>`;
+    const metadata = chips(t, [remainingChip]);
+    return `<li class="task loose p-${t.priority}" data-id="${t.id}"><span class="dot"></span><div class="t-main"><div class="t-title">${esc(t.title)}</div><div class="t-meta">${metadata}</div>${whyHtml}${actionMenu}</div></li>`;
   }
 
   /* ---------- Báo cho người dùng khi lịch tự xếp lại ---------- */
