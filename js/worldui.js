@@ -78,45 +78,56 @@
     return `<svg viewBox="0 0 300 80" class="spark" role="img" aria-label="Cân nặng ${l.length} ngày gần đây"><path d="M10,70 h280 M10,40 h280 M10,10 h280" stroke="#E8DAC1" stroke-width="1"/><polyline points="${pts}" fill="none" stroke="#DC8E43" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="292" y="13" font-size="9" text-anchor="end" fill="#8F7B66">3 kg</text><text x="292" y="68" font-size="9" text-anchor="end" fill="#8F7B66">1 kg</text></svg>`;
   }
   function healthHTML() {
-    const S = B.S, b = S.bun, c = B.nutri.condition(), hs = B.nutri.health(), today = B.time.today();
-    let h = `<div class="seg">${[['body', 'Thể trạng'], ['care', 'Tiêm phòng và khám'], ['spend', 'Chi tiêu']].map((t) => `<button data-htab="${t[0]}" class="${st.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>`;
-    if (st.tab === 'body') {
-      const pos = U.clamp(((b.bcs || 4.5) - 1) / 8 * 100, 2, 98);
-      let dq = 'còn nghèo dinh dưỡng';
-      if ((b.diet || 1) >= 1.08) dq = 'rất tốt';
-      else if ((b.diet || 1) >= 0.9) dq = 'đủ chất';
-      let stressText = 'Bun đang thư thái.';
-      if ((b.stress || 0) > 65) stressText = 'Bun đang căng thẳng kéo dài. Nếu kéo dài, Bun sẽ gầy đi từ từ. Cho ăn đủ, vuốt ve, chơi và dắt đi dạo sẽ giúp Bun bình tĩnh lại.';
-      else if ((b.stress || 0) > 35) stressText = 'Bun hơi căng thẳng vì ít được vui. Một buổi chơi hoặc đi dạo sẽ giúp ích.';
-      h += `<div class="cards three"><div class="card"><b>${kg(b.weight)}</b><span>Cân nặng trong trò chơi</span></div><div class="card"><b>${c.label}</b><span>Thể trạng ${(b.bcs || 4.5).toFixed(1).replace('.', ',')}/9</span></div><div class="card"><b>${hs}/100</b><span>Sức khỏe tổng quát</span></div></div>
-        <div class="stress-row"><span class="f-lbl">Mức căng thẳng</span><div class="meter stress-meter" style="--v:${Math.round(b.stress || 0)}"><i></i></div><b>${Math.round(b.stress || 0)}/100</b></div>
-        <p class="hint" style="margin:0 0 10px">${stressText}</p>
-        <div class="bcs" aria-hidden="true"><i style="left:${pos}%"></i><span>Gầy</span><span>Cân đối</span><span>Thừa cân</span></div>
-        <ul class="tips"><li>${ic('scale')}<span>${c.tip}</span></li><li>${ic('food')}<span>Chất lượng bữa ăn gần đây: ${dq}. Thức ăn dinh dưỡng giúp Bun lớn đều hơn, còn số lần cho ăn thì không làm Bun lớn nhanh hơn.</span></li>
-          <li>${ic('paw')}<span>Hôm nay Bun đã đi dạo ${S.day.walks} lần và ăn ${S.day.treats} bánh thưởng.</span></li></ul>
-        <h3 class="sec-title">Cân nặng theo ngày</h3>${spark()}
-        <p class="hint">Cân nặng 1 đến 3 kg là thang đo riêng của trò chơi để thấy Bun lớn dần, không phải cân nặng khỏe mạnh của một chú Corgi thật. Trong trò chơi nước uống tốn xu, còn chó thật luôn cần có nước sạch mọi lúc.</p>`;
-    } else if (st.tab === 'care') {
-      const all = B.healthcare.list(), plan = all.filter((x) => x.status === 'planned').sort((a, b2) => (a.date < b2.date ? -1 : 1)), done = all.filter((x) => x.status === 'done').sort((a, b2) => b2.doneAt - a.doneAt);
-      const row = (x) => `<li class="${x.overdue ? 'overdue' : x.soon ? 'soon' : ''}"><span class="mem-ic">${ic(B.HEALTH_KINDS[x.kind].icon)}</span><div><strong>${esc(x.name)}</strong><small>${B.HEALTH_KINDS[x.kind].label} · ${U.fmtDate(x.date)}${x.overdue ? ' · đã quá ngày' : x.soon ? ' · sắp đến' : ''}${x.repeat ? ` · nhắc lại sau ${x.repeat} tháng` : ''}</small>${x.note ? `<small>${esc(x.note)}</small>` : ''}</div>
-        ${x.status === 'planned' ? `<button class="btn primary sm price-btn" data-hdone="${x.id}">${x.cost ? ic('coin') + x.cost : ''} Đã làm</button>` : `<span class="hint" style="margin:0">${x.cost ? x.cost + ' xu' : ''}</span>`}<button class="mini" data-hdel="${x.id}" aria-label="Xóa">${ic('trash')}</button></li>`;
-      h += `<h3 class="sec-title" style="margin-top:0">Sắp tới</h3>${plan.length ? `<ul class="hlist">${plan.map(row).join('')}</ul>` : '<p class="empty">Chưa có lịch nào. Hãy thêm theo sổ tiêm và lời dặn của bác sĩ thú y.</p>'}
-        ${st.form ? `<form class="f-adv" data-hform style="margin-top:10px"><div class="f-line"><span class="f-lbl">Loại</span><select name="kind">${Object.keys(B.HEALTH_KINDS).map((k) => `<option value="${k}">${B.HEALTH_KINDS[k].label}</option>`).join('')}</select><label class="f-lbl" for="hDate">Ngày</label><input type="date" id="hDate" name="date" value="${today}"></div>
-          <input type="text" name="name" class="f-txt on" maxlength="60" placeholder="Tên mũi tiêm hoặc nội dung khám" list="vacNames" aria-label="Tên"><datalist id="vacNames">${B.VACCINE_NAMES.map((n) => `<option value="${n}">`).join('')}</datalist>
-          <div class="f-line"><label class="f-lbl" for="hRep">Nhắc lại sau (tháng)</label><input type="number" id="hRep" name="repeat" class="f-num on" min="0" max="36" value="0"><label class="f-lbl" for="hCost">Chi phí (xu)</label><input type="number" id="hCost" name="cost" class="f-num on" min="0" max="999" placeholder="mặc định"></div>
-          <input type="text" name="note" class="f-txt on" maxlength="200" placeholder="Ghi chú, ví dụ tên phòng khám" aria-label="Ghi chú"><div class="row end" style="margin-top:0"><button type="button" class="btn ghost sm" data-hcancel>Hủy</button><button type="submit" class="btn primary sm">Lưu lịch</button></div></form>` : `<button class="add-task" data-hadd>${ic('plus')}Thêm lịch tiêm, khám hoặc chải lông</button>`}
-        <h3 class="sec-title">Đã thực hiện</h3>${done.length ? `<ul class="hlist">${done.slice(0, 20).map(row).join('')}</ul>` : '<p class="empty">Lịch sử sẽ hiện ở đây.</p>'}
-        <div class="note-box"><strong>Lịch tiêm không có một mẫu chung</strong><p>Theo RSPCA Australia, vắc-xin lõi cho chó phòng bệnh care, viêm gan truyền nhiễm và parvo (thường gộp thành mũi C3). Chó con thường tiêm mũi đầu lúc 6 đến 8 tuần tuổi, nhắc lại mỗi 2 đến 4 tuần cho tới ít nhất 16 tuần tuổi; chó trưởng thành tiêm nhắc mỗi 1 đến 3 năm tùy loại vắc-xin. Hiệp hội Thú y Úc (AVA) nêu rằng bác sĩ thú y quyết định lịch nhắc sau khi xét lối sống và nguy cơ của từng con. Vì vậy ứng dụng không tự đặt lịch: bạn nhập ngày theo sổ tiêm và lời dặn của bác sĩ.</p>
-          <p><a href="https://kb.rspca.org.au/categories/companion-animals/dogs/caring-for-my-dog/what-vaccinations-should-my-dog-receive" target="_blank" rel="noopener">RSPCA Knowledgebase</a> · <a href="https://www.ava.com.au/policy/vaccination-of-dogs-and-cats" target="_blank" rel="noopener">Chính sách của AVA</a>. Thông tin này không thay cho tư vấn của bác sĩ thú y.</p></div>`;
-    } else {
-      const L = S.ledger.slice().reverse(), month = B.now() - 30 * 86400000, names = { food: 'Thức ăn', drink: 'Đồ uống', vet: 'Sức khỏe', item: 'Nội thất', wear: 'Trang phục', house: 'Ngôi nhà', friend: 'Bạn bè' }, sum = {};
-      L.filter((x) => x.at >= month).forEach((x) => (sum[x.type] = (sum[x.type] || 0) + x.amount));
-      const tot = Object.keys(sum).reduce((a, k) => a + sum[k], 0);
-      h += `<div class="cards three"><div class="card"><b>${tot}</b><span>Xu đã tiêu 30 ngày</span></div><div class="card"><b>${(sum.food || 0) + (sum.drink || 0)}</b><span>Ăn uống</span></div><div class="card"><b>${sum.vet || 0}</b><span>Chăm sóc sức khỏe</span></div></div>
-        ${Object.keys(sum).length ? `<div class="tags">${Object.keys(sum).map((k) => `<span>${names[k] || k}: ${sum[k]} xu</span>`).join('')}</div>` : ''}
-        <h3 class="sec-title">Giao dịch gần đây</h3>${L.length ? `<ul class="hlist">${L.slice(0, 40).map((x) => `<li><div><strong>${esc(x.label)}</strong><small>${names[x.type] || ''} · ${U.fmtDateTime(x.at)}</small></div><span class="wallet">${ic('coin')}${x.amount}</span></li>`).join('')}</ul>` : '<p class="empty">Chưa có khoản chi nào được ghi lại.</p>'}`;
-    }
-    return h;
+    const tabs = [['body', 'Thể trạng'], ['care', 'Tiêm phòng và khám'], ['spend', 'Chi tiêu']];
+    const buttons = tabs.map(([id, label]) => `<button data-htab="${id}" class="${st.tab === id ? 'on' : ''}">${label}</button>`).join('');
+    const content = { body: () => bodyHTML(B.S), care: () => careHTML(B.time.today()), spend: () => spendHTML(B.S) };
+    return `<div class="seg">${buttons}</div>${(content[st.tab] || content.spend)()}`;
+  }
+  function bodyHTML(S) {
+    const b = S.bun, condition = B.nutri.condition(), health = B.nutri.health();
+    const pos = U.clamp(((b.bcs || 4.5) - 1) / 8 * 100, 2, 98);
+    let dietQuality = 'còn nghèo dinh dưỡng';
+    if ((b.diet || 1) >= 1.08) dietQuality = 'rất tốt';
+    else if ((b.diet || 1) >= 0.9) dietQuality = 'đủ chất';
+    let stressText = 'Bun đang thư thái.';
+    if ((b.stress || 0) > 65) stressText = 'Bun đang căng thẳng kéo dài. Nếu kéo dài, Bun sẽ gầy đi từ từ. Cho ăn đủ, vuốt ve, chơi và dắt đi dạo sẽ giúp Bun bình tĩnh lại.';
+    else if ((b.stress || 0) > 35) stressText = 'Bun hơi căng thẳng vì ít được vui. Một buổi chơi hoặc đi dạo sẽ giúp ích.';
+    return `<div class="cards three"><div class="card"><b>${kg(b.weight)}</b><span>Cân nặng trong trò chơi</span></div><div class="card"><b>${condition.label}</b><span>Thể trạng ${(b.bcs || 4.5).toFixed(1).replace('.', ',')}/9</span></div><div class="card"><b>${health}/100</b><span>Sức khỏe tổng quát</span></div></div>
+      <div class="stress-row"><span class="f-lbl">Mức căng thẳng</span><div class="meter stress-meter" style="--v:${Math.round(b.stress || 0)}"><i></i></div><b>${Math.round(b.stress || 0)}/100</b></div>
+      <p class="hint" style="margin:0 0 10px">${stressText}</p>
+      <div class="bcs" aria-hidden="true"><i style="left:${pos}%"></i><span>Gầy</span><span>Cân đối</span><span>Thừa cân</span></div>
+      <ul class="tips"><li>${ic('scale')}<span>${condition.tip}</span></li><li>${ic('food')}<span>Chất lượng bữa ăn gần đây: ${dietQuality}. Thức ăn dinh dưỡng giúp Bun lớn đều hơn, còn số lần cho ăn thì không làm Bun lớn nhanh hơn.</span></li>
+        <li>${ic('paw')}<span>Hôm nay Bun đã đi dạo ${S.day.walks} lần và ăn ${S.day.treats} bánh thưởng.</span></li></ul>
+      <h3 class="sec-title">Cân nặng theo ngày</h3>${spark()}
+      <p class="hint">Cân nặng 1 đến 3 kg là thang đo riêng của trò chơi để thấy Bun lớn dần, không phải cân nặng khỏe mạnh của một chú Corgi thật. Trong trò chơi nước uống tốn xu, còn chó thật luôn cần có nước sạch mọi lúc.</p>`;
+  }
+  function careHTML(today) {
+    const all = B.healthcare.list(), plan = all.filter((x) => x.status === 'planned').sort((a, b) => a.date < b.date ? -1 : 1), done = all.filter((x) => x.status === 'done').sort((a, b) => b.doneAt - a.doneAt);
+    const row = (x) => `<li class="${x.overdue ? 'overdue' : x.soon ? 'soon' : ''}"><span class="mem-ic">${ic(B.HEALTH_KINDS[x.kind].icon)}</span><div><strong>${esc(x.name)}</strong><small>${B.HEALTH_KINDS[x.kind].label} · ${U.fmtDate(x.date)}${x.overdue ? ' · đã quá ngày' : x.soon ? ' · sắp đến' : ''}${x.repeat ? ` · nhắc lại sau ${x.repeat} tháng` : ''}</small>${x.note ? `<small>${esc(x.note)}</small>` : ''}</div>
+      ${x.status === 'planned' ? `<button class="btn primary sm price-btn" data-hdone="${x.id}">${x.cost ? ic('coin') + x.cost : ''} Đã làm</button>` : `<span class="hint" style="margin:0">${x.cost ? x.cost + ' xu' : ''}</span>`}<button class="mini" data-hdel="${x.id}" aria-label="Xóa">${ic('trash')}</button></li>`;
+    const plannedRows = plan.length ? `<ul class="hlist">${plan.map(row).join('')}</ul>` : '<p class="empty">Chưa có lịch nào. Hãy thêm theo sổ tiêm và lời dặn của bác sĩ thú y.</p>';
+    const doneRows = done.length ? `<ul class="hlist">${done.slice(0, 20).map(row).join('')}</ul>` : '<p class="empty">Lịch sử sẽ hiện ở đây.</p>';
+    return `<h3 class="sec-title" style="margin-top:0">Sắp tới</h3>${plannedRows}${healthFormHTML(today)}
+      <h3 class="sec-title">Đã thực hiện</h3>${doneRows}
+      <div class="note-box"><strong>Lịch tiêm không có một mẫu chung</strong><p>Theo RSPCA Australia, vắc-xin lõi cho chó phòng bệnh care, viêm gan truyền nhiễm và parvo (thường gộp thành mũi C3). Chó con thường tiêm mũi đầu lúc 6 đến 8 tuần tuổi, nhắc lại mỗi 2 đến 4 tuần cho tới ít nhất 16 tuần tuổi; chó trưởng thành tiêm nhắc mỗi 1 đến 3 năm tùy loại vắc-xin. Hiệp hội Thú y Úc (AVA) nêu rằng bác sĩ thú y quyết định lịch nhắc sau khi xét lối sống và nguy cơ của từng con. Vì vậy ứng dụng không tự đặt lịch: bạn nhập ngày theo sổ tiêm và lời dặn của bác sĩ.</p>
+        <p><a href="https://kb.rspca.org.au/categories/companion-animals/dogs/caring-for-my-dog/what-vaccinations-should-my-dog-receive" target="_blank" rel="noopener">RSPCA Knowledgebase</a> · <a href="https://www.ava.com.au/policy/vaccination-of-dogs-and-cats" target="_blank" rel="noopener">Chính sách của AVA</a>. Thông tin này không thay cho tư vấn của bác sĩ thú y.</p></div>`;
+  }
+  function healthFormHTML(today) {
+    if (!st.form) return `<button class="add-task" data-hadd>${ic('plus')}Thêm lịch tiêm, khám hoặc chải lông</button>`;
+    return `<form class="f-adv" data-hform style="margin-top:10px"><div class="f-line"><span class="f-lbl">Loại</span><select name="kind">${Object.keys(B.HEALTH_KINDS).map((k) => `<option value="${k}">${B.HEALTH_KINDS[k].label}</option>`).join('')}</select><label class="f-lbl" for="hDate">Ngày</label><input type="date" id="hDate" name="date" value="${today}"></div>
+      <input type="text" name="name" class="f-txt on" maxlength="60" placeholder="Tên mũi tiêm hoặc nội dung khám" list="vacNames" aria-label="Tên"><datalist id="vacNames">${B.VACCINE_NAMES.map((n) => `<option value="${n}">`).join('')}</datalist>
+      <div class="f-line"><label class="f-lbl" for="hRep">Nhắc lại sau (tháng)</label><input type="number" id="hRep" name="repeat" class="f-num on" min="0" max="36" value="0"><label class="f-lbl" for="hCost">Chi phí (xu)</label><input type="number" id="hCost" name="cost" class="f-num on" min="0" max="999" placeholder="mặc định"></div>
+      <input type="text" name="note" class="f-txt on" maxlength="200" placeholder="Ghi chú, ví dụ tên phòng khám" aria-label="Ghi chú"><div class="row end" style="margin-top:0"><button type="button" class="btn ghost sm" data-hcancel>Hủy</button><button type="submit" class="btn primary sm">Lưu lịch</button></div></form>`;
+  }
+  function spendHTML(S) {
+    const ledger = S.ledger.slice().reverse(), month = B.now() - 30 * 86400000;
+    const names = { food: 'Thức ăn', drink: 'Đồ uống', vet: 'Sức khỏe', item: 'Nội thất', wear: 'Trang phục', house: 'Ngôi nhà', friend: 'Bạn bè' }, sum = {};
+    ledger.filter((x) => x.at >= month).forEach((x) => (sum[x.type] = (sum[x.type] || 0) + x.amount));
+    const total = Object.keys(sum).reduce((amount, key) => amount + sum[key], 0);
+    const tags = Object.keys(sum).map((key) => `<span>${names[key] || key}: ${sum[key]} xu</span>`).join('');
+    const rows = ledger.slice(0, 40).map((x) => `<li><div><strong>${esc(x.label)}</strong><small>${names[x.type] || ''} · ${U.fmtDateTime(x.at)}</small></div><span class="wallet">${ic('coin')}${x.amount}</span></li>`).join('');
+    return `<div class="cards three"><div class="card"><b>${total}</b><span>Xu đã tiêu 30 ngày</span></div><div class="card"><b>${(sum.food || 0) + (sum.drink || 0)}</b><span>Ăn uống</span></div><div class="card"><b>${sum.vet || 0}</b><span>Chăm sóc sức khỏe</span></div></div>
+      ${tags ? `<div class="tags">${tags}</div>` : ''}<h3 class="sec-title">Giao dịch gần đây</h3>${ledger.length ? `<ul class="hlist">${rows}</ul>` : '<p class="empty">Chưa có khoản chi nào được ghi lại.</p>'}`;
   }
   function openHealth(tab) {
     if (tab) st.tab = tab;
