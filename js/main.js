@@ -6,7 +6,7 @@
   let hiddenAt = 0;
 
   B.applyMotion = () => {
-    const sys = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sys = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     document.documentElement.classList.toggle('reduce-motion', !!(B.S.settings.reduceMotion || sys));
   };
 

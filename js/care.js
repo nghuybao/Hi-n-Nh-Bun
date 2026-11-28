@@ -168,7 +168,8 @@
       let next = null;
       if (it.repeat > 0) {
         const today = B.time.today();
-        const d = U.parseKey(it.date > today ? it.date : today);
+        const d = U.parseKey(today);
+        if (it.date > today) d.setTime(U.parseKey(it.date).getTime());
         d.setMonth(d.getMonth() + it.repeat);
         next = B.healthcare.add({ kind: it.kind, name: it.name, date: U.dateKey(d), cost: it.cost, note: it.note, repeat: it.repeat });
       }

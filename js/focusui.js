@@ -264,9 +264,9 @@
       const tk = B.tasks.get(f.taskId), sid = f.stepId;
       if (!tk) return true;
       const r = sid ? B.plan.stepToggle(tk.id, sid) : B.tasks.complete(tk);
-      if (r && r.coins != null) { r.bonuses.forEach((x) => B.ui.toast(`<b>${x.label}</b>: thưởng thêm ${x.coins} xu`, { icon: 'gift' })); B.ui.toast(`Hoàn thành "${esc(tk.title)}": +${r.coins} xu.`, { icon: 'coin' }); }
+    if (r?.coins != null) { r.bonuses.forEach((x) => B.ui.toast(`<b>${x.label}</b>: thưởng thêm ${x.coins} xu`, { icon: 'gift' })); B.ui.toast(`Hoàn thành "${esc(tk.title)}": +${r.coins} xu.`, { icon: 'coin' }); }
       else if (r) B.ui.toast(`Xong một bước. Còn ${tk.steps.filter((x) => !x.done).length} bước của "${esc(tk.title)}".`, { icon: 'check' });
-      B.bun.celebrate(r && r.coins != null ? r : {});
+    B.bun.celebrate(r?.coins != null ? r : {});
       B.ui.renderTabs();
     }
     return true;

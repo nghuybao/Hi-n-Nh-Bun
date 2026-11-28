@@ -3,12 +3,12 @@
   'use strict';
   const B = window.B, U = B.util, $ = U.$, $$ = U.$$, esc = U.esc, ic = B.icon;
   const st = { on: false, sel: null, drag: null };
-  const SLOTS = ['bed', 'rug', 'plant', 'lamp'];
+  const SLOTS = new Set(['bed', 'rug', 'plant', 'lamp']);
 
   /* ---------- Thông tin về từng món trong phòng ---------- */
   function info(key) {
     const S = B.S, p = S.house.placed;
-    if (SLOTS.includes(key)) { const it = B.item(p[key]); return it ? { key, name: it.name, owner: 'Bun', type: 'slot', slot: key, id: it.id, store: true, del: true } : null; }
+    if (SLOTS.has(key)) { const it = B.item(p[key]); return it ? { key, name: it.name, owner: 'Bun', type: 'slot', slot: key, id: it.id, store: true, del: true } : null; }
     if (key === 'bowlFood' || key === 'bowlWater') return { key, name: key === 'bowlFood' ? 'Bát ăn của Bun' : 'Bát nước của Bun', owner: 'Bun', type: 'bowl', store: false, del: false };
     if (key.startsWith('toy_')) { const it = B.item(key); return it ? { key, name: it.name, owner: 'Bun', type: 'toy', id: key, store: true, del: true } : null; }
     if (key.startsWith('pi:')) {
@@ -54,7 +54,7 @@
   }
   function stored() {
     const S = B.S, out = [];
-    B.ITEMS.filter((it) => SLOTS.includes(it.slot) && B.shop.owns(it.id) && S.house.placed[it.slot] !== it.id).forEach((it) => out.push({ owner: 'Bun', name: it.name, ref: 'slot:' + it.id, thumb: B.art.thumb(it, S.bun.outfit) }));
+    B.ITEMS.filter((it) => SLOTS.has(it.slot) && B.shop.owns(it.id) && S.house.placed[it.slot] !== it.id).forEach((it) => out.push({ owner: 'Bun', name: it.name, ref: 'slot:' + it.id, thumb: B.art.thumb(it, S.bun.outfit) }));
     (S.house.stored || []).forEach((id) => { const it = B.item(id); if (it) out.push({ owner: 'Bun', name: it.name, ref: 'toy:' + id, thumb: B.art.thumb(it, S.bun.outfit) }); });
     B.pets.list().forEach((p) => p.items.filter((x) => !x.placed).forEach((x) => { const it = B.pets.item(x.id); if (it) out.push({ owner: p.name, name: it.name, ref: `pet:${p.id}:${x.uid}`, thumb: B.pets.thumb(x.id) }); }));
     return out;

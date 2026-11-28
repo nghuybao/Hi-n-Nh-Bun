@@ -82,7 +82,7 @@
     if (p.hunger == null) { p.hunger = 80; p.thirst = 80; p.joy = 70; p.bowlFood = 1; p.bowlWater = 2; }
     // Bộ đồ khởi đầu chỉ tặng một lần khi về nhà; món người dùng đã xóa không tự mọc lại
     if (!p.kit) {
-      (START[p.kind] || []).forEach((id) => { const role = item(id).role; if (!p.items.some((x) => item(x.id) && item(x.id).role === role)) p.items.push({ uid: U.uid(), id, placed: true }); });
+    (START[p.kind] || []).forEach((id) => { const role = item(id).role; if (!p.items.some((x) => item(x.id)?.role === role)) p.items.push({ uid: U.uid(), id, placed: true }); });
       p.kit = true;
     }
     return p;
@@ -163,7 +163,7 @@
     return { ok: true, item: it };
   }
   function place(petId, uid, on) {
-    const p = pets().find((x) => x.id === petId), x = p && p.items.find((y) => y.uid === uid);
+    const p = pets().find((x) => x.id === petId), x = p?.items.find((y) => y.uid === uid);
     if (!x) return;
     const role = item(x.id).role;
     if (on && role !== 'toy') p.items.forEach((y) => { if (y !== x && item(y.id).role === role) y.placed = false; });

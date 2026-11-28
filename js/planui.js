@@ -222,7 +222,7 @@
     const t = e.target, q = (s) => t.closest(s);
     let m;
     m = q('[data-add]');
-    if (m && m.dataset.date) { const sh = m.dataset.shift || null; st.form = newForm(m.dataset.date, null, sh || 'auto'); st.form.at = sh || 'top'; st.focusForm = true; st.menu = null; return done(); }
+    if (m?.dataset.date) { const sh = m.dataset.shift || null; st.form = newForm(m.dataset.date, null, sh || 'auto'); st.form.at = sh || 'top'; st.focusForm = true; st.menu = null; return done(); }
     if (q('[data-cancel]')) { st.form = null; return done(); }
     if (st.form) {
       const f = st.form;
@@ -296,7 +296,7 @@
   }
   // Kéo thả để đổi thứ tự
   function bindDrag(panel) {
-    panel.addEventListener('dragstart', (e) => { const r = e.target.closest && e.target.closest('.blk'); if (!r) return; st.drag = r.dataset.key; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', st.drag); } catch (error_) { /* bỏ qua */ } });
+    panel.addEventListener('dragstart', (e) => { const r = e.target.closest?.('.blk'); if (!r) return; st.drag = r.dataset.key; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', st.drag); } catch (error_) { /* bỏ qua */ } });
     panel.addEventListener('dragend', () => { st.drag = null; $$('.blk.dragging, .blk.over', panel).forEach((r) => r.classList.remove('dragging', 'over')); });
     panel.addEventListener('dragover', (e) => { const r = e.target.closest && e.target.closest('.blk'); if (!st.drag || !r) return; e.preventDefault(); $$('.blk.over', panel).forEach((x) => x !== r && x.classList.remove('over')); r.classList.add('over'); });
     panel.addEventListener('drop', (e) => {
@@ -408,7 +408,7 @@
   /* ---------- Nhìn lại buổi sáng (mốc 12 giờ) ---------- */
   function shouldOpenNoon() {
     const S = B.S, now = P().nowMin();
-    return S.plan.noonOn && !S.day.noonDone && !S.bun.away && !(B.walk && B.walk.state.on) && now >= P().toMin(S.plan.noonAt) && now < 20 * 60 && !S.focus && !B.ui.state.modals.length && S.seenIntro;
+    return S.plan.noonOn && !S.day.noonDone && !S.bun.away && !B.walk?.state.on && now >= P().toMin(S.plan.noonAt) && now < 20 * 60 && !S.focus && !B.ui.state.modals.length && S.seenIntro;
   }
   function openNoon(manual) {
     const S = B.S;

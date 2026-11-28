@@ -474,7 +474,7 @@
     $('#focusBar').addEventListener('click', (e) => { if (e.target.closest('[data-stopfocus]')) confirmBox('Dừng phiên tập trung?', 'Phiên dừng giữa chừng sẽ không được tính thưởng, nhưng cũng không bị trừ gì cả.', 'Dừng', false).then((ok) => { if (ok) B.focus.cancel(); }).catch(() => toast('Không thể dừng phiên tập trung. Hãy thử lại.', { icon: 'x' })); });
     $('#notice').addEventListener('click', () => ($('#notice').hidden = true));
     $('#importFile').addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
+      const file = e.target.files?.[0];
       if (!file) return;
       file.text().then(importFromText).catch(() => toast('Không đọc được tệp.', { icon: 'x' }));
       e.target.value = '';

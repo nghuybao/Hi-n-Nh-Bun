@@ -23,7 +23,7 @@
     if (!Array.isArray(a.favs)) a.favs = ['builtin:rain'];
     if (!a.trackId) a.trackId = 'builtin:rain';
     // Gộp âm lượng âm thanh nền cũ của Góc tập trung vào kênh môi trường
-    if (S.music && S.music.ambVol != null && !a.migrated) { a.ch.ambience.vol = S.music.ambVol; a.migrated = true; }
+    if (S.music?.ambVol != null && !a.migrated) { a.ch.ambience.vol = S.music.ambVol; a.migrated = true; }
     return a;
   }
   const level = (k) => { const c = cfg().ch[k]; return c.on ? c.vol / 100 : 0; };
@@ -45,7 +45,7 @@
     for (let i = 0; i < b.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; b[i] = last * 3.5; }
     return ctx;
   }
-  const ready = () => cfg().enabled && ctx && ctx.state === 'running';
+  const ready = () => cfg().enabled && ctx?.state === 'running';
   // Trình duyệt chỉ cho phát tiếng sau một lần người dùng bấm: gọi hàm này trong sự kiện bấm
   function unlock() {
     const a = cfg();
@@ -134,7 +134,7 @@
   function startScene() {
     if (!ctx || !cfg().enabled) return;
     const want = {};
-    const rain = B.scene && B.scene.weather() === 'rain', musicIsRain = cfg().trackId === 'builtin:rain' && level('music') > 0;
+    const rain = B.scene?.weather() === 'rain', musicIsRain = cfg().trackId === 'builtin:rain' && level('music') > 0;
     if (st.scene === 'outdoor') { want.birds = 1; want.wind = 1; if (rain && !musicIsRain) want.rain = 1; }
     else { if (rain && !musicIsRain) want.rain = 1; if (B.scene?.light().fireOn) want.fire = 1; }
     Object.keys(st.amb).forEach((k) => { if (!want[k]) { st.amb[k].stop(); delete st.amb[k]; } });
