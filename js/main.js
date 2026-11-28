@@ -69,7 +69,12 @@
       const sp = B.scene.spots(), slot = d.item?.slot;
       if (d.level) B.bun.cheer('newHome');
       else if (B.WEAR_SLOTS.includes(slot)) B.bun.cheer('newWear');
-      else B.bun.cheer('newItem', slot === 'bed' ? { x: sp.bed.x - 150, y: sp.bed.y + 30 } : slot === 'rug' ? sp.rug : sp.front);
+      else {
+        let target = sp.front;
+        if (slot === 'bed') target = { x: sp.bed.x - 150, y: sp.bed.y + 30 };
+        else if (slot === 'rug') target = sp.rug;
+        B.bun.cheer('newItem', target);
+      }
     });
     B.on('focus', (d) => {
       B.ui.renderFocus(); B.ui.renderActions();

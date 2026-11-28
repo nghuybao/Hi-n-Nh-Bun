@@ -5,7 +5,9 @@
   const rank = { ui: 0, i: 1, u: 2, n: 3 };
 
   function slotRate(n) {
-    return n < R.fullSlots ? 1 : n < R.fullSlots + R.halfSlots ? 0.5 : R.tailRate;
+    if (n < R.fullSlots) return 1;
+    if (n < R.fullSlots + R.halfSlots) return 0.5;
+    return R.tailRate;
   }
   const isFresh = (t) => !t.planned && B.now() - t.createdAt < R.freshMs;
   // Tính thưởng cho một việc nếu hoàn thành ngay lúc này.
@@ -154,7 +156,9 @@
       B.addBond(3); B.care();
       // Thời gian thực tế: lấy từ đồng hồ nếu có, hoặc do người dùng báo lại
       t.actual = null; t.onTime = false; t.actualSrc = null;
-      const actual = opts.actual != null ? Math.round(opts.actual) : t.spent >= 1 ? Math.round(t.spent) : null;
+      let actual = null;
+      if (opts.actual != null) actual = Math.round(opts.actual);
+      else if (t.spent >= 1) actual = Math.round(t.spent);
       let time = null;
       if (actual != null) time = B.tasks.setActual(t, actual, opts.actual != null ? 'user' : 'timer', bonuses);
       if (bumpStreak(today) && !S.day.bonus.streak) {
@@ -284,7 +288,9 @@
       S.day.eveningDone = true;
       const s = B.tasks.summary();
       B.earn(5); B.care();
-      const txt = !s.total ? 'Một ngày thong thả. Bun nằm bên cửa sổ gần hết buổi chiều.' : s.rate >= 1 ? `Bạn làm xong cả ${s.total} việc. Bun đi ngủ với cái đuôi vẫn còn vẫy.` : `Bạn làm xong ${s.done}/${s.total} việc. Bun nói như vậy là đã cố gắng rồi.`;
+      let txt = `Bạn làm xong ${s.done}/${s.total} việc. Bun nói như vậy là đã cố gắng rồi.`;
+      if (!s.total) txt = 'Một ngày thong thả. Bun nằm bên cửa sổ gần hết buổi chiều.';
+      else if (s.rate >= 1) txt = `Bạn làm xong cả ${s.total} việc. Bun đi ngủ với cái đuôi vẫn còn vẫy.`;
       B.mem.add({ icon: 'moon', title: `Nhật ký ${U.fmtDate(s.date, true)}`, text: txt });
       B.store.save(); B.emit('change');
       return true;

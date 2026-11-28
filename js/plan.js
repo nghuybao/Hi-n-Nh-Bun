@@ -82,9 +82,16 @@
   function baseScore(u, date) {
     const t = u.task;
     let s = PW[t.priority] || 25;
-    s += t.diff === 'hard' ? 18 : t.diff === 'med' ? 8 : 0;
+    if (t.diff === 'hard') s += 18;
+    else if (t.diff === 'med') s += 8;
     if (t.load === 'deep') s += 10;
-    if (t.deadline) { const g = dayGap(date, t.deadline); s += g < 0 ? 50 : g === 0 ? 40 : g === 1 ? 20 : g <= 3 ? 8 : 0; }
+    if (t.deadline) {
+      const g = dayGap(date, t.deadline);
+      if (g < 0) s += 50;
+      else if (g === 0) s += 40;
+      else if (g === 1) s += 20;
+      else if (g <= 3) s += 8;
+    }
     return s + Math.min(12, (t.carried || 0) * 4);
   }
 
@@ -94,10 +101,14 @@
     const S = B.S, P = S.plan, today = B.time.today(), isToday = date === today, dp = dayState(date);
     const energy = o.energy || (isToday ? dp.energy : 'normal') || 'normal';
     const focusLen = energy === 'low' ? Math.min(P.focusLen, 30) : P.focusLen, breakLen = P.breakLen;
-    const from = o.from != null ? o.from : isToday ? Math.max(toMin(P.dayStart), ceil5(nowMin())) : toMin(P.dayStart);
+    let from = toMin(P.dayStart);
+    if (o.from != null) from = o.from;
+    else if (isToday) from = Math.max(toMin(P.dayStart), ceil5(nowMin()));
     // Giới hạn "còn ít thời gian" chỉ có hiệu lực khi còn đủ chỗ để xếp việc; hết hạn rồi thì quay về giờ kết thúc ngày
     if (isToday && dp.endMin != null && dp.endMin < from + 30) dp.endMin = null;
-    const endMin = o.endMin != null ? o.endMin : isToday && dp.endMin != null ? dp.endMin : toMin(P.dayEnd);
+    let endMin = toMin(P.dayEnd);
+    if (o.endMin != null) endMin = o.endMin;
+    else if (isToday && dp.endMin != null) endMin = dp.endMin;
     let cursor = from;
     const order = dp.order, manual = !!(order?.length) && !o.auto;
 
@@ -129,7 +140,10 @@
       const t = u.task, deep = t.load === 'deep';
       if (t.deadline && t.deadline < date) return 'Đã quá hạn, nên xử lý sớm';
       if (t.deadline === date) return 'Có hạn trong hôm nay';
-      if (!prev && deep && (t.priority === 'ui' || t.priority === 'i')) return t.diff === 'hard' ? 'Việc khó và quan trọng nhất, làm khi đầu óc còn tỉnh' : 'Việc quan trọng làm trước, khi năng lượng còn cao';
+      if (!prev && deep && (t.priority === 'ui' || t.priority === 'i')) {
+        if (t.diff === 'hard') return 'Việc khó và quan trọng nhất, làm khi đầu óc còn tỉnh';
+        return 'Việc quan trọng làm trước, khi năng lượng còn cao';
+      }
       if (prev && prev.task.id === t.id) return 'Làm tiếp bước kế của cùng một việc';
       if (prev?.task.load === 'light' && deep) { return 'Quay lại việc cần tập trung sau quãng nhẹ'; }
       if (prev && prev.task.cat !== t.cat) { return 'Đổi lĩnh vực để đỡ nhàm'; }
@@ -148,7 +162,8 @@
       if (!maxLen && ess.length && free() < ess.reduce((a, u) => a + u.est, 0) + 15) { const only = list.filter((u) => essential(u, date)); if (only.length) list = only; }
       // Rải đều việc nhẹ vào giữa các khối việc sâu: cứ k khối sâu thì chen một việc nhẹ
       const dLeft = remaining.filter((u) => u.task.load === 'deep').length, lLeft = remaining.length - dLeft;
-      const k = !lLeft ? 99 : energy === 'low' ? 1 : U.clamp(Math.round(dLeft / (lLeft + 1)), 1, 2);
+      let k = 99;
+      if (lLeft) k = energy === 'low' ? 1 : U.clamp(Math.round(dLeft / (lLeft + 1)), 1, 2);
       if (deepStreak >= k && lLeft) { const lights = list.filter((u) => u.task.load !== 'deep'); if (lights.length) list = lights; }
       let best = null;
       list.forEach((u) => {
@@ -180,7 +195,9 @@
       remaining = remaining.filter((x) => x !== u);
       deepStreak = deep ? deepStreak + 1 : 0;
       workRun += u.est;
-      let rest = deep ? (u.est >= 45 ? breakLen : 5) : u.est >= 25 ? 5 : 0, long = false;
+      let rest = 0, long = false;
+      if (deep) rest = u.est >= 45 ? breakLen : 5;
+      else if (u.est >= 25) rest = 5;
       if (workRun >= 110) { rest = Math.max(rest, 15); workRun = 0; long = true; }
       const ob = nextObs();
       if (ob && cursor + rest >= ob.s - 5) rest = 0; // sắp tới giờ ăn hoặc giờ hẹn thì không cần chèn nghỉ
@@ -208,7 +225,14 @@
       }
       if (withBreaks(p.u.est) > gap) {
         const filler = gap >= 15 ? pick(gap) : null;
-        if (filler) p = { u: filler.u, reason: manual ? filler.reason : 'Vừa khít khoảng trống trước ' + (ob.type === 'meal' ? 'giờ ăn' : 'việc đã hẹn') };
+      if (filler) {
+        let reason = filler.reason;
+        if (!manual) {
+          const context = ob.type === 'meal' ? 'giờ ăn' : 'việc đã hẹn';
+          reason = `Vừa khít khoảng trống trước ${context}`;
+        }
+        p = { u: filler.u, reason };
+      }
         else { cursor = ob.s; useObs(ob); continue; }
       }
       if (cursor + withBreaks(p.u.est) > endMin) {
@@ -230,7 +254,14 @@
       const t0 = B.tasks.get(tb[0].taskId);
       summary.push(manual ? 'Lịch đang theo thứ tự bạn tự sắp.' : `Bắt đầu bằng "${t0.title}": ${tb[0].reason.charAt(0).toLowerCase() + tb[0].reason.slice(1)}.`);
       if (!manual && stats.deep && stats.light) summary.push('Việc sâu và việc nhẹ được xen kẽ để bạn không bị quá tải.');
-      if (stats.breaks || stats.free > 20) summary.push(`Có ${stats.breaks} quãng nghỉ${stats.free > 20 ? ` và còn trống ${Math.floor(stats.free / 60) ? Math.floor(stats.free / 60) + ' giờ ' : ''}${stats.free % 60} phút cuối ngày` : ''}, không xếp kín từng phút.`);
+      if (stats.breaks || stats.free > 20) {
+        let freeTime = '';
+        if (stats.free > 20) {
+          const hours = Math.floor(stats.free / 60), hourText = hours ? `${hours} giờ ` : '';
+          freeTime = ` và còn trống ${hourText}${stats.free % 60} phút cuối ngày`;
+        }
+        summary.push(`Có ${stats.breaks} quãng nghỉ${freeTime}, không xếp kín từng phút.`);
+      }
     }
     if (overflow.length) summary.push(`${new Set(overflow.map((x) => x.taskId)).size} việc không vừa quỹ thời gian còn lại, nên dời hoặc rút gọn.`);
     return { date, blocks, overflow, stats, summary, energy, endMin, from, madeAt: B.now(), manual };
@@ -302,7 +333,11 @@
   }
 
   /* ---------- Thao tác trên từng việc ---------- */
-    const remainingOf = (t) => (t.steps?.some((s) => !s.done) ? t.steps.filter((s) => !s.done).reduce((a, s) => a + s.est, 0) : t.spent > 0 ? Math.max(10, round5(t.est - t.spent)) : t.est);
+    const remainingOf = (t) => {
+      if (t.steps?.some((s) => !s.done)) return t.steps.filter((s) => !s.done).reduce((a, s) => a + s.est, 0);
+      if (t.spent > 0) return Math.max(10, round5(t.est - t.spent));
+      return t.est;
+    };
   // Làm "minutes" phút hôm nay, phần còn lại thành một việc nối tiếp cho ngày mai. Tiến độ đã có được giữ nguyên.
   function splitTask(id, minutes, silent) {
     const t = B.tasks.get(id);
@@ -414,13 +449,20 @@
     const left = list.filter((t) => !t.done);
     const minutes = doneAm.reduce((a, t) => a + (t.actual || t.spent || 0), 0) + left.reduce((a, t) => a + (t.spent || 0), 0);
     const acc = accuracy(doneAm), insights = [];
-    if (acc) insights.push(acc.ratio > 1.2 ? `Sáng nay các việc mất khoảng ${Math.round(acc.ratio * 100)}% thời gian dự kiến. Buổi chiều nên ước lượng rộng tay hơn một chút.` : acc.ratio < 0.85 ? `Bạn làm nhanh hơn dự kiến (${Math.round(acc.ratio * 100)}% thời gian). Có thể rút ngắn ước lượng cho các việc tương tự.` : 'Bạn ước lượng thời gian khá sát với thực tế sáng nay.');
+      if (acc) {
+        if (acc.ratio > 1.2) insights.push(`Sáng nay các việc mất khoảng ${Math.round(acc.ratio * 100)}% thời gian dự kiến. Buổi chiều nên ước lượng rộng tay hơn một chút.`);
+        else if (acc.ratio < 0.85) insights.push(`Bạn làm nhanh hơn dự kiến (${Math.round(acc.ratio * 100)}% thời gian). Có thể rút ngắn ước lượng cho các việc tương tự.`);
+        else insights.push('Bạn ước lượng thời gian khá sát với thực tế sáng nay.');
+      }
     const deepDone = doneAm.filter((t) => t.load === 'deep').length;
     if (deepDone) insights.push(`Bạn đã xong ${deepDone} việc cần tập trung sâu trước buổi trưa, đúng lúc đầu óc tỉnh táo nhất.`);
     else if (doneAm.length) insights.push('Sáng nay bạn chủ yếu xử lý việc nhẹ. Buổi chiều hãy dành một phiên cho việc cần tập trung.');
     if (!doneAm.length && planned.length) insights.push('Buổi sáng trôi qua mà chưa khép được việc nào. Thử bắt đầu buổi chiều bằng một phiên 25 phút thật gọn.');
     if (!planned.length && !doneAm.length) insights.push('Sáng nay chưa có kế hoạch. Chỉ cần chọn một việc quan trọng cho buổi chiều là đủ.');
-    return { planned, doneAm, important: doneAm.filter((t) => t.priority === 'ui' || t.priority === 'i'), left, minutes, acc, insights, rate: planned.length ? doneAm.filter((t) => dp.amIds.includes(t.id)).length / planned.length : doneAm.length ? 1 : 0 };
+    let rate = 0;
+    if (planned.length) rate = doneAm.filter((t) => dp.amIds.includes(t.id)).length / planned.length;
+    else if (doneAm.length) rate = 1;
+    return { planned, doneAm, important: doneAm.filter((t) => t.priority === 'ui' || t.priority === 'i'), left, minutes, acc, insights, rate };
   }
   // Việc quan trọng nhất còn lại
   function mit(plan) {

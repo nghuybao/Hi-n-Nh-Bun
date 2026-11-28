@@ -75,7 +75,9 @@
       if (f.thirst) st.thirst = U.clamp(st.thirst + f.thirst, 0, 100);
       const wasHungry = st.hunger - (f.hunger || 0) < 60;
       st.joy = U.clamp(st.joy + (f.joy || 0), 0, 100);
-      B.calm(drink ? 1 : wasHungry ? 4 : 0);
+      let calm = wasHungry ? 4 : 0;
+      if (drink) calm = 1;
+      B.calm(calm);
       if (drink) S.bun.counters.water++;
       else {
         S.bun.counters.feed++;
@@ -208,6 +210,11 @@
       S.day.friendBond += n; p.bond = Math.min(100, (p.bond || 0) + n);
       if (p.bond >= 20 && !p.close) { p.close = true; B.mem.add({ icon: 'heart', title: `Bun và ${p.name} đã thân nhau`, text: 'Giờ hai đứa hay nằm cạnh nhau mỗi khi bạn làm việc.' }); }
     },
-    bondName: (v) => (v >= 60 ? 'Bạn thân' : v >= 20 ? 'Thân quen' : v >= 5 ? 'Đang làm quen' : 'Mới gặp'),
+    bondName(v) {
+      if (v >= 60) return 'Bạn thân';
+      if (v >= 20) return 'Thân quen';
+      if (v >= 5) return 'Đang làm quen';
+      return 'Mới gặp';
+    },
   };
 })();

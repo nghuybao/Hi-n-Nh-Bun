@@ -313,7 +313,10 @@
     st.hunger -= 2.8 * k * slow * h;
     st.thirst -= 3.6 * k * slow * h;
     // Đói dưới 50% thì niềm vui giảm nhanh hơn; đói, khát nặng thì càng nhanh
-    st.joy -= 2.1 * k * (asleep ? 0.3 : 1) * (st.hunger < 20 || st.thirst < 20 ? 1.9 : st.hunger < 50 ? 1.5 : 1) * h;
+    let joyDrain = 1;
+    if (st.hunger < 50) joyDrain = 1.5;
+    if (st.hunger < 20 || st.thirst < 20) joyDrain = 1.9;
+    st.joy -= 2.1 * k * (asleep ? 0.3 : 1) * joyDrain * h;
     // Căng thẳng: tăng dần khi niềm vui thấp kéo dài, giảm khi Bun được chăm sóc đầy đủ
     const b = S.bun, joy = st.joy;
     let sx = b.stress || 0;
