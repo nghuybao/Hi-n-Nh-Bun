@@ -110,6 +110,49 @@ test('planner helpers normalize legacy tasks and create measurable steps', () =>
   assert.equal(B.plan.fmtMin(570), '09:30');
 });
 
+test('planner learns estimate accuracy and suggests meaningful adjustments', () => {
+  const { B } = loadPlan();
+  const item = task({ cat: 'Công việc', load: 'light', est: 30 });
+
+  assert.equal(B.plan.accuracy([item]), null);
+  B.plan.learn(item, 45);
+  B.plan.learn(item, 45);
+  B.plan.learn(item, 45);
+
+  const suggestion = B.plan.suggestEst('Công việc', 40);
+  assert.ok(Math.abs(suggestion.ratio - 1.5) < Number.EPSILON * 2);
+  assert.equal(suggestion.est, 60);
+  assert.equal(suggestion.n, 3);
+  assert.equal(B.plan.suggestEst('missing', 40), null);
+  assert.deepEqual({ ...B.plan.accuracy([
+    { done: true, actual: 45, est: 30, onTime: true },
+    { done: true, actual: 15, est: 30, onTime: false },
+    { done: false, actual: 20, est: 20, onTime: false },
+  ]) }, { n: 2, est: 60, act: 60, ratio: 1, onTime: 1 });
+});
+
+test('noon review collects morning tasks, time spent and relevant insights', () => {
+  const { B } = loadPlan();
+  const noon = Date.parse('2026-11-28T12:00:00');
+  const completed = task({ id: 'done-am', date: '2026-11-28', done: true, doneAt: noon - 60000, actual: 45, est: 30, load: 'deep', priority: 'i' });
+  const planned = task({ id: 'left-am', date: '2026-11-28', done: false, createdAt: noon - 120000, shift: 'am', planned: true, spent: 15 });
+  B.S.tasks = [completed, planned];
+  B.S.dayPlan = { date: '2026-11-28', amIds: [], plan: null, sig: '', order: null, busy: [], energy: 'normal', endMin: null };
+  B.time.today = () => '2026-11-28';
+  B.tasks.get = (id) => B.S.tasks.find((item) => item.id === id) || null;
+
+  const review = B.plan.noonData();
+
+  assert.deepEqual(review.doneAm.map((item) => item.id), ['done-am']);
+  assert.deepEqual(review.planned.map((item) => item.id), ['done-am', 'left-am']);
+  assert.deepEqual(review.left.map((item) => item.id), ['left-am']);
+  assert.equal(review.minutes, 60);
+  assert.equal(review.rate, 0.5);
+  assert.equal(review.acc.ratio, 1.5);
+  assert.ok(review.insights.some((insight) => insight.includes('150%')));
+  assert.ok(review.insights.some((insight) => insight.includes('tập trung sâu')));
+});
+
 test('task updates sanitize fields, validate preferences and rescale steps', () => {
   const B = loadTaskApp();
   const { task: added } = B.tasks.add({ title: '  Viết báo cáo  ', est: 60, priority: 'ui', date: B.time.today() });
