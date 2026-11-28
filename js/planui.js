@@ -227,15 +227,35 @@
     if (!shiftDone && !rows[shift] && morningPassed && !form) return '';
     const shiftLabel = shift === 'am' ? 'ca sáng' : 'ca chiều tối';
     const addButton = form || morningPassed ? '' : `<button class="add-task" data-add data-date="${date}" data-shift="${shift}">${ic('plus')}Thêm việc vào ${shiftLabel}</button>`;
-    const empty = !shiftDone && !rows[shift] && !form
-      ? `<p class="empty">${shift === 'am' ? 'Chưa có khối việc nào cho buổi sáng.' : 'Chưa có khối việc nào cho buổi chiều tối.'}</p>`
-      : '';
+    const empty = emptyShiftMarkup(shift, shiftDone, rows, form);
     let countLabel = '';
     if (taskCount + doneCount) countLabel = `${isToday ? doneCount + '/' : ''}${taskCount + doneCount}`;
     const countMarkup = countLabel ? `<span class="sh-count">${countLabel}</span>` : '';
     const icon = shift === 'am' ? 'sun' : 'moon';
     return `<section class="shift"><header><span class="sh-ic">${ic(icon)}</span><h3>${label}</h3><small>${sub}</small><span class="grow"></span>${countMarkup}</header>
       <ul class="tasks sched" data-date="${date}">${shiftDone}${rows[shift]}</ul>${empty}${form}${addButton}</section>`;
+  }
+  function emptyShiftMarkup(shift, shiftDone, rows, form) {
+    if (shiftDone || rows[shift] || form) return '';
+    const text = shift === 'am' ? 'Chưa có khối việc nào cho buổi sáng.' : 'Chưa có khối việc nào cho buổi chiều tối.';
+    return `<p class="empty">${text}</p>`;
+  }
+  function dayChrome(date, isToday, plan, percent, rewardSlotsLeft, late, dp, noon) {
+    const summaryItems = plan.summary.map((summary) => `<li>${esc(summary)}</li>`).join('');
+    const openAttr = st.whyOpen ? 'open' : '';
+    const why = plan.summary.length ? `<details class="why" ${openAttr}><summary>${ic('star')}Vì sao Bun xếp như vậy?</summary><ul>${summaryItems}</ul></details>` : '';
+    const lateBar = late >= 12 ? `<div class="late-bar">${ic('timer')}<span>Lịch đang chậm ${dur(late)} so với dự kiến. Không sao cả, mình sắp lại phần còn lại.</span><button class="btn primary sm" data-relate>Sắp lại từ bây giờ</button></div>` : '';
+    const replan = isToday ? `<button class="btn soft sm" data-replan>${ic('sliders')}Điều chỉnh ngày</button>` : '';
+    const automatic = dp.order?.length ? `<button class="btn ghost sm" data-auto data-date="${date}">Để Bun sắp lại</button>` : '';
+    const tools = `<div class="plan-tools"><button class="btn primary sm" data-add data-date="${date}">${ic('plus')}Thêm việc</button>${replan}<button class="btn soft sm" data-addbusy data-date="${date}">Có hẹn</button>${automatic}<button class="btn ghost sm" data-plansettings title="Giờ làm việc và nhịp nghỉ" aria-label="Thiết lập lịch">${ic('timer')}</button></div>`;
+    return { why, lateBar, tools, footer: dayFooter(isToday, noon) };
+  }
+  function dayFooter(isToday, noon) {
+    if (!isToday) return '<p class="hint">Đây là lịch dự kiến. Sáng mai Bun sẽ tính lại theo giờ bạn thực sự bắt đầu.</p>';
+    const noonButton = P().nowMin() >= noon
+      ? `<button class="btn soft" data-noon>${ic('sun')}Nhìn lại buổi sáng</button>`
+      : '';
+    return `<div class="tab-foot">${noonButton}<button class="btn soft" data-summary>${ic('moon')}Tổng kết ngày</button></div><p class="hint">Kéo thả để đổi thứ tự. Sáu việc đầu mỗi ngày nhận đủ thưởng; xong trong thời gian đã định được thưởng thêm.</p>`;
   }
 
   /* ---------- Vẽ cả ngày ---------- */
@@ -247,38 +267,40 @@
     st.formShown = false;
     const moved = noticeChanges(date, plan);
     const head = dayHeader(isToday, date, all, plan, stt, pct, left);
-    const summaryItems = plan.summary.map((s) => `<li>${esc(s)}</li>`).join('');
-    const openAttr = st.whyOpen ? 'open' : '';
-    const why = plan.summary.length ? `<details class="why" ${openAttr}><summary>${ic('star')}Vì sao Bun xếp như vậy?</summary><ul>${summaryItems}</ul></details>` : '';
-    const lateBar = late >= 12 ? `<div class="late-bar">${ic('timer')}<span>Lịch đang chậm ${dur(late)} so với dự kiến. Không sao cả, mình sắp lại phần còn lại.</span><button class="btn primary sm" data-relate>Sắp lại từ bây giờ</button></div>` : '';
-    const replanButton = isToday ? `<button class="btn soft sm" data-replan>${ic('sliders')}Điều chỉnh ngày</button>` : '';
-    const autoButton = dp.order?.length ? `<button class="btn ghost sm" data-auto data-date="${date}">Để Bun sắp lại</button>` : '';
-    const tools = `<div class="plan-tools"><button class="btn primary sm" data-add data-date="${date}">${ic('plus')}Thêm việc</button>${replanButton}<button class="btn soft sm" data-addbusy data-date="${date}">Có hẹn</button>${autoButton}<button class="btn ghost sm" data-plansettings title="Giờ làm việc và nhịp nghỉ" aria-label="Thiết lập lịch">${ic('timer')}</button></div>`;
+    const chrome = dayChrome(date, isToday, plan, pct, left, late, dp, noon);
 
     const rows = { am: '', pm: '' };
     plan.blocks.forEach((b) => { rows[b.s < noon ? 'am' : 'pm'] += b.type === 'task' ? blockRow(b, date, isToday) : restRow(b, date); });
     const shiftContext = { isToday, date, plan, noon, done, rows, addAt };
     const overIds = [], over = plan.overflow.filter((x) => (!overIds.includes(x.taskId) ? overIds.push(x.taskId) : false)).map((x) => B.tasks.get(x.taskId)).filter(Boolean);
-    const endLabel = P().fmtMin(plan.endMin);
-    // Giải thích vì sao từng việc chưa xếp vừa
-    const whyOver = (t) => {
-      const need = P().remainingOf(t), free = Math.max(0, plan.endMin - plan.stats.end);
-      if (free >= need) return `Cần ${dur(need)} liền mạch, nhưng các khoảng trống còn lại bị giờ ăn hoặc giờ hẹn chia nhỏ.`;
-      return `Cần ${dur(need)}, nhưng sau các việc ưu tiên hơn chỉ còn ${dur(free)} trước ${endLabel}.`;
-    };
     const skipped = all.filter((t) => !t.done && t.skipped === date);
-    const overDate = isToday ? 'hôm nay' : 'ngày mai';
-    const overSection = over.length ? `<section class="shift"><header><h3>Chưa xếp vừa ${overDate}</h3><small>ngày kết thúc lúc ${endLabel}</small></header><ul class="tasks">${over.map((t) => looseRow(t, 'over', isToday, whyOver(t))).join('')}</ul></section>` : '';
-    const noonBtn = isToday && P().nowMin() >= noon ? `<button class="btn soft" data-noon>${ic('sun')}Nhìn lại buổi sáng</button>` : '';
-    el.innerHTML = head + lateBar + tools + (addAt === 'top' ? `<ul class="tasks">${formHTML()}</ul>` : '') + why + shiftSection('am', 'Ca sáng', `trước ${S.plan.noonAt}`, shiftContext) + shiftSection('pm', 'Ca chiều tối', `từ ${S.plan.noonAt}`, shiftContext)
-      + overSection
-      + (skipped.length ? `<section class="shift"><header><h3>Để sau</h3><small>đã bỏ qua hôm nay</small></header><ul class="tasks">${skipped.map((t) => looseRow(t, 'skip', isToday)).join('')}</ul></section>` : '')
-      + (isToday ? `<div class="tab-foot">${noonBtn}<button class="btn soft" data-summary>${ic('moon')}Tổng kết ngày</button></div><p class="hint">Kéo thả để đổi thứ tự. Sáu việc đầu mỗi ngày nhận đủ thưởng; xong trong thời gian đã định được thưởng thêm.</p>` : '<p class="hint">Đây là lịch dự kiến. Sáng mai Bun sẽ tính lại theo giờ bạn thực sự bắt đầu.</p>');
+    const topForm = addAt === 'top' ? `<ul class="tasks">${formHTML()}</ul>` : '';
+    const shiftHtml = shiftSection('am', 'Ca sáng', `trước ${S.plan.noonAt}`, shiftContext) + shiftSection('pm', 'Ca chiều tối', `từ ${S.plan.noonAt}`, shiftContext);
+    const overSection = overflowMarkup(over, plan, date, isToday);
+    const skippedSection = skippedMarkup(skipped, isToday);
+    el.innerHTML = head + chrome.lateBar + chrome.tools + topForm + chrome.why + shiftHtml + overSection + skippedSection + chrome.footer;
     st.justDone = null;
     moved.forEach((id) => $$(`.blk[data-id="${id}"]`, el).forEach((r) => r.classList.add('just-moved')));
     const inp = $('.task-form input[name=title]', el);
     if (inp && st.focusForm) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     st.focusForm = false;
+  }
+  function overflowMarkup(tasks, plan, date, isToday) {
+    if (!tasks.length) return '';
+    const end = P().fmtMin(plan.endMin), free = Math.max(0, plan.endMin - plan.stats.end);
+    const why = (task) => {
+      const need = P().remainingOf(task);
+      if (free >= need) return `Cần ${dur(need)} liền mạch, nhưng các khoảng trống còn lại bị giờ ăn hoặc giờ hẹn chia nhỏ.`;
+      return `Cần ${dur(need)}, nhưng sau các việc ưu tiên hơn chỉ còn ${dur(free)} trước ${end}.`;
+    };
+    const dateLabel = isToday ? 'hôm nay' : 'ngày mai';
+    const rows = tasks.map((task) => looseRow(task, 'over', isToday, why(task))).join('');
+    return `<section class="shift"><header><h3>Chưa xếp vừa ${dateLabel}</h3><small>ngày kết thúc lúc ${end}</small></header><ul class="tasks">${rows}</ul></section>`;
+  }
+  function skippedMarkup(tasks, isToday) {
+    if (!tasks.length) return '';
+    const rows = tasks.map((task) => looseRow(task, 'skip', isToday)).join('');
+    return `<section class="shift"><header><h3>Để sau</h3><small>đã bỏ qua hôm nay</small></header><ul class="tasks">${rows}</ul></section>`;
   }
 
   /* ---------- Xử lý thao tác ---------- */
