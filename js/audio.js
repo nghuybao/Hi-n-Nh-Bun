@@ -285,26 +285,37 @@
       <input type="file" id="auFile" accept="audio/*" multiple hidden>`;
   }
   function render() { if (modal && !modal.closed) modal.render(html()); }
+  function reportPlayError() { B.ui.toast('Không thể phát nhạc này.', { icon: 'x' }); render(); }
+  function playAndRender(id) { void playMusic(id).then(render).catch(reportPlayError); }
+  function handleAction(action, settings, channel, id) {
+    const actions = {
+      enable() { settings.enabled = true; B.store.save(); unlock(); setTimeout(() => { play('happy'); render(); }, 120); },
+      disable() { settings.enabled = false; B.store.save(); pauseMusic(); Object.keys(st.amb).forEach((name) => { st.amb[name].stop(); delete st.amb[name]; }); if (ctx) ctx.suspend(); renderBtn(); render(); },
+      toggle() { settings.ch[channel].on = !settings.ch[channel].on; B.store.save(); applyLevels(); if (channel === 'music') { if (settings.ch[channel].on) void playMusic(); else pauseMusic(); } render(); },
+      test() {
+        const sample = { ambience: null, animals: 'bark', sfx: 'squeak' }[channel];
+        if (channel === 'ambience') { setScene(st.scene); B.ui.toast('Âm thanh môi trường tự đổi theo cảnh: mưa, lò sưởi, chim hót khi đi dạo.', { icon: 'speaker', ms: 4000 }); }
+        else { st.last[sample] = 0; play(sample); }
+      },
+      play() { playAndRender(); },
+      pause() { pauseMusic(); render(); },
+      next() { nextFav(); setTimeout(render, 300); },
+      import() { $('#auFile', modal.body).click(); },
+      fav() { const i = settings.favs.indexOf(id); if (i >= 0) settings.favs.splice(i, 1); else settings.favs.push(id); B.store.save(); render(); },
+      prev() { preview(id); },
+      stopprev() { stopPreview(); render(); },
+      use() { stopPreview(); settings.trackId = id; B.store.save(); if (settings.enabled && level('music') > 0) playAndRender(id); else render(); },
+      del() { B.ui.confirm('Xóa tệp nhạc này?', `"${esc(trackOf(id)?.name || '')}" sẽ bị xóa khỏi bộ nhớ trình duyệt. Tệp gốc trên máy bạn không bị ảnh hưởng.`, 'Xóa', true).then(async (ok) => { if (ok) { await removeTrack(id); render(); } }); },
+    };
+    if (actions[action]) actions[action]();
+  }
   function open() {
     modal = B.ui.modal({ title: 'Âm thanh', cls: 'wide', onClose: stopPreview });
     render();
     modal.body.addEventListener('click', (e) => {
       const b = e.target.closest('[data-au]');
       if (!b) return;
-      const a = cfg(), k = b.dataset.ch, id = b.dataset.id, x = b.dataset.au;
-      if (x === 'enable') { a.enabled = true; B.store.save(); unlock(); setTimeout(() => { play('happy'); render(); }, 120); return; }
-      if (x === 'disable') { a.enabled = false; B.store.save(); pauseMusic(); Object.keys(st.amb).forEach((n) => { st.amb[n].stop(); delete st.amb[n]; }); if (ctx) { ctx.suspend(); } renderBtn(); return render(); }
-      if (x === 'toggle') { a.ch[k].on = !a.ch[k].on; B.store.save(); applyLevels(); if (k === 'music') { if (a.ch[k].on) void playMusic(); else pauseMusic(); } return render(); }
-      if (x === 'test') { const sample = { ambience: null, animals: 'bark', sfx: 'squeak' }[k]; if (k === 'ambience') { setScene(st.scene); B.ui.toast('Âm thanh môi trường tự đổi theo cảnh: mưa, lò sưởi, chim hót khi đi dạo.', { icon: 'speaker', ms: 4000 }); } else { st.last[sample] = 0; play(sample); } return; }
-      if (x === 'play') { void playMusic().then(render).catch(() => { B.ui.toast('Không thể phát nhạc này.', { icon: 'x' }); render(); }); return; }
-      if (x === 'pause') { pauseMusic(); return render(); }
-      if (x === 'next') { nextFav(); setTimeout(render, 300); return; }
-      if (x === 'import') return $('#auFile', modal.body).click();
-      if (x === 'fav') { const i = a.favs.indexOf(id); if (i >= 0) { a.favs.splice(i, 1); } else { a.favs.push(id); } B.store.save(); return render(); }
-      if (x === 'prev') return preview(id);
-      if (x === 'stopprev') { stopPreview(); return render(); }
-      if (x === 'use') { stopPreview(); a.trackId = id; B.store.save(); if (a.enabled && level('music') > 0) { void playMusic(id).then(render).catch(() => { B.ui.toast('Không thể phát nhạc này.', { icon: 'x' }); render(); }); } else { render(); } return; }
-      if (x === 'del') B.ui.confirm('Xóa tệp nhạc này?', `"${esc(trackOf(id)?.name || '')}" sẽ bị xóa khỏi bộ nhớ trình duyệt. Tệp gốc trên máy bạn không bị ảnh hưởng.`, 'Xóa', true).then(async (ok) => { if (ok) { await removeTrack(id); render(); } });
+      handleAction(b.dataset.au, cfg(), b.dataset.ch, b.dataset.id);
     });
     modal.body.addEventListener('input', (e) => {
       const k = e.target.dataset.vol;
