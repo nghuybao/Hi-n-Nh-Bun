@@ -188,6 +188,29 @@ test('task priority cap and daily summary reflect saved work', () => {
   assert.equal(summary.pri.ui[1], 3);
 });
 
+test('task planning can resize, split, move and skip unfinished work', () => {
+  const B = loadTaskApp();
+  const today = B.time.today();
+  const { task: item } = B.tasks.add({ title: 'Viết báo cáo', est: 120, date: today });
+
+  B.plan.setEst(item.id, 60);
+  assert.equal(item.est, item.steps.reduce((sum, step) => sum + step.est, 0));
+  assert.ok(item.steps.length > 1);
+  B.plan.toSteps(item.id);
+  const continuation = B.plan.splitTask(item.id, 20, true);
+  assert.ok(continuation);
+  assert.equal(continuation.parentId, item.id);
+  assert.equal(continuation.date, B.tasks.tomorrow());
+
+  B.plan.skipToday(item.id, true);
+  assert.equal(item.skipped, today);
+  B.plan.skipToday(item.id, false);
+  assert.equal(item.skipped, null);
+  B.plan.moveTomorrow(item.id, true);
+  assert.equal(item.date, B.tasks.tomorrow());
+  assert.equal(B.plan.splitTask(item.id, 600), null);
+});
+
 test('completing and undoing a task updates rewards, time and counters', () => {
   const B = loadTaskApp();
   const { task: item } = B.tasks.add({ title: 'Đọc tài liệu', est: 30, date: B.time.today() });
@@ -195,6 +218,7 @@ test('completing and undoing a task updates rewards, time and counters', () => {
   B.care = () => {};
   B.mem = { add: () => {} };
   B.ach = { check: () => [] };
+  B.store.saveNow = () => true;
   B.plan.learn = () => {};
 
   const completed = B.tasks.complete(item, { actual: 20 });
@@ -206,6 +230,37 @@ test('completing and undoing a task updates rewards, time and counters', () => {
   assert.equal(undone.undone, true);
   assert.equal(B.S.day.rewardCount, 0);
   assert.equal(B.S.totals.tasksDone, 0);
+});
+
+test('focus sessions credit early work, cancel safely and finish timed breaks', () => {
+  const B = loadTaskApp();
+  let now = Date.parse('2026-11-29T09:00:00');
+  B.now = () => now;
+  B.addBond = () => {};
+  B.care = () => {};
+  B.mem = { add: () => {} };
+  B.ach = { check: () => [] };
+  B.store.saveNow = () => true;
+  const { task: item } = B.tasks.add({ title: 'Đọc tài liệu', est: 30, date: B.time.today() });
+
+  B.focus.start(10, item.id);
+  now += 5 * 60000;
+  assert.equal(B.focus.elapsedMin(), 5);
+  const finished = B.focus.finishEarly();
+  assert.equal(finished.minutes, 5);
+  assert.equal(item.spent, 5);
+  assert.equal(B.S.sessions.at(-1).done, true);
+
+  B.focus.start(10, item.id);
+  now += 2 * 60000;
+  B.focus.cancel();
+  assert.equal(B.S.focus, null);
+  assert.equal(item.spent, 7);
+
+  B.focus.start(1, null, null, 'break');
+  now += 60000;
+  assert.equal(B.focus.tick().type, 'breakEnd');
+  assert.equal(B.focus.remaining(), 0);
 });
 
 test('backup parser rejects malformed payloads and accepts valid app exports', () => {
@@ -402,6 +457,44 @@ test('care and pet helpers keep needs within bounds and refill owned bowls', () 
   assert.equal(B.pets.bondName(60), 'Bạn thân');
 });
 
+test('pet adoption, personal items and bowls preserve ownership and room state', () => {
+  const B = loadTaskApp();
+  loadPureModule('js/care.js', B);
+  loadPureModule('js/pets.js', B);
+  B.S.coins = 2000;
+  B.S.house.pos = {};
+  B.scene = { layout: () => ({ W: 800 }), build: () => {} };
+  B.store.save = () => true;
+
+  const adopted = B.pets.adopt('cat');
+  const [pet] = B.pets.list();
+  assert.equal(adopted.ok, true);
+  assert.equal(pet.kit, true);
+  assert.equal(B.pets.adopt('cat').ok, false);
+  assert.equal(B.pets.buy(pet.id, 'rab_hay').ok, false);
+
+  const bed = pet.items.find((item) => item.id === 'cat_bed');
+  B.S.house.pos[`pi:${bed.uid}`] = { x: 320, y: 500 };
+  assert.equal(B.pets.spotOf(pet, 'bed').x, 320);
+  assert.equal(B.pets.consume(pet, 'food'), true);
+  assert.equal(pet.bowlFood, 0);
+  assert.equal(B.pets.consume(pet, 'water'), true);
+  assert.equal(pet.bowlWater, 1);
+
+  const upgrade = B.pets.buy(pet.id, 'cat_teepee');
+  assert.equal(upgrade.ok, true);
+  assert.equal(bed.placed, false);
+  const tent = pet.items.find((item) => item.id === 'cat_teepee');
+  B.pets.place(pet.id, bed.uid, true);
+  assert.equal(bed.placed, true);
+  assert.equal(tent.placed, false);
+  B.pets.removeItem(pet.id, bed.uid);
+  assert.equal(B.S.house.pos[`pi:${bed.uid}`], undefined);
+  assert.equal(B.pets.objects({ W: 800 }).some((object) => object.pet === pet), true);
+  assert.equal(B.pets.refill(pet.id, 'water').ok, true);
+  assert.equal(B.pets.refill('missing', 'food').ok, false);
+});
+
 test('nutrition simulation, pantry bundles and recurring health reminders work', () => {
   const B = loadTaskApp();
   loadPureModule('js/care.js', B);
@@ -424,6 +517,34 @@ test('nutrition simulation, pantry bundles and recurring health reminders work',
   assert.ok(B.S.bun.frame > initialFrame);
   assert.equal(B.S.bun.wlog.length, 1);
   assert.equal(B.nutri.condition().id, 'ideal');
+});
+
+test('feeding, drinking and walking enforce care limits and apply their rewards', () => {
+  const B = loadTaskApp();
+  loadPureModule('js/care.js', B);
+  B.store.save = () => true;
+  B.addBond = () => {};
+  B.calm = () => {};
+  B.mem = { add: () => {} };
+  B.S.coins = 0;
+  B.S.bun.stats.hunger = 20;
+  B.S.bun.stats.thirst = 20;
+
+  const meal = B.careActions.feed('kibble');
+  assert.equal(meal.free, true);
+  assert.equal(B.S.bun.stats.hunger, 55);
+  assert.equal(B.careActions.feed('kibble').reason, 'coins');
+  assert.equal(B.careActions.water().ok, true);
+  B.S.bun.away = { at: B.now() };
+  assert.equal(B.careActions.canWalk().reason, 'away');
+  B.S.bun.away = false;
+  B.S.bun.stats.energy = 10;
+  assert.equal(B.careActions.canWalk().reason, 'tired');
+  B.S.bun.stats.energy = 80;
+  const walk = B.careActions.walk({ frac: 0.5, spots: 3 });
+  assert.equal(walk.ok, true);
+  assert.equal(B.S.day.walks, 1);
+  assert.equal(B.careActions.canWalk().recent, true);
 });
 
 test('scene color mixing and seasons stay deterministic; park path stays walkable', () => {
