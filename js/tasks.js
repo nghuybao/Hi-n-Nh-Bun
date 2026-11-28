@@ -42,6 +42,38 @@
     st.best = Math.max(st.best, st.current);
     return true;
   }
+  function awardCompletionBonuses(today, shift, bonuses) {
+    const S = B.S;
+    if (bumpStreak(today) && !S.day.bonus.streak) {
+      S.day.bonus.streak = true;
+      const coins = Math.min(20, S.streak.current * 2);
+      B.earn(coins); bonuses.push({ label: `Chuỗi ${S.streak.current} ngày`, coins });
+      if ([3, 7, 14, 30, 50, 100].includes(S.streak.current)) B.mem.add({ key: 'streak_' + S.streak.current, icon: 'flame', title: `Chuỗi ${S.streak.current} ngày`, text: 'Mỗi ngày một chút, và Bun đều ở đó.' });
+    }
+    const stats = B.tasks.stats(today), shiftStats = stats[shift];
+    if (shiftStats.t >= 2 && shiftStats.d === shiftStats.t && !S.day.bonus[shift]) {
+      S.day.bonus[shift] = true; B.earn(R.shiftBonus);
+      bonuses.push({ label: shift === 'am' ? 'Trọn ca sáng' : 'Trọn ca chiều tối', coins: R.shiftBonus });
+    }
+    const allDone = stats.total >= 3 && stats.done === stats.total && !S.day.bonus.all;
+    if (allDone) {
+      S.day.bonus.all = true; B.earn(R.allDoneBonus); S.totals.daysAllDone++;
+      bonuses.push({ label: 'Ngày trọn vẹn', coins: R.allDoneBonus });
+      B.mem.add({ key: 'first_all_done', icon: 'star', title: 'Ngày trọn vẹn đầu tiên', text: `Hôm nay bạn hoàn thành cả ${stats.total} việc. Bun chạy ba vòng quanh phòng để ăn mừng.` });
+    }
+    return allDone;
+  }
+  function completionTime(t, opts, bonuses) {
+    t.actual = null; t.onTime = false; t.actualSrc = null;
+    const actual = opts.actual != null ? Math.round(opts.actual) : t.spent >= 1 ? Math.round(t.spent) : null;
+    const source = opts.actual != null ? 'user' : 'timer';
+    return actual == null ? { actual, time: null } : { actual, time: B.tasks.setActual(t, actual, source, bonuses) };
+  }
+  function rememberCompletion(t, hour, totals) {
+    B.mem.add({ key: 'first_task', icon: 'check', title: 'Việc đầu tiên hoàn thành', text: `"${t.title}". Bun vẫy đuôi suốt một lúc lâu.` });
+    if (totals.tasksDone === 100) B.mem.add({ key: 'tasks_100', icon: 'star', title: 'Việc thứ một trăm', text: 'Một trăm lần bạn giữ lời với chính mình.' });
+    if (hour >= 23 || hour < 4) B.mem.add({ key: 'late_night', icon: 'moon', title: 'Thức khuya cùng nhau', text: 'Đã khuya mà bạn vẫn làm xong việc. Bun hé mắt nhìn rồi ngủ tiếp bên cạnh.' });
+  }
 
   function closeDay(date) {
     const S = B.S, list = S.tasks.filter((t) => t.date === date);
@@ -154,34 +186,9 @@
       if (hr < 8 && hr >= 4) S.totals.earlyTasks++;
       S.bun.stats.joy = U.clamp(S.bun.stats.joy + 6 * r.slot, 0, 100);
       B.addBond(3); B.care();
-      // Thời gian thực tế: lấy từ đồng hồ nếu có, hoặc do người dùng báo lại
-      t.actual = null; t.onTime = false; t.actualSrc = null;
-      let actual = null;
-      if (opts.actual != null) actual = Math.round(opts.actual);
-      else if (t.spent >= 1) actual = Math.round(t.spent);
-      let time = null;
-      if (actual != null) time = B.tasks.setActual(t, actual, opts.actual != null ? 'user' : 'timer', bonuses);
-      if (bumpStreak(today) && !S.day.bonus.streak) {
-        S.day.bonus.streak = true;
-        const c = Math.min(20, S.streak.current * 2);
-        B.earn(c); bonuses.push({ label: `Chuỗi ${S.streak.current} ngày`, coins: c });
-        if ([3, 7, 14, 30, 50, 100].includes(S.streak.current)) B.mem.add({ key: 'streak_' + S.streak.current, icon: 'flame', title: `Chuỗi ${S.streak.current} ngày`, text: 'Mỗi ngày một chút, và Bun đều ở đó.' });
-      }
-      const st = B.tasks.stats(today);
-      const sk = t.shift, sh = st[sk];
-      if (sh.t >= 2 && sh.d === sh.t && !S.day.bonus[sk]) {
-        S.day.bonus[sk] = true; B.earn(R.shiftBonus);
-        bonuses.push({ label: sk === 'am' ? 'Trọn ca sáng' : 'Trọn ca chiều tối', coins: R.shiftBonus });
-      }
-      let allDone = false;
-      if (st.total >= 3 && st.done === st.total && !S.day.bonus.all) {
-        S.day.bonus.all = true; allDone = true; B.earn(R.allDoneBonus); S.totals.daysAllDone++;
-        bonuses.push({ label: 'Ngày trọn vẹn', coins: R.allDoneBonus });
-        B.mem.add({ key: 'first_all_done', icon: 'star', title: 'Ngày trọn vẹn đầu tiên', text: `Hôm nay bạn hoàn thành cả ${st.total} việc. Bun chạy ba vòng quanh phòng để ăn mừng.` });
-      }
-      B.mem.add({ key: 'first_task', icon: 'check', title: 'Việc đầu tiên hoàn thành', text: `"${t.title}". Bun vẫy đuôi suốt một lúc lâu.` });
-      if (S.totals.tasksDone === 100) B.mem.add({ key: 'tasks_100', icon: 'star', title: 'Việc thứ một trăm', text: 'Một trăm lần bạn giữ lời với chính mình.' });
-      if (hr >= 23 || hr < 4) B.mem.add({ key: 'late_night', icon: 'moon', title: 'Thức khuya cùng nhau', text: 'Đã khuya mà bạn vẫn làm xong việc. Bun hé mắt nhìn rồi ngủ tiếp bên cạnh.' });
+      const { actual, time } = completionTime(t, opts, bonuses);
+      const allDone = awardCompletionBonuses(today, t.shift, bonuses);
+      rememberCompletion(t, hr, S.totals);
       B.store.save();
       const out = { task: t, coins: r.coins, notes: r.notes, bonuses, allDone, time, needActual: actual == null };
       B.emit('taskDone', out); B.emit('tasks');

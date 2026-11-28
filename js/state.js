@@ -288,18 +288,22 @@
 
   /* ---------- Mô phỏng theo thời gian thật ---------- */
   function step(t, dt, live) {
+    if (B.rest.activeAt(t)) return stepWithCare(t, dt);
+    stepWithoutCare(t, dt, live);
+  }
+  function stepWithCare(t, dt) {
     const S = B.S, st = S.bun.stats;
-    if (B.rest.activeAt(t)) {
-      // Bà trông giúp: chỉ số được giữ ở mức dễ chịu, đồng hồ vắng mặt dừng lại
-      S.lastCareAt += dt;
-      S.restDays[U.dateKey(new Date(t))] = 1;
-      const k = Math.min(1, (dt / HOUR) * 0.5);
-      ['hunger', 'thirst', 'joy', 'energy'].forEach((n) => (st[n] += (72 - st[n]) * k));
-      S.bun.stress = (S.bun.stress || 0) + (10 - (S.bun.stress || 0)) * k;
-      if (B.nutri) B.nutri.simStep(dt / HOUR, true);
-      if (B.pets?.sim) B.pets.sim(dt / HOUR, true);
-      return;
-    }
+    // Bà trông giúp: chỉ số được giữ ở mức dễ chịu, đồng hồ vắng mặt dừng lại
+    S.lastCareAt += dt;
+    S.restDays[U.dateKey(new Date(t))] = 1;
+    const k = Math.min(1, (dt / HOUR) * 0.5);
+    ['hunger', 'thirst', 'joy', 'energy'].forEach((n) => (st[n] += (72 - st[n]) * k));
+    S.bun.stress = (S.bun.stress || 0) + (10 - (S.bun.stress || 0)) * k;
+    if (B.nutri) B.nutri.simStep(dt / HOUR, true);
+    if (B.pets?.sim) B.pets.sim(dt / HOUR, true);
+  }
+  function stepWithoutCare(t, dt, live) {
+    const S = B.S, st = S.bun.stats;
     const h = dt / HOUR, k = B.DIFF[S.settings.difficulty].decay;
     const d = new Date(t), hr = d.getHours() + d.getMinutes() / 60, night = hr >= 22.5 || hr < 6;
     let asleep;
@@ -313,17 +317,11 @@
     st.hunger -= 2.8 * k * slow * h;
     st.thirst -= 3.6 * k * slow * h;
     // Đói dưới 50% thì niềm vui giảm nhanh hơn; đói, khát nặng thì càng nhanh
-    let joyDrain = 1;
-    if (st.hunger < 50) joyDrain = 1.5;
-    if (st.hunger < 20 || st.thirst < 20) joyDrain = 1.9;
+    const joyDrain = joyDrainFactor(st);
     st.joy -= 2.1 * k * (asleep ? 0.3 : 1) * joyDrain * h;
     // Căng thẳng: tăng dần khi niềm vui thấp kéo dài, giảm khi Bun được chăm sóc đầy đủ
     const b = S.bun, joy = st.joy;
-    let sx = b.stress || 0;
-    if (joy < 35) sx += (1.0 + 2.2 * (35 - joy) / 35) * (asleep ? 0.5 : 1) * h;
-    else if (joy >= 55 && st.hunger >= 50 && st.thirst >= 40) sx -= (asleep ? 3 : 2.4) * h;
-    else sx -= 0.4 * h;
-    b.stress = U.clamp(sx, 0, 100);
+    b.stress = U.clamp((b.stress || 0) + stressDelta(joy, st, asleep, h), 0, 100);
     // Căng thẳng cao làm Bun ngủ kém hồi sức và hao năng lượng hơn khi thức
     st.energy += (asleep ? 13 * (1 - b.stress / 250) : -4.2 * (1 + b.stress / 160)) * h;
     // Căng thẳng cao kéo dài làm Bun gầy đi từ từ (thang cân nặng của trò chơi)
@@ -332,6 +330,16 @@
     st.hunger = U.clamp(st.hunger, 0, 125); // trên 100 là "quá no", dùng cho thể trạng
     if (B.nutri) B.nutri.simStep(h, false);
     if (B.pets?.sim) B.pets.sim(h, false);
+  }
+  function joyDrainFactor(stats) {
+    if (stats.hunger < 20 || stats.thirst < 20) return 1.9;
+    if (stats.hunger < 50) return 1.5;
+    return 1;
+  }
+  function stressDelta(joy, stats, asleep, hours) {
+    if (joy < 35) return (1.0 + 2.2 * (35 - joy) / 35) * (asleep ? 0.5 : 1) * hours;
+    if (joy >= 55 && stats.hunger >= 50 && stats.thirst >= 40) return -(asleep ? 3 : 2.4) * hours;
+    return -0.4 * hours;
   }
   B.sim = {
     // Tiến đồng hồ tới "now". Trả về số mili giây đã trôi qua.
