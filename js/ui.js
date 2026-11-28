@@ -34,7 +34,9 @@
   function modal(opts) {
     const wrap = document.createElement('div'), prev = document.activeElement;
     wrap.className = 'modal-wrap ' + (opts.wrapCls || '');
-    wrap.innerHTML = `<div class="modal ${opts.cls || ''}" role="dialog" aria-modal="true" aria-label="${esc(opts.label || opts.title || 'Hộp thoại')}">${opts.locked ? '' : `<button class="modal-x" data-close aria-label="Đóng">${ic('x')}</button>`}${opts.title ? `<h2 class="modal-title">${opts.title}</h2>` : ''}<div class="modal-body"></div></div>`;
+    const closeButton = opts.locked ? '' : `<button class="modal-x" data-close aria-label="Đóng">${ic('x')}</button>`;
+    const title = opts.title ? `<h2 class="modal-title">${opts.title}</h2>` : '';
+    wrap.innerHTML = `<div class="modal ${opts.cls || ''}" role="dialog" aria-modal="true" aria-label="${esc(opts.label || opts.title || 'Hộp thoại')}">${closeButton}${title}<div class="modal-body"></div></div>`;
     const body = wrap.querySelector('.modal-body');
     const m = {
       el: wrap, body, locked: !!opts.locked, closed: false,
@@ -107,21 +109,29 @@
     for (let i = 6; i >= 0; i--) {
       const k = U.addDays(today, -i), s = dayInfo(k), rate = s?.total ? s.done / s.total : 0;
       if (s) { wt += s.total; wd += s.done; }
-      week += `<div class="col ${i === 0 ? 'today' : ''}"><div class="bar ${S.restDays[k] ? 'rest' : ''}" title="${U.fmtDate(k)}: ${s ? `${s.done}/${s.total} việc` : 'không có dữ liệu'}"><i style="--v:${Math.round(rate * 100)}"></i></div>${dows[U.parseKey(k).getDay()]}</div>`;
+      const title = s ? `${s.done}/${s.total} việc` : 'không có dữ liệu';
+      week += `<div class="col ${i === 0 ? 'today' : ''}"><div class="bar ${S.restDays[k] ? 'rest' : ''}" title="${U.fmtDate(k)}: ${title}"><i style="--v:${Math.round(rate * 100)}"></i></div>${dows[U.parseKey(k).getDay()]}</div>`;
     }
     let heat = '';
     for (let i = 0; i < 35; i++) {
       const k = U.addDays(today, -34 + i), s = dayInfo(k), rate = s?.total ? s.done / s.total : 0;
       const cls = S.restDays[k] ? 'rest' : !s?.done ? '' : rate >= 1 ? 'l3' : rate >= 0.5 ? 'l2' : 'l1';
-      heat += `<i class="${cls} ${k === today ? 'now' : ''}" title="${U.fmtDate(k)}${s ? `: ${s.done}/${s.total} việc` : ''}"></i>`;
+      const title = s ? `: ${s.done}/${s.total} việc` : '';
+      heat += `<i class="${cls} ${k === today ? 'now' : ''}" title="${U.fmtDate(k)}${title}"></i>`;
     }
     const fm = S.totals.focusMin, got = B.ACH.filter((a) => S.achievements[a.id]), locked = B.ACH.filter((a) => !S.achievements[a.id]);
-    const achRow = (a, ok) => `<li class="${ok ? '' : 'locked'}">${ic(ok ? 'star' : 'gift')}<div><strong>${a.name}</strong><small>${a.desc}${ok ? '' : ` · Thưởng: ${B.ach.rewardText(a)}`}</small></div></li>`;
+    const achRow = (a, ok) => {
+      const reward = ok ? '' : ` · Thưởng: ${B.ach.rewardText(a)}`;
+      return `<li class="${ok ? '' : 'locked'}">${ic(ok ? 'star' : 'gift')}<div><strong>${a.name}</strong><small>${a.desc}${reward}</small></div></li>`;
+    };
     const keys = Object.keys(S.history).sort((a, b) => b.localeCompare(a)).slice(0, 14);
     const hist = keys.map((k) => {
       const hday = S.history[k], open = ui.histOpen === k;
-      return `<li class="${open ? 'open' : ''}"><button class="hist-row" data-hist="${k}" aria-expanded="${open}">${ic('chevron')}<strong>${U.fmtDate(k)}</strong><span class="grow"></span><span>${hday.rest && !hday.total ? 'ngày nghỉ' : `${hday.done}/${hday.total} việc`}${hday.coins ? ` · ${hday.coins} xu` : ''}</span></button>
-        ${open ? `<ul class="hist-items">${hday.items.length ? hday.items.map((it) => `<li class="${it.d ? 'd' : ''}">${esc(it.t)}</li>`).join('') : '<li>Không có việc nào được ghi lại.</li>'}</ul>` : ''}</li>`;
+      const dayLabel = hday.rest && !hday.total ? 'ngày nghỉ' : `${hday.done}/${hday.total} việc`;
+      const coins = hday.coins ? ` · ${hday.coins} xu` : '';
+      const items = hday.items.length ? hday.items.map((it) => `<li class="${it.d ? 'd' : ''}">${esc(it.t)}</li>`).join('') : '<li>Không có việc nào được ghi lại.</li>';
+      const details = open ? `<ul class="hist-items">${items}</ul>` : '';
+      return `<li class="${open ? 'open' : ''}"><button class="hist-row" data-hist="${k}" aria-expanded="${open}">${ic('chevron')}<strong>${U.fmtDate(k)}</strong><span class="grow"></span><span>${dayLabel}${coins}</span></button>${details}</li>`;
     }).join('');
     $('#tab-journey').innerHTML = `<div class="cards">
         <div class="card"><b>${B.tasks.liveStreak()} ngày</b><span>Chuỗi hiện tại · dài nhất ${S.streak.best}</span></div>
@@ -161,9 +171,11 @@
     const tasks = B.tasks.list(B.time.today()).filter((t) => !t.done);
     let min = 25, tid = taskId || '';
     const m = modal({ title: 'Ngồi cùng Bun', cls: 'small' });
+    const taskOptions = tasks.map((t) => `<option value="${t.id}" ${t.id === tid ? 'selected' : ''}>${esc(t.title)}</option>`).join('');
+    const taskPicker = tasks.length ? '<label for="focusTask" class="hint" style="margin:0 0 4px;display:block">Làm việc gì?</label><select id="focusTask" style="width:100%"><option value="">Không gắn với việc nào</option>' + taskOptions + '</select>' : '';
     const draw = () => m.render(`<p>Chọn thời gian, rồi cứ làm việc. Bun sẽ nằm cạnh bàn cho đến khi hết giờ. Đóng ứng dụng thì đồng hồ vẫn chạy.</p>
       <div class="seg">${[15, 25, 45, 60].map((x) => `<button data-min="${x}" class="${x === min ? 'on' : ''}">${x} phút</button>`).join('')}</div>
-      ${tasks.length ? `<label for="focusTask" class="hint" style="margin:0 0 4px;display:block">Làm việc gì?</label><select id="focusTask" style="width:100%"><option value="">Không gắn với việc nào</option>${tasks.map((t) => `<option value="${t.id}" ${t.id === tid ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select>` : ''}
+      ${taskPicker}
       <div class="row end"><button class="btn ghost" data-close>Để sau</button><button class="btn primary" data-start data-autofocus>${ic('timer')}Bắt đầu ${min} phút</button></div>
       <p class="hint">Mỗi 5 phút tập trung được 1 xu, tối đa 120 phút mỗi ngày.</p>`);
     draw();
@@ -246,15 +258,22 @@
       const list = S.memories.filter((m) => m.gen === S.bun.gen).slice().reverse();
       html += list.length ? `<ul class="mems">${list.map((m) => `<li><span class="mem-ic">${ic(m.icon)}</span><div><strong>${esc(m.title)}</strong><p>${esc(m.text)}</p><small>${U.fmtDateTime(m.at)}</small></div></li>`).join('')}</ul>` : '<p class="empty">Chưa có kỷ niệm nào. Hãy hoàn thành việc đầu tiên, hoặc chơi với Bun một lúc.</p>';
     } else if (tab === 'tre') {
-      html += `<p class="hint" style="margin:0 0 10px">Thỉnh thoảng Bun tha về một món đồ nhỏ. Đã tìm thấy ${S.treasures.length}/${B.TREASURES.length}.</p><div class="treasures">${B.TREASURES.map((t) => {
+      const treasureCards = B.TREASURES.map((t) => {
         const f = S.treasures.includes(t.id);
-        return `<div class="treasure ${f ? '' : 'unknown'}">${A.treasure(t.id, f)}<strong>${f ? t.name : 'Chưa tìm thấy'}</strong>${f ? `<small>${t.text}</small>` : ''}</div>`;
-      }).join('')}</div>`;
+        const description = f ? `<small>${t.text}</small>` : '';
+        return `<div class="treasure ${f ? '' : 'unknown'}">${A.treasure(t.id, f)}<strong>${f ? t.name : 'Chưa tìm thấy'}</strong>${description}</div>`;
+      }).join('');
+      html += `<p class="hint" style="margin:0 0 10px">Thỉnh thoảng Bun tha về một món đồ nhỏ. Đã tìm thấy ${S.treasures.length}/${B.TREASURES.length}.</p><div class="treasures">${treasureCards}</div>`;
     } else {
-      html += `<div class="gen-card">${A.avatar(S.bun.outfit)}<div><strong>${esc(S.bun.name)} đời thứ ${S.bun.gen}</strong><p>Đang ở cùng bạn, ngày thứ ${B.gen.daysTogether()}.</p><div class="tags">${B.traits().map((t) => `<span>${t.name}</span>`).join('')}</div></div></div>`;
-      html += S.generations.slice().reverse().map((g) => `<div class="gen-card">${A.avatar(g.outfit)}<div><strong>${esc(g.name)} đời thứ ${g.gen}</strong>
+      const currentTraits = B.traits().map((t) => `<span>${t.name}</span>`).join('');
+      html += `<div class="gen-card">${A.avatar(S.bun.outfit)}<div><strong>${esc(S.bun.name)} đời thứ ${S.bun.gen}</strong><p>Đang ở cùng bạn, ngày thứ ${B.gen.daysTogether()}.</p><div class="tags">${currentTraits}</div></div></div>`;
+      html += S.generations.slice().reverse().map((g) => {
+        const highlightItems = g.highlights?.map((x) => `<li>${esc(x)}</li>`).join('') || '';
+        const highlights = highlightItems ? '<ul>' + highlightItems + '</ul>' : '';
+        return `<div class="gen-card">${A.avatar(g.outfit)}<div><strong>${esc(g.name)} đời thứ ${g.gen}</strong>
         <p>${U.fmtDateTime(g.bornAt)} đến ${U.fmtDateTime(g.endedAt)} · ${g.days} ngày bên nhau</p><p>${g.tasks} việc đã cùng hoàn thành · mức thân thiết: ${esc(g.bond)}</p>
-        <div class="tags">${(g.traits || []).map((t) => `<span>${esc(t)}</span>`).join('')}</div>${g.highlights?.length ? `<ul>${g.highlights.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div></div>`).join('');
+        <div class="tags">${(g.traits || []).map((t) => `<span>${esc(t)}</span>`).join('')}</div>${highlights}</div></div>`;
+      }).join('');
       if (!S.generations.length) html += '<p class="hint">Những thế hệ trước sẽ được lưu giữ ở đây cùng kỷ niệm của mình.</p>';
     }
     return html;
@@ -288,11 +307,13 @@
   function hourLabel(h) { return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`; }
   function settingsHTML() {
     const S = B.S, r = S.settings.rest, restOn = B.rest.activeAt(B.now());
+    const restRow = restOn
+      ? `<div class="row"><span class="tags"><span>Bà đang trông Bun${r.until ? ' đến ' + U.fmtDateTime(r.until) : ''}</span></span><span class="grow"></span><button class="btn primary sm" data-rest="off">Mình về rồi</button></div>`
+      : '<div class="row"><select id="restDays" aria-label="Thời gian nghỉ"><option value="0">Đến khi mình quay lại</option><option value="1">1 ngày</option><option value="3">3 ngày</option><option value="7">7 ngày</option><option value="14">14 ngày</option></select><span class="grow"></span><button class="btn soft sm" data-rest="on">Nhờ bà trông Bun</button></div>';
     return `<div class="set-sec"><h3>Nhịp độ chăm sóc</h3><p>Chọn mức phù hợp với cuộc sống của bạn. Có thể đổi bất cứ lúc nào.</p>
         <div class="opts">${Object.keys(B.DIFF).map((k) => `<button class="opt ${S.settings.difficulty === k ? 'on' : ''}" data-diff="${k}"><strong>${B.DIFF[k].label}</strong><small>${B.DIFF[k].desc}</small></button>`).join('')}</div></div>
       <div class="set-sec"><h3>Chế độ nghỉ</h3><p>Khi bạn bận, đi xa hoặc cần nghỉ, bà sẽ sang trông Bun. Chỉ số được giữ ổn định, chuỗi ngày không bị đứt.</p>
-        ${restOn ? `<div class="row"><span class="tags"><span>Bà đang trông Bun${r.until ? ` đến ${U.fmtDateTime(r.until)}` : ''}</span></span><span class="grow"></span><button class="btn primary sm" data-rest="off">Mình về rồi</button></div>`
-        : `<div class="row"><select id="restDays" aria-label="Thời gian nghỉ"><option value="0">Đến khi mình quay lại</option><option value="1">1 ngày</option><option value="3">3 ngày</option><option value="7">7 ngày</option><option value="14">14 ngày</option></select><span class="grow"></span><button class="btn soft sm" data-rest="on">Nhờ bà trông Bun</button></div>`}</div>
+        ${restRow}</div>
       <div class="set-sec"><h3>Sao lưu dữ liệu</h3><p>Dữ liệu được lưu ngay trong trình duyệt của máy này. Hãy xuất một tệp sao lưu thỉnh thoảng, nhất là trước khi xóa dữ liệu trình duyệt hoặc đổi máy.</p>
         <div class="row"><button class="btn soft sm" data-export>${ic('download')}Xuất tệp sao lưu</button><button class="btn soft sm" data-import>${ic('upload')}Nhập từ tệp</button></div></div>
       <div class="set-sec"><h3>Hiển thị</h3>
@@ -310,13 +331,16 @@
       a.download = `hien-nha-bun-${B.time.today()}.json`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-      toast(`Đã xuất tệp sao lưu vào thư mục Tải xuống${photos.length ? `, kèm ${photos.length} ảnh trên tường` : ''}.`, { icon: 'download' });
+      const photoText = photos.length ? `, kèm ${photos.length} ảnh trên tường` : '';
+      toast(`Đã xuất tệp sao lưu vào thư mục Tải xuống${photoText}.`, { icon: 'download' });
     }).catch(() => toast('Không thể tạo tệp sao lưu. Hãy thử lại.', { icon: 'x' }));
   }
   async function importFromText(text) {
     let s, photos = [];
     try { s = B.store.parseImport(text); photos = JSON.parse(text).photos || []; } catch (err) { return toast(esc(err.message), { icon: 'x', ms: 6000 }); }
-    const ok = await confirmBox('Nhập dữ liệu từ tệp?', `Tệp này có ${s.tasks.length} việc đang mở, ${s.coins || 0} xu, Bun đời thứ ${(s.bun?.gen) || 1}${photos.length ? `, ${photos.length} ảnh` : ''}. Dữ liệu hiện tại trên máy sẽ bị thay thế.`, 'Thay thế', true);
+    const photoText = photos.length ? `, ${photos.length} ảnh` : '';
+    const summary = `Tệp này có ${s.tasks.length} việc đang mở, ${s.coins || 0} xu, Bun đời thứ ${(s.bun?.gen) || 1}${photoText}. Dữ liệu hiện tại trên máy sẽ bị thay thế.`;
+    const ok = await confirmBox('Nhập dữ liệu từ tệp?', summary, 'Thay thế', true);
     if (!ok) return;
     if (!B.store.applyImport(s)) return toast('Không lưu được dữ liệu vừa nhập.', { icon: 'x' });
     B.skipSave = true;
@@ -360,10 +384,14 @@
   /* ---------- Nghi thức sáng, tối ---------- */
   function openSummary() {
     const S = B.S, s = B.tasks.summary(), tips = B.tasks.suggestions(s), pct = Math.round(s.rate * 100), h = B.time.hour(), late = h >= 19 || h < 4;
-    const line = !s.total ? 'Một ngày thong thả cũng là một ngày tốt.' : pct === 100 ? 'Bạn đã làm xong tất cả. Bun rất tự hào.' : pct >= 60 ? 'Một ngày khá ổn. Phần còn lại để mai làm tiếp.' : 'Có ngày chậm một chút cũng không sao. Mai mình thử lại.';
+    let line = 'Có ngày chậm một chút cũng không sao. Mai mình thử lại.';
+    if (!s.total) line = 'Một ngày thong thả cũng là một ngày tốt.';
+    else if (pct === 100) line = 'Bạn đã làm xong tất cả. Bun rất tự hào.';
+    else if (pct >= 60) line = 'Một ngày khá ổn. Phần còn lại để mai làm tiếp.';
+    const tipsHTML = tips.length ? tips.map((t) => `<li>${ic('arrow')}<span>${esc(t)}</span></li>`).join('') : `<li>${ic('arrow')}<span>Cứ giữ nhịp như hôm nay.</span></li>`;
     const m = modal({ title: 'Tổng kết hôm nay', html: `<div class="sum-top"><div class="ring" style="--p:${pct}"><span>${pct}<small>%</small></span></div><div><strong style="font:700 17px var(--font-h);color:var(--brown-d)">${s.done}/${s.total} việc hoàn thành</strong><p style="margin:2px 0 0">${line}</p></div></div>
       <div class="sum-grid"><div class="card"><b>${s.am[0]}/${s.am[1]}</b><span>Ca sáng</span></div><div class="card"><b>${s.pm[0]}/${s.pm[1]}</b><span>Ca chiều tối</span></div><div class="card"><b>${s.coins}</b><span>Xu kiếm được</span></div></div>
-      <h3 class="sec-title" style="margin-top:0">Gợi ý cho ngày mai</h3><ul class="tips">${tips.map((t) => `<li>${ic('arrow')}<span>${esc(t)}</span></li>`).join('') || `<li>${ic('arrow')}<span>Cứ giữ nhịp như hôm nay.</span></li>`}</ul>
+      <h3 class="sec-title" style="margin-top:0">Gợi ý cho ngày mai</h3><ul class="tips">${tipsHTML}</ul>
       <div class="col-btns"><button class="btn soft" data-plan>${ic('list')}Lên kế hoạch ngày mai</button>
         ${S.day.eveningDone ? '<p class="hint" style="margin:0;text-align:center">Bạn đã chúc Bun ngủ ngon hôm nay rồi.</p>' : `<button class="btn primary" data-night data-autofocus>${ic('moon')}${late ? 'Tắt đèn, chúc Bun ngủ ngon' : 'Ghi vào nhật ký hôm nay'} (+5 xu)</button>`}</div>` });
     m.body.addEventListener('click', (e) => {
@@ -385,8 +413,13 @@
     if (S.day.morningDone || ui.morningShown || ui.modals.length) return;
     ui.morningShown = true;
     const y = S.history[U.addDays(B.time.today(), -1)], list = B.tasks.list(B.time.today());
-    const m = modal({ title: 'Chào buổi sáng', html: `<div class="hello">${A.avatar(S.bun.outfit)}<div><p>${y?.total ? `Hôm qua bạn xong ${y.done}/${y.total} việc.` : 'Một ngày mới bắt đầu.'} ${list.length ? `Hôm nay có ${list.length} việc đang chờ:` : 'Hôm nay chưa có kế hoạch. Thử chọn ba việc chính nhé.'}</p>
-        ${list.length ? `<ol class="plain-list">${list.slice(0, 4).map((t) => `<li>${esc(t.title)}</li>`).join('')}${list.length > 4 ? `<li>và ${list.length - 4} việc nữa</li>` : ''}</ol>` : ''}</div></div>
+    const yesterday = y?.total ? `Hôm qua bạn xong ${y.done}/${y.total} việc.` : 'Một ngày mới bắt đầu.';
+    const today = list.length ? `Hôm nay có ${list.length} việc đang chờ:` : 'Hôm nay chưa có kế hoạch. Thử chọn ba việc chính nhé.';
+    const taskItems = list.slice(0, 4).map((t) => `<li>${esc(t.title)}</li>`).join('');
+    const extraTask = list.length > 4 ? '<li>và ' + (list.length - 4) + ' việc nữa</li>' : '';
+    const taskList = list.length ? '<ol class="plain-list">' + taskItems + extraTask + '</ol>' : '';
+    const m = modal({ title: 'Chào buổi sáng', html: `<div class="hello">${A.avatar(S.bun.outfit)}<div><p>${yesterday} ${today}</p>
+        ${taskList}</div></div>
       <div class="row end"><button class="btn ghost" data-close>Để sau</button><button class="btn primary" data-open data-autofocus>${ic('sun')}Kéo rèm đón ngày mới (+5 xu)</button></div>` });
     m.body.addEventListener('click', (e) => { if (e.target.closest('[data-open]')) { m.close(); doMorning(); } });
   }
