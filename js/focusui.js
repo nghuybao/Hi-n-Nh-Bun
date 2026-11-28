@@ -7,6 +7,13 @@
 
   /* ---------- YouTube: kiểm tra đường dẫn ---------- */
   const ID = /^[A-Za-z0-9_-]{11}$/, LIST = /^[A-Za-z0-9_-]{10,64}$/;
+  function videoId(url, host) {
+    if (host === 'youtu.be') return url.pathname.slice(1).split('/')[0];
+    const id = url.searchParams.get('v');
+    if (id) return id;
+    const path = /^\/(embed|shorts|live|v)\/([^/?#]+)/.exec(url.pathname);
+    return path ? path[2] : null;
+  }
   function parseYT(raw) {
     let s = String(raw || '').trim();
     if (!s) return null;
@@ -15,13 +22,9 @@
     let u;
     try { u = new URL(s); } catch (e) { return null; }
     const host = u.hostname.replace(/^(www\.|m\.|music\.)/, '');
-    let v = null, list = u.searchParams.get('list');
-    if (host === 'youtu.be') v = u.pathname.slice(1).split('/')[0];
-    else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
-      v = u.searchParams.get('v');
-      const m = /^\/(embed|shorts|live|v)\/([^/?#]+)/.exec(u.pathname);
-      if (!v && m) v = m[2];
-    } else return null;
+    const youtubeHosts = ['youtu.be', 'youtube.com', 'youtube-nocookie.com'];
+    if (!youtubeHosts.includes(host)) return null;
+    let v = videoId(u, host), list = u.searchParams.get('list');
     if (v && !ID.test(v)) v = null;
     if (list && !LIST.test(list)) list = null;
     if (list && /^(RD|UL|LL|WL)/.test(list) && !v) list = null; // danh sách tự sinh hoặc riêng tư không nhúng được
