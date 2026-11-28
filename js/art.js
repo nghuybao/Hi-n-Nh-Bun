@@ -384,13 +384,15 @@
   }
 
   // level: 0 trống, 1 vơi, 2 đầy
+  function bowlFill(kind, level) {
+    if (level <= 0) return `<ellipse cx="0" cy="-19" rx="25" ry="5" fill="#4A3A30" opacity=".35"/>`;
+    const full = level > 1;
+    if (kind === 'food') return `<ellipse cx="0" cy="${full ? -21 : -19}" rx="${full ? 25 : 20}" ry="${full ? 8 : 4.5}" fill="#8A5A36"/><circle cx="-8" cy="-23" r="3" fill="#A06B42"/><circle cx="6" cy="-24" r="3" fill="#A06B42"/><circle cx="14" cy="-20" r="2.6" fill="#A06B42"/>`;
+    return `<ellipse cx="0" cy="-19" rx="${full ? 25 : 19}" ry="${full ? 5 : 3.5}" fill="#D4ECF5"/><path d="M-12,-20 q6,-3 12,0" stroke="#fff" stroke-width="1.5" fill="none" opacity=".8"/>`;
+  }
   function bowl(kind, level) {
     const body = kind === 'food' ? '#D98B58' : '#8FB7C9', rim = kind === 'food' ? '#E7A374' : '#A9CAD8';
-    let fill = `<ellipse cx="0" cy="-19" rx="25" ry="5" fill="#4A3A30" opacity=".35"/>`;
-    if (level > 0) {
-      if (kind === 'food') fill = `<ellipse cx="0" cy="${level > 1 ? -21 : -19}" rx="${level > 1 ? 25 : 20}" ry="${level > 1 ? 8 : 4.5}" fill="#8A5A36"/><circle cx="-8" cy="-23" r="3" fill="#A06B42"/><circle cx="6" cy="-24" r="3" fill="#A06B42"/><circle cx="14" cy="-20" r="2.6" fill="#A06B42"/>`;
-      else fill = `<ellipse cx="0" cy="-19" rx="${level > 1 ? 25 : 19}" ry="${level > 1 ? 5 : 3.5}" fill="#D4ECF5"/><path d="M-12,-20 q6,-3 12,0" stroke="#fff" stroke-width="1.5" fill="none" opacity=".8"/>`;
-    }
+    const fill = bowlFill(kind, level);
     const mark = kind === 'food' ? `<path d="M-7,-9 h14 M-9,-11 v4 M9,-11 v4" stroke="#FFF2DC" stroke-width="3" stroke-linecap="round"/>` : `<path d="M0,-14 c3,4 4,5 4,7 a4,4 0 0 1 -8,0 c0,-2 1,-3 4,-7z" fill="#EAF6FA"/>`;
     return `<ellipse cx="0" cy="0" rx="30" ry="5" fill="#000" opacity=".13"/><path d="M-31,-19 L31,-19 L24,0 C16,3 -16,3 -24,0Z" fill="${body}"/><ellipse cx="0" cy="-19" rx="31" ry="7" fill="${rim}"/>${fill}${mark}`;
   }

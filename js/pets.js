@@ -200,17 +200,13 @@
   }
   function onMenu(e) {
     const b = e.target.closest('[data-pet]'), pop = document.getElementById('popover');
-      if (!b || !(pop.dataset.kind || '').startsWith('pet:')) return;
+    if (!b || !(pop.dataset.kind || '').startsWith('pet:')) return;
     const petId = pop.dataset.kind.slice(4), p = pets().find((x) => x.id === petId), a = b.dataset.pet;
     pop.hidden = true;
     if (!p) return;
-    if (a === 'pet') { B.friends.pet(petId); p.joy = U.clamp(p.joy + 4, 0, 100); B.store.save(); return; }
-    if (a === 'shop') { B.ui.state.shopPet = petId; return B.ui.openShop('friends'); }
-    if (a === 'play') {
-      if (!owned(p, 'toy').length) return B.ui.toast(`${esc(p.name)} chưa có đồ chơi trong phòng. Mua hoặc lấy từ kho ra nhé.`, { icon: 'gift' });
-      p.joy = U.clamp(p.joy + 15, 0, 100); B.pets.bond(petId, 2); B.store.save(); B.friends.playOwn(petId);
-      return;
-    }
+    if (a === 'pet') return petFriend(p, petId);
+    if (a === 'shop') return openPetShop(petId);
+    if (a === 'play') return playWithPet(p, petId);
     const r = refill(petId, a);
     if (!r.ok) {
       if (r.reason === 'full') B.ui.toast(`Bát ${a === 'food' ? 'ăn' : 'nước'} của ${esc(p.name)} vẫn còn đầy.`, { ms: 3000 });
@@ -219,6 +215,12 @@
       return;
     }
     B.friends.goEat(petId, a);
+  }
+  function petFriend(p, petId) { B.friends.pet(petId); p.joy = U.clamp(p.joy + 4, 0, 100); B.store.save(); }
+  function openPetShop(petId) { B.ui.state.shopPet = petId; B.ui.openShop('friends'); }
+  function playWithPet(p, petId) {
+    if (!owned(p, 'toy').length) { B.ui.toast(`${esc(p.name)} chưa có đồ chơi trong phòng. Mua hoặc lấy từ kho ra nhé.`, { icon: 'gift' }); return; }
+    p.joy = U.clamp(p.joy + 15, 0, 100); B.pets.bond(petId, 2); B.store.save(); B.friends.playOwn(petId);
   }
 
   /* ---------- Thẻ "Bạn của Bun" trong cửa tiệm ---------- */

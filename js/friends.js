@@ -115,18 +115,35 @@
   function decide(a, i) {
     // Đói hay khát thì tự tìm tới bát riêng của mình
     const P = a.pet, S0 = B.S;
-    if (P && !S0.bun.away && P.hunger < 40 && (P.bowlFood || 0) > 0 && B.pets.spotOf(P, 'food')) return eat(a, 'food');
-    if (P && !S0.bun.away && P.thirst < 40 && (P.bowlWater || 0) > 0 && B.pets.spotOf(P, 'water')) return eat(a, 'water');
-    if (P && (P.hunger < 25 || P.thirst < 25) && pnow() > (a.askUntil || 0)) { a.askUntil = pnow() + 120000; const sp = B.pets.spotOf(P, P.hunger < 25 ? 'food' : 'water'); if (sp) { goTo(a, sp.x - 50, sp.y + 6, () => { fx(a, B.friendDef(a.kind).sound); snd(a); a.until = pnow() + 8000; }); return; } }
+    if (feedIfNeeded(a, P, S0)) return;
+    if (askForFood(a, P)) return;
     const f = Lay().floor, bs = B.bun.state, S = B.S;
     if (S.bun.away) { a.until = pnow() + 8000; return; }
     const h = B.time.hour(), night = h >= 22.5 || h < 6 || bs.pose === 'sleep';
-    if (night) { if (a.pose === 'sleep') { a.until = pnow() + 20000; return; } return settle(a, restSpot(a, i), true); }
+    if (night) return settleAtNight(a, i);
     const r = Math.random();
     if (r < 0.28 && !S.focus) return meet(a);
     if (r < 0.58) return goTo(a, U.rand(f.x1, f.x2), U.rand(f.y1 + 10, f.y2), () => { a.until = pnow() + U.rand(2000, 6000); });
     if (r < 0.8) return settle(a, restSpot(a, i), Math.random() < 0.5);
     setPose(a, 'up'); a.until = pnow() + U.rand(5000, 11000);
+  }
+  function feedIfNeeded(a, pet, state) {
+    if (!pet || state.bun.away) return false;
+    if (pet.hunger < 40 && (pet.bowlFood || 0) > 0 && B.pets.spotOf(pet, 'food')) { eat(a, 'food'); return true; }
+    if (pet.thirst < 40 && (pet.bowlWater || 0) > 0 && B.pets.spotOf(pet, 'water')) { eat(a, 'water'); return true; }
+    return false;
+  }
+  function askForFood(a, pet) {
+    if (!pet || (pet.hunger >= 25 && pet.thirst >= 25) || pnow() <= (a.askUntil || 0)) return false;
+    a.askUntil = pnow() + 120000;
+    const spot = B.pets.spotOf(pet, pet.hunger < 25 ? 'food' : 'water');
+    if (!spot) return false;
+    goTo(a, spot.x - 50, spot.y + 6, () => { fx(a, B.friendDef(a.kind).sound); snd(a); a.until = pnow() + 8000; });
+    return true;
+  }
+  function settleAtNight(a, i) {
+    if (a.pose === 'sleep') { a.until = pnow() + 20000; return; }
+    settle(a, restSpot(a, i), true);
   }
   function frame(t) {
     const dt = Math.min(0.12, (t - last) / 1000);
