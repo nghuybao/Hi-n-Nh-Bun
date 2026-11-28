@@ -355,16 +355,26 @@
     const el = e.target, f = st.form;
     if (el.dataset.actualinput !== undefined) return;
     if (!f || !el.closest('.task-form')) return;
-    if (el.name === 'title') {
-      f.title = el.value;
-      const h = formHints(f), sc = $('#panel .f-scope'), gs = $('#panel .f-guess'), dod = $('#panel textarea[name=dod]');
-      if (sc) sc.innerHTML = scopeLine(f, h);
-      if (gs) gs.textContent = `Bun đoán: ${h.cat} · ${B.LOADS[h.load]}`;
-      if (dod) dod.placeholder = h.scope;
-    } else if (el.name === 'est') { if (+el.value >= 5) { f.est = Math.round(+el.value); const sc = $('#panel .f-scope'); if (sc) { sc.innerHTML = scopeLine(f, formHints(f)); } $$('#panel .task-form [data-dur]').forEach((b) => b.classList.toggle('on', +b.dataset.dur === f.est)); el.classList.add('on'); } }
+    if (el.name === 'title') updateTitleInput(el, f);
+    else if (el.name === 'est') updateEstimateInput(el, f);
     else if (el.name === 'catNew') f.cat = el.value.trim() || null;
     else if (el.name === 'split') f.split = el.checked;
     else if (['deadline', 'prefTime', 'dod', 'notes'].includes(el.name)) f[el.name] = el.value;
+  }
+  function updateTitleInput(el, form) {
+    form.title = el.value;
+    const hints = formHints(form), scope = $('#panel .f-scope'), guess = $('#panel .f-guess'), dod = $('#panel textarea[name=dod]');
+    if (scope) scope.innerHTML = scopeLine(form, hints);
+    if (guess) guess.textContent = `Bun đoán: ${hints.cat} · ${B.LOADS[hints.load]}`;
+    if (dod) dod.placeholder = hints.scope;
+  }
+  function updateEstimateInput(el, form) {
+    if (+el.value < 5) return;
+    form.est = Math.round(+el.value);
+    const scope = $('#panel .f-scope');
+    if (scope) scope.innerHTML = scopeLine(form, formHints(form));
+    $$('#panel .task-form [data-dur]').forEach((button) => button.classList.toggle('on', +button.dataset.dur === form.est));
+    el.classList.add('on');
   }
   function onKey(e) {
     if (e.key === 'Enter' && e.target.dataset?.actualinput !== undefined) { e.preventDefault(); recordActual(e.target.closest('.task').dataset.id, +e.target.value); }

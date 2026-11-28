@@ -94,21 +94,24 @@
     const d = call('getVideoData');
     if (d?.title) { title = d.title; st.cur.title = title; }
     const t = mp.querySelector('.mp-title');
-    if (t) t.innerHTML = st.err ? `<a href="${watchUrl(st.cur)}" target="_blank" rel="noopener">Mở trên YouTube</a>` : esc(title || 'YouTube');
+    if (t) t.innerHTML = playerTitle(title);
     const tg = mp.querySelector('[data-mp=toggle]'), mu = mp.querySelector('[data-mp=mute]');
     if (tg) tg.innerHTML = ic(st.playing ? 'pause' : 'play');
     if (mu) mu.innerHTML = ic(st.muted ? 'mute' : 'volume');
     // Khi lỗi: gỡ khung phát (không để một iframe vô hình), hiện lời giải thích và lối ra rõ ràng
-    if (st.err && !mp.classList.contains('has-err')) {
-      call('destroy'); st.yt = null; st.ytReady = false;
-      const v = mp.querySelector('.mp-video');
-      if (v) {
-        const code = st.errCode ? ` (mã ${st.errCode})` : '';
-        v.outerHTML = `<div class="mp-error"><strong>Không phát được ở đây</strong><span>${esc(st.err)}${code}</span><a class="mini" href="${watchUrl(st.cur)}" target="_blank" rel="noopener">Mở trên YouTube</a></div>`;
-      }
-    }
+    if (st.err && !mp.classList.contains('has-err')) showPlayerError(mp);
     mp.classList.toggle('has-err', !!st.err);
     if (B.ui.state.tab === 'focus') { const box = $('#tab-focus .yt-now'); if (box) box.outerHTML = nowHTML(); }
+  }
+  function playerTitle(title) {
+    return st.err ? `<a href="${watchUrl(st.cur)}" target="_blank" rel="noopener">Mở trên YouTube</a>` : esc(title || 'YouTube');
+  }
+  function showPlayerError(player) {
+    call('destroy'); st.yt = null; st.ytReady = false;
+    const video = player.querySelector('.mp-video');
+    if (!video) return;
+    const code = st.errCode ? ` (mã ${st.errCode})` : '';
+    video.outerHTML = `<div class="mp-error"><strong>Không phát được ở đây</strong><span>${esc(st.err)}${code}</span><a class="mini" href="${watchUrl(st.cur)}" target="_blank" rel="noopener">Mở trên YouTube</a></div>`;
   }
   function nowHTML() {
     if (!st.cur) return '<div class="yt-now"></div>';
