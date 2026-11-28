@@ -76,7 +76,9 @@
     if (food.thirst) stats.thirst = U.clamp(stats.thirst + food.thirst, 0, 100);
     const wasHungry = stats.hunger - (food.hunger || 0) < 60;
     stats.joy = U.clamp(stats.joy + (food.joy || 0), 0, 100);
-    B.calm(drink ? 1 : wasHungry ? 4 : 0);
+    let calm = wasHungry ? 4 : 0;
+    if (drink) calm = 1;
+    B.calm(calm);
   }
   function updateFoodCounters(S, food, drink) {
     if (drink) { S.bun.counters.water++; return; }

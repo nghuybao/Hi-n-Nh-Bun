@@ -289,7 +289,10 @@
     updateSun(dp, wx, w); updateMoon(np, wx, w);
     el('stars').setAttribute('opacity', (k.star * (wx === 'clear' ? 1 : 0.15)).toFixed(2));
     U.$$('#svgBg .dim').forEach((e) => e.setAttribute('fill', mix(e.dataset.c, '#0C1430', k.dark)));
-    el('overcast').setAttribute('opacity', wx === 'rain' ? 0.5 : wx === 'cloudy' ? 0.22 : 0);
+    let overcast = 0;
+    if (wx === 'rain') overcast = 0.5;
+    else if (wx === 'cloudy') overcast = 0.22;
+    el('overcast').setAttribute('opacity', overcast);
     el('rain').style.display = wx === 'rain' ? '' : 'none';
     el('clouds').setAttribute('opacity', wx === 'clear' ? 0.9 : 0.5);
   }
@@ -322,7 +325,9 @@
     el('halos').innerHTML = src.filter((s) => s.halo).map((s) => `<circle class="${s.cls || ''}" cx="${s.x}" cy="${s.hy}" r="${s.halo * 1.7}" fill="url(#halo)" opacity=".55"/>`).join('');
   }
   function updateBeam(h, wx, k, w, lampOn, closed) {
-    let weatherFactor = wx === 'rain' ? 0.08 : wx === 'cloudy' ? 0.45 : 1;
+    let weatherFactor = 1;
+    if (wx === 'rain') weatherFactor = 0.08;
+    else if (wx === 'cloudy') weatherFactor = 0.45;
     let ba = k.beam * weatherFactor, bc = k.bc, dx = -150 + 300 * U.clamp((h - 6) / 12, 0, 1);
     if (ba < 0.02 && (h >= 20 || h < 4.6) && wx === 'clear' && !lampOn) { ba = 0.3; bc = '#C9D6FF'; dx = 70; }
     if (closed) ba *= 0.12;

@@ -264,7 +264,8 @@
     let outcome = selected ? selected.task.dod || '' : '';
     if (selected?.step) outcome = selected.step.outcome;
     const selection = selected ? `<p class="f-scope">Mục tiêu của phiên: <b>${esc(outcome)}</b></p>` : '';
-    const tasks = choices.length ? `<select id="fTask" aria-label="Chọn việc">${options}<option value="" ${selected ? '' : 'selected'}>Phiên tự do, không gắn việc</option></select>${selection}` : '<p class="empty" style="margin:0 0 8px">Chưa có việc nào trong lịch. Bạn vẫn có thể bắt đầu một phiên tự do.</p>';
+    const freeSelected = selected ? '' : 'selected';
+    const tasks = choices.length ? `<select id="fTask" aria-label="Chọn việc">${options}<option value="" ${freeSelected}>Phiên tự do, không gắn việc</option></select>${selection}` : '<p class="empty" style="margin:0 0 8px">Chưa có việc nào trong lịch. Bạn vẫn có thể bắt đầu một phiên tự do.</p>';
     return `<div class="focus-setup"><h3 class="sec-title" style="margin-top:0">Làm gì bây giờ?</h3>
       ${tasks}
       <div class="f-line"><span class="f-lbl">Thời lượng</span>${[15, 25, 30, 45, 50, 60].map((m) => `<button class="pill ${length === m ? 'on' : ''}" data-flen="${m}">${m}′</button>`).join('')}<input type="number" class="f-num ${![15, 25, 30, 45, 50, 60].includes(length) ? 'on' : ''}" id="fLen" min="5" max="180" value="${length}" aria-label="Số phút"></div>

@@ -365,7 +365,7 @@
       tomorrow: () => { P().moveTomorrow(d.id); st.menu = null; B.ui.toast('Đã dời sang ngày mai.', { icon: 'arrow', ms: 3000 }); },
       totoday: () => { d.task.date = B.time.today(); d.task.planned = false; st.menu = null; B.store.save(); B.emit('tasks'); },
     };
-    if (actions[action]) actions[action]();
+    if (actions[action]) { actions[action](); }
   }
   function changeEstimate(d, delta) {
     const step = d.row.dataset.step && d.task.steps.find((item) => item.id === d.row.dataset.step);

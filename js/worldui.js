@@ -103,14 +103,26 @@
   }
   function careHTML(today) {
     const all = B.healthcare.list(), plan = all.filter((x) => x.status === 'planned').sort((a, b) => a.date < b.date ? -1 : 1), done = all.filter((x) => x.status === 'done').sort((a, b) => b.doneAt - a.doneAt);
-    const row = (x) => `<li class="${x.overdue ? 'overdue' : x.soon ? 'soon' : ''}"><span class="mem-ic">${ic(B.HEALTH_KINDS[x.kind].icon)}</span><div><strong>${esc(x.name)}</strong><small>${B.HEALTH_KINDS[x.kind].label} · ${U.fmtDate(x.date)}${x.overdue ? ' · đã quá ngày' : x.soon ? ' · sắp đến' : ''}${x.repeat ? ` · nhắc lại sau ${x.repeat} tháng` : ''}</small>${x.note ? `<small>${esc(x.note)}</small>` : ''}</div>
-      ${x.status === 'planned' ? `<button class="btn primary sm price-btn" data-hdone="${x.id}">${x.cost ? ic('coin') + x.cost : ''} Đã làm</button>` : `<span class="hint" style="margin:0">${x.cost ? x.cost + ' xu' : ''}</span>`}<button class="mini" data-hdel="${x.id}" aria-label="Xóa">${ic('trash')}</button></li>`;
-    const plannedRows = plan.length ? `<ul class="hlist">${plan.map(row).join('')}</ul>` : '<p class="empty">Chưa có lịch nào. Hãy thêm theo sổ tiêm và lời dặn của bác sĩ thú y.</p>';
-    const doneRows = done.length ? `<ul class="hlist">${done.slice(0, 20).map(row).join('')}</ul>` : '<p class="empty">Lịch sử sẽ hiện ở đây.</p>';
+    const plannedRows = plan.length ? `<ul class="hlist">${plan.map(careRowHTML).join('')}</ul>` : '<p class="empty">Chưa có lịch nào. Hãy thêm theo sổ tiêm và lời dặn của bác sĩ thú y.</p>';
+    const doneRows = done.length ? `<ul class="hlist">${done.slice(0, 20).map(careRowHTML).join('')}</ul>` : '<p class="empty">Lịch sử sẽ hiện ở đây.</p>';
     return `<h3 class="sec-title" style="margin-top:0">Sắp tới</h3>${plannedRows}${healthFormHTML(today)}
       <h3 class="sec-title">Đã thực hiện</h3>${doneRows}
       <div class="note-box"><strong>Lịch tiêm không có một mẫu chung</strong><p>Theo RSPCA Australia, vắc-xin lõi cho chó phòng bệnh care, viêm gan truyền nhiễm và parvo (thường gộp thành mũi C3). Chó con thường tiêm mũi đầu lúc 6 đến 8 tuần tuổi, nhắc lại mỗi 2 đến 4 tuần cho tới ít nhất 16 tuần tuổi; chó trưởng thành tiêm nhắc mỗi 1 đến 3 năm tùy loại vắc-xin. Hiệp hội Thú y Úc (AVA) nêu rằng bác sĩ thú y quyết định lịch nhắc sau khi xét lối sống và nguy cơ của từng con. Vì vậy ứng dụng không tự đặt lịch: bạn nhập ngày theo sổ tiêm và lời dặn của bác sĩ.</p>
         <p><a href="https://kb.rspca.org.au/categories/companion-animals/dogs/caring-for-my-dog/what-vaccinations-should-my-dog-receive" target="_blank" rel="noopener">RSPCA Knowledgebase</a> · <a href="https://www.ava.com.au/policy/vaccination-of-dogs-and-cats" target="_blank" rel="noopener">Chính sách của AVA</a>. Thông tin này không thay cho tư vấn của bác sĩ thú y.</p></div>`;
+  }
+  function careRowHTML(item) {
+    let statusClass = '', statusLabel = '';
+    if (item.overdue) { statusClass = 'overdue'; statusLabel = ' · đã quá ngày'; }
+    else if (item.soon) { statusClass = 'soon'; statusLabel = ' · sắp đến'; }
+    const reminder = item.repeat ? ` · nhắc lại sau ${item.repeat} tháng` : '';
+    const note = item.note ? `<small>${esc(item.note)}</small>` : '';
+    let action = `<span class="hint" style="margin:0">${item.cost ? item.cost + ' xu' : ''}</span>`;
+    if (item.status === 'planned') {
+      const price = item.cost ? ic('coin') + item.cost : '';
+      action = `<button class="btn primary sm price-btn" data-hdone="${item.id}">${price} Đã làm</button>`;
+    }
+    return `<li class="${statusClass}"><span class="mem-ic">${ic(B.HEALTH_KINDS[item.kind].icon)}</span><div><strong>${esc(item.name)}</strong><small>${B.HEALTH_KINDS[item.kind].label} · ${U.fmtDate(item.date)}${statusLabel}${reminder}</small>${note}</div>
+      ${action}<button class="mini" data-hdel="${item.id}" aria-label="Xóa">${ic('trash')}</button></li>`;
   }
   function healthFormHTML(today) {
     if (!st.form) return `<button class="add-task" data-hadd>${ic('plus')}Thêm lịch tiêm, khám hoặc chải lông</button>`;

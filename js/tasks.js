@@ -65,7 +65,9 @@
   }
   function completionTime(t, opts, bonuses) {
     t.actual = null; t.onTime = false; t.actualSrc = null;
-    const actual = opts.actual != null ? Math.round(opts.actual) : t.spent >= 1 ? Math.round(t.spent) : null;
+    let actual = null;
+    if (opts.actual != null) actual = Math.round(opts.actual);
+    else if (t.spent >= 1) actual = Math.round(t.spent);
     const source = opts.actual != null ? 'user' : 'timer';
     return actual == null ? { actual, time: null } : { actual, time: B.tasks.setActual(t, actual, source, bonuses) };
   }

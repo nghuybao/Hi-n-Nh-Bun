@@ -227,7 +227,7 @@
   }
   function runActivity(action, d) {
     const wait = (min, max) => { st.until = pnow() + U.rand(min, max); };
-    const pauseAt = (spot, pose, min, max, after) => goTo(spot.x, spot.y, { onArrival() { setPose(pose); if (after) after(); wait(min, max); } });
+    const pauseAt = (spot, pose, min, max, after) => goTo(spot.x, spot.y, { onArrival() { setPose(pose); if (after) { after(); } wait(min, max); } });
     const actions = {
       wander: () => goTo(U.rand(d.f.x1, d.f.x2), U.rand(d.f.y1 + 10, d.f.y2), { onArrival: () => wait(1500, 4500) }),
       sit: () => { setPose('sit'); wait(6000, 12000); },
@@ -241,7 +241,7 @@
       trick: () => spin(),
       friend: () => greetFriend(d, wait),
     };
-    if (actions[action]) actions[action]();
+    if (actions[action]) { actions[action](); }
   }
   function playWithToy(d, wait) {
     const pos = d.L.toys[U.pick(d.toys)] || d.sp.front;
@@ -491,7 +491,7 @@
   function tapDoor() {
     if (st.busy || st.pose === 'sleep') return;
     const spot = B.scene.spots().door;
-    goTo(spot.x, spot.y, { onArrival() { setPose('sit'); if (cool('doorSay', 60000)) sayCat('door'); st.until = pnow() + 8000; } });
+    goTo(spot.x, spot.y, { onArrival() { setPose('sit'); if (cool('doorSay', 60000)) { sayCat('door'); } st.until = pnow() + 8000; } });
   }
   function init() {
     bubble = document.getElementById('bubble');

@@ -290,7 +290,7 @@
   function handleAction(action, settings, channel, id) {
     const actions = {
       enable() { settings.enabled = true; B.store.save(); unlock(); setTimeout(() => { play('happy'); render(); }, 120); },
-      disable() { settings.enabled = false; B.store.save(); pauseMusic(); Object.keys(st.amb).forEach((name) => { st.amb[name].stop(); delete st.amb[name]; }); if (ctx) ctx.suspend(); renderBtn(); render(); },
+      disable() { settings.enabled = false; B.store.save(); pauseMusic(); Object.keys(st.amb).forEach((name) => { st.amb[name].stop(); delete st.amb[name]; }); if (ctx) { ctx.suspend(); } renderBtn(); render(); },
       toggle() { settings.ch[channel].on = !settings.ch[channel].on; B.store.save(); applyLevels(); if (channel === 'music') { if (settings.ch[channel].on) void playMusic(); else pauseMusic(); } render(); },
       test() {
         const sample = { ambience: null, animals: 'bark', sfx: 'squeak' }[channel];
@@ -301,13 +301,13 @@
       pause() { pauseMusic(); render(); },
       next() { nextFav(); setTimeout(render, 300); },
       import() { $('#auFile', modal.body).click(); },
-      fav() { const i = settings.favs.indexOf(id); if (i >= 0) settings.favs.splice(i, 1); else settings.favs.push(id); B.store.save(); render(); },
+      fav() { const i = settings.favs.indexOf(id); if (i >= 0) { settings.favs.splice(i, 1); } else { settings.favs.push(id); } B.store.save(); render(); },
       prev() { preview(id); },
       stopprev() { stopPreview(); render(); },
-      use() { stopPreview(); settings.trackId = id; B.store.save(); if (settings.enabled && level('music') > 0) playAndRender(id); else render(); },
+      use() { stopPreview(); settings.trackId = id; B.store.save(); if (settings.enabled && level('music') > 0) { playAndRender(id); } else { render(); } },
       del() { B.ui.confirm('Xóa tệp nhạc này?', `"${esc(trackOf(id)?.name || '')}" sẽ bị xóa khỏi bộ nhớ trình duyệt. Tệp gốc trên máy bạn không bị ảnh hưởng.`, 'Xóa', true).then(async (ok) => { if (ok) { await removeTrack(id); render(); } }); },
     };
-    if (actions[action]) actions[action]();
+    if (actions[action]) { actions[action](); }
   }
   function open() {
     modal = B.ui.modal({ title: 'Âm thanh', cls: 'wide', onClose: stopPreview });
