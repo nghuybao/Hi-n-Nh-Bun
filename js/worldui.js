@@ -12,11 +12,20 @@
     if (!pop.hidden && pop.dataset.kind === kind) { pop.hidden = true; return; }
     pop.dataset.kind = kind;
     if (kind === 'play') pop.innerHTML = `<h4>Vận động cùng Bun</h4><button class="pop-item" data-do="play"><span><strong>Chơi đùa</strong><small>Ném bóng hoặc chạy vòng quanh phòng</small></span></button><button class="pop-item" data-do="walk"><span><strong>Dắt Bun đi dạo</strong><small>Ra công viên gần nhà, muốn về lúc nào cũng được</small></span></button>`;
-    else pop.innerHTML = `<h4>${kind === 'food' ? 'Hôm nay Bun ăn gì?' : 'Bun uống gì?'}</h4>` + B.FOODS.filter((f) => f.kind === kind).map((f) => {
-      const n = B.pantry.count(f.id), free = !n && S.coins < f.price && ((f.id === 'kibble' && !S.day.freeMeal) || (f.id === 'water' && !S.day.freeWater));
-      return `<button class="pop-item" data-food="${f.id}"><span><strong>${f.name}</strong><small>${f.desc}</small></span><span class="price">${n ? `còn ${n}` : free ? 'Cứu trợ' : ic('coin') + f.price}</span></button>`;
-    }).join('') + `<button class="pop-item" data-do="pantry"><span><small>Mua sẵn gói 5 phần trong Cửa tiệm rẻ hơn 10%</small></span>${ic('chevron')}</button>`;
+    else {
+      const title = kind === 'food' ? 'Hôm nay Bun ăn gì?' : 'Bun uống gì?';
+      const items = B.FOODS.filter((f) => f.kind === kind).map((f) => menuFoodHTML(f, S)).join('');
+      pop.innerHTML = `<h4>${title}</h4>${items}<button class="pop-item" data-do="pantry"><span><small>Mua sẵn gói 5 phần trong Cửa tiệm rẻ hơn 10%</small></span>${ic('chevron')}</button>`;
+    }
     pop.hidden = false;
+  }
+  function menuFoodHTML(food, state) {
+    const count = B.pantry.count(food.id);
+    const free = !count && state.coins < food.price && ((food.id === 'kibble' && !state.day.freeMeal) || (food.id === 'water' && !state.day.freeWater));
+    let price = ic('coin') + food.price;
+    if (count) price = 'còn ' + count;
+    else if (free) price = 'Cứu trợ';
+    return `<button class="pop-item" data-food="${food.id}"><span><strong>${food.name}</strong><small>${food.desc}</small></span><span class="price">${price}</span></button>`;
   }
   function feed(id) {
     const r = B.careActions.feed(id);
@@ -41,16 +50,44 @@
   }
 
   /* ---------- Cửa tiệm: thức ăn và bạn bè ---------- */
+  function foodNutrition(food) {
+    let details = '';
+    if (food.hunger) details += `No +${food.hunger}`;
+    if (food.thirst) details += `${food.hunger ? ' · ' : ''}Khát +${food.thirst}`;
+    if (food.joy) details += ` · Vui +${food.joy}`;
+    if (food.q) {
+      let quality = 'thấp';
+      if (food.q >= 1.1) quality = 'cao';
+      else if (food.q >= 0.9) quality = 'đủ';
+      details += ` · Dinh dưỡng ${quality}`;
+    }
+    return details;
+  }
+  function foodCardHTML(food) {
+    let kind = 'Thức ăn';
+    if (food.kind === 'drink') kind = 'Đồ uống';
+    else if (food.treat) kind = 'Ăn vặt';
+    const nutrition = foodNutrition(food);
+    return `<div class="item"><span class="tag">${kind}</span><strong>${food.name}</strong><small>${food.desc}</small>
+        <small>${nutrition}</small><span class="tags"><span>Trong tủ: ${B.pantry.count(food.id)}</span></span><div class="row"><button class="btn primary sm price-btn" data-buyfood="${food.id}" data-n="1">${ic('coin')}${food.price}</button><button class="btn soft sm" data-buyfood="${food.id}" data-n="5">5 phần · ${B.pantry.price(food.id, 5)}</button></div></div>`;
+  }
+  function friendCardHTML(definition, pets) {
+    const pet = pets.find((candidate) => candidate.kind === definition.kind);
+    const name = pet ? `<input type="text" class="f-txt on" maxlength="14" value="${esc(pet.name)}" data-petname="${pet.id}" aria-label="Tên của bạn này">` : `<strong>${definition.name}</strong>`;
+    const action = pet
+      ? `<span class="tags"><span>Với Bun: ${B.pets.bondName(pet.bond || 0)}</span></span>`
+      : `<button class="btn primary sm price-btn" data-adopt="${definition.kind}">${ic('coin')}${definition.price}</button>`;
+    const usage = pet ? 'using' : '';
+    return `<div class="item ${usage}"><div class="thumb">${B.friends.thumb(definition.kind)}</div><span class="tag">${definition.trait}</span>${name}<small>${definition.desc}</small>${action}</div>`;
+  }
   function shopTab(tab) {
     const S = B.S;
-    if (tab === 'pantry') return `<p class="hint" style="margin:0 0 10px">Mua sẵn để vào tủ, lúc cho ăn không phải trả thêm. Gói 5 phần rẻ hơn 10%.</p><div class="shop-grid">${B.FOODS.map((f) => `<div class="item"><span class="tag">${f.kind === 'drink' ? 'Đồ uống' : f.treat ? 'Ăn vặt' : 'Thức ăn'}</span><strong>${f.name}</strong><small>${f.desc}</small>
-        <small>${f.hunger ? `No +${f.hunger}` : ''}${f.thirst ? `${f.hunger ? ' · ' : ''}Khát +${f.thirst}` : ''}${f.joy ? ` · Vui +${f.joy}` : ''}${f.q ? ` · Dinh dưỡng ${f.q >= 1.1 ? 'cao' : f.q >= 0.9 ? 'đủ' : 'thấp'}` : ''}</small>
-        <span class="tags"><span>Trong tủ: ${B.pantry.count(f.id)}</span></span><div class="row"><button class="btn primary sm price-btn" data-buyfood="${f.id}" data-n="1">${ic('coin')}${f.price}</button><button class="btn soft sm" data-buyfood="${f.id}" data-n="5">5 phần · ${B.pantry.price(f.id, 5)}</button></div></div>`).join('')}</div>`;
-    return `<p class="hint" style="margin:0 0 10px">Mỗi người bạn có tính cách riêng, sống cùng phòng và tự chơi với Bun.</p><div class="shop-grid">${B.FRIENDS.map((d) => {
-      const pet = S.pets.find((p) => p.kind === d.kind);
-      return `<div class="item ${pet ? 'using' : ''}"><div class="thumb">${B.friends.thumb(d.kind)}</div><span class="tag">${d.trait}</span>${pet ? `<input type="text" class="f-txt on" maxlength="14" value="${esc(pet.name)}" data-petname="${pet.id}" aria-label="Tên của bạn này">` : `<strong>${d.name}</strong>`}<small>${d.desc}</small>
-        ${pet ? `<span class="tags"><span>Với Bun: ${B.pets.bondName(pet.bond || 0)}</span></span>` : `<button class="btn primary sm price-btn" data-adopt="${d.kind}">${ic('coin')}${d.price}</button>`}</div>`;
-    }).join('')}</div>`;
+    if (tab === 'pantry') {
+      const cards = B.FOODS.map(foodCardHTML).join('');
+      return `<p class="hint" style="margin:0 0 10px">Mua sẵn để vào tủ, lúc cho ăn không phải trả thêm. Gói 5 phần rẻ hơn 10%.</p><div class="shop-grid">${cards}</div>`;
+    }
+    const cards = B.FRIENDS.map((definition) => friendCardHTML(definition, S.pets)).join('');
+    return `<p class="hint" style="margin:0 0 10px">Mỗi người bạn có tính cách riêng, sống cùng phòng và tự chơi với Bun.</p><div class="shop-grid">${cards}</div>`;
   }
   function shopClick(e, draw) {
     const bf = e.target.closest('[data-buyfood]'), ad = e.target.closest('[data-adopt]');
@@ -126,8 +163,10 @@
   }
   function healthFormHTML(today) {
     if (!st.form) return `<button class="add-task" data-hadd>${ic('plus')}Thêm lịch tiêm, khám hoặc chải lông</button>`;
-    return `<form class="f-adv" data-hform style="margin-top:10px"><div class="f-line"><span class="f-lbl">Loại</span><select name="kind">${Object.keys(B.HEALTH_KINDS).map((k) => `<option value="${k}">${B.HEALTH_KINDS[k].label}</option>`).join('')}</select><label class="f-lbl" for="hDate">Ngày</label><input type="date" id="hDate" name="date" value="${today}"></div>
-      <input type="text" name="name" class="f-txt on" maxlength="60" placeholder="Tên mũi tiêm hoặc nội dung khám" list="vacNames" aria-label="Tên"><datalist id="vacNames">${B.VACCINE_NAMES.map((n) => `<option value="${n}">`).join('')}</datalist>
+    const kinds = Object.keys(B.HEALTH_KINDS).map((kind) => `<option value="${kind}">${B.HEALTH_KINDS[kind].label}</option>`).join('');
+    const vaccines = B.VACCINE_NAMES.map((name) => `<option value="${name}">`).join('');
+    return `<form class="f-adv" data-hform style="margin-top:10px"><div class="f-line"><span class="f-lbl">Loại</span><select name="kind">${kinds}</select><label class="f-lbl" for="hDate">Ngày</label><input type="date" id="hDate" name="date" value="${today}"></div>
+      <input type="text" name="name" class="f-txt on" maxlength="60" placeholder="Tên mũi tiêm hoặc nội dung khám" list="vacNames" aria-label="Tên"><datalist id="vacNames">${vaccines}</datalist>
       <div class="f-line"><label class="f-lbl" for="hRep">Nhắc lại sau (tháng)</label><input type="number" id="hRep" name="repeat" class="f-num on" min="0" max="36" value="0"><label class="f-lbl" for="hCost">Chi phí (xu)</label><input type="number" id="hCost" name="cost" class="f-num on" min="0" max="999" placeholder="mặc định"></div>
       <input type="text" name="note" class="f-txt on" maxlength="200" placeholder="Ghi chú, ví dụ tên phòng khám" aria-label="Ghi chú"><div class="row end" style="margin-top:0"><button type="button" class="btn ghost sm" data-hcancel>Hủy</button><button type="submit" class="btn primary sm">Lưu lịch</button></div></form>`;
   }
@@ -136,10 +175,12 @@
     const names = { food: 'Thức ăn', drink: 'Đồ uống', vet: 'Sức khỏe', item: 'Nội thất', wear: 'Trang phục', house: 'Ngôi nhà', friend: 'Bạn bè' }, sum = {};
     ledger.filter((x) => x.at >= month).forEach((x) => (sum[x.type] = (sum[x.type] || 0) + x.amount));
     const total = Object.keys(sum).reduce((amount, key) => amount + sum[key], 0);
-    const tags = Object.keys(sum).map((key) => `<span>${names[key] || key}: ${sum[key]} xu</span>`).join('');
+    const tagMarkup = Object.keys(sum).map((key) => `<span>${names[key] || key}: ${sum[key]} xu</span>`).join('');
     const rows = ledger.slice(0, 40).map((x) => `<li><div><strong>${esc(x.label)}</strong><small>${names[x.type] || ''} · ${U.fmtDateTime(x.at)}</small></div><span class="wallet">${ic('coin')}${x.amount}</span></li>`).join('');
+    const tags = tagMarkup ? `<div class="tags">${tagMarkup}</div>` : '';
+    const transactions = ledger.length ? `<ul class="hlist">${rows}</ul>` : '<p class="empty">Chưa có khoản chi nào được ghi lại.</p>';
     return `<div class="cards three"><div class="card"><b>${total}</b><span>Xu đã tiêu 30 ngày</span></div><div class="card"><b>${(sum.food || 0) + (sum.drink || 0)}</b><span>Ăn uống</span></div><div class="card"><b>${sum.vet || 0}</b><span>Chăm sóc sức khỏe</span></div></div>
-      ${tags ? `<div class="tags">${tags}</div>` : ''}<h3 class="sec-title">Giao dịch gần đây</h3>${ledger.length ? `<ul class="hlist">${rows}</ul>` : '<p class="empty">Chưa có khoản chi nào được ghi lại.</p>'}`;
+      ${tags}<h3 class="sec-title">Giao dịch gần đây</h3>${transactions}`;
   }
   function openHealth(tab) {
     if (tab) st.tab = tab;
@@ -172,12 +213,17 @@
     const guide = (x, w, y, h2, label) => `<div class="wall-guide" style="left:${(x / W * 100).toFixed(2)}%;width:${(w / W * 100).toFixed(2)}%;top:${U.clamp((y - 96) / 290 * 100, 0, 100).toFixed(1)}%;height:${(h2 / 290 * 100).toFixed(1)}%">${label}</div>`;
     const draw = () => {
       const S = B.S, sel = S.photos.find((p) => p.id === st.sel);
+      const guides = [
+        guide(L.win.x1 - 20, L.win.w + 40, L.win.top - 20, 260, 'Cửa sổ'),
+        guide(L.door.x - 10, L.door.w + 20, L.door.top, 240, 'Cửa'),
+        guide(L.shelf.cx - 95, 190, L.shelf.y - 40, 60, 'Kệ'),
+        guide(L.desk.x, 150, 300, 90, 'Đèn bàn'),
+      ].join('');
+      const photos = S.photos.map((photo) => photoHTML(photo, sel, W)).join('');
+      const emptyWall = S.photos.length ? '' : '<p class="empty" style="position:absolute;inset:0;display:grid;place-items:center;margin:0">Bức tường còn trống. Thêm vài tấm ảnh của Bun nhé.</p>';
+      const selection = photoSelectionHTML(sel, S.photos.length);
       m.render(`<div class="row" style="margin-bottom:10px"><button class="btn primary sm" data-padd>${ic('plus')}Thêm ảnh từ máy</button><span class="hint" style="margin:0">${S.photos.length}/${B.photos.MAX} ảnh · Kéo khung ảnh để đổi chỗ. Ảnh chỉ lưu trên máy này.</span></div>
-        <div class="wall-ed" style="aspect-ratio:${W}/290">${guide(L.win.x1 - 20, L.win.w + 40, L.win.top - 20, 260, 'Cửa sổ')}${guide(L.door.x - 10, L.door.w + 20, L.door.top, 240, 'Cửa')}${guide(L.shelf.cx - 95, 190, L.shelf.y - 40, 60, 'Kệ')}${guide(L.desk.x, 150, 300, 90, 'Đèn bàn')}
-          ${S.photos.map((p) => { const g = B.photos.place(p, W); return `<div class="ph ${p.id === st.sel ? 'sel' : ''}" data-ph="${p.id}" style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%;width:${(g.w / W * 100).toFixed(2)}%;transform:translate(-50%,-50%) rotate(${p.rot || 0}deg)"><img src="${B.photos.urls[p.id] || ''}" alt="${esc(p.caption || 'Ảnh trên tường')}" style="aspect-ratio:${p.ar}" draggable="false"></div>`; }).join('')}
-          ${S.photos.length ? '' : '<p class="empty" style="position:absolute;inset:0;display:grid;place-items:center;margin:0">Bức tường còn trống. Thêm vài tấm ảnh của Bun nhé.</p>'}</div>
-        ${sel ? `<div class="f-adv" style="margin-top:12px"><div class="f-line"><span class="f-lbl">Cỡ khung</span>${[['s', 'Nhỏ'], ['m', 'Vừa'], ['l', 'Lớn']].map((z) => `<button class="pill ${sel.size === z[0] ? 'on' : ''}" data-psize="${z[0]}">${z[1]}</button>`).join('')}<span class="grow"></span><button class="btn soft sm" data-prep>Đổi ảnh khác</button><button class="btn ghost sm" data-pdel style="color:#C0483E">${ic('trash')}Gỡ xuống</button></div>
-          <div class="f-line"><input type="text" class="f-txt on" id="phCap" maxlength="26" placeholder="Chú thích" value="${esc(sel.caption || '')}" aria-label="Chú thích"><input type="date" id="phDate" value="${esc(sel.date || '')}" aria-label="Ngày chụp"></div></div>` : S.photos.length ? '<p class="hint">Bấm vào một khung ảnh để đổi cỡ, thêm chú thích, đổi hoặc gỡ ảnh.</p>' : ''}
+        <div class="wall-ed" style="aspect-ratio:${W}/290">${guides}${photos}${emptyWall}</div>${selection}
         <input type="file" id="phFile" accept="image/*" multiple hidden>`);
     };
     draw();
@@ -199,7 +245,12 @@
       p.y = +U.clamp((e.clientY - drag.wall.top) / drag.wall.height, 0, 1).toFixed(4);
       drag.el.style.left = p.x * 100 + '%'; drag.el.style.top = p.y * 100 + '%'; drag.moved = true;
     });
-    const endDrag = () => { if (!drag) return; const id = drag.id, changed = st.sel !== id; st.sel = id; drag = null; B.store.save(); if (changed) draw(); };
+    const endDrag = () => {
+      if (!drag) return;
+      const id = drag.id, changed = st.sel !== id;
+      st.sel = id; drag = null; B.store.save();
+      if (changed) draw();
+    };
     m.body.addEventListener('pointerup', endDrag);
     m.body.addEventListener('pointercancel', endDrag);
     m.body.addEventListener('click', (e) => {
@@ -221,6 +272,20 @@
       addPhotoFiles(files, replaceId, draw).catch((err) => { B.ui.toast(esc(err.message || 'Không thêm được ảnh.'), { icon: 'x', ms: 6000 }); draw(); });
     });
   }
+  function photoHTML(photo, selected, width) {
+    const geometry = B.photos.place(photo, width), selectedClass = photo.id === selected?.id ? 'sel' : '';
+    return `<div class="ph ${selectedClass}" data-ph="${photo.id}" style="left:${(photo.x * 100).toFixed(2)}%;top:${(photo.y * 100).toFixed(2)}%;width:${(geometry.w / width * 100).toFixed(2)}%;transform:translate(-50%,-50%) rotate(${photo.rot || 0}deg)"><img src="${B.photos.urls[photo.id] || ''}" alt="${esc(photo.caption || 'Ảnh trên tường')}" style="aspect-ratio:${photo.ar}" draggable="false"></div>`;
+  }
+  function photoSelectionHTML(photo, count) {
+    if (!photo) return count ? '<p class="hint">Bấm vào một khung ảnh để đổi cỡ, thêm chú thích, đổi hoặc gỡ ảnh.</p>' : '';
+    const sizes = [['s', 'Nhỏ'], ['m', 'Vừa'], ['l', 'Lớn']].map(([size, label]) => {
+      const active = photo.size === size ? 'on' : '';
+      return `<button class="pill ${active}" data-psize="${size}">${label}</button>`;
+    }).join('');
+    const caption = esc(photo.caption || ''), date = esc(photo.date || '');
+    return `<div class="f-adv" style="margin-top:12px"><div class="f-line"><span class="f-lbl">Cỡ khung</span>${sizes}<span class="grow"></span><button class="btn soft sm" data-prep>Đổi ảnh khác</button><button class="btn ghost sm" data-pdel style="color:#C0483E">${ic('trash')}Gỡ xuống</button></div>
+      <div class="f-line"><input type="text" class="f-txt on" id="phCap" maxlength="26" placeholder="Chú thích" value="${caption}" aria-label="Chú thích"><input type="date" id="phDate" value="${date}" aria-label="Ngày chụp"></div></div>`;
+  }
 
   /* ---------- Chip cân nặng, nhắc lịch ---------- */
   function renderChip() {
@@ -241,7 +306,9 @@
     if (due.length && !st.reminded && !B.ui.state.modals.length && B.S.seenIntro) {
       st.reminded = true;
       const x = due[0];
-      B.ui.toast(`${x.overdue ? 'Đã quá ngày' : 'Sắp đến lịch'}: <b>${esc(x.name)}</b> (${U.fmtDate(x.date)}).${due.length > 1 ? ` Còn ${due.length - 1} lịch khác.` : ''}`, { icon: 'shield', ms: 8000 });
+      const dueNote = due.length > 1 ? ` Còn ${due.length - 1} lịch khác.` : '';
+      const dueLabel = x.overdue ? 'Đã quá ngày' : 'Sắp đến lịch';
+      B.ui.toast(`${dueLabel}: <b>${esc(x.name)}</b> (${U.fmtDate(x.date)}).${dueNote}`, { icon: 'shield', ms: 8000 });
     }
   }
   function init() {
