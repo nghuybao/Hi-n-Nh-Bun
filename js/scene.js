@@ -12,11 +12,16 @@
   function weather() {
     if (B.time.weatherPreview) return B.time.weatherPreview;
     const d = new Date(B.now()), r = hash(U.dateKey(d) + ':' + Math.floor(d.getHours() / 6));
-    return r < 0.16 ? 'rain' : r < 0.4 ? 'cloudy' : 'clear';
+    if (r < 0.16) return 'rain';
+    if (r < 0.4) return 'cloudy';
+    return 'clear';
   }
   function season() {
     const m = new Date(B.now()).getMonth() + 1;
-    return m >= 2 && m <= 4 ? 'spring' : m >= 5 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
+    if (m >= 2 && m <= 4) return 'spring';
+    if (m >= 5 && m <= 8) return 'summer';
+    if (m >= 9 && m <= 11) return 'autumn';
+    return 'winter';
   }
 
   /* ---------- Bố cục co giãn theo tỉ lệ khung nhìn ---------- */
@@ -294,7 +299,10 @@
     } else moon.style.display = 'none';
     el('stars').setAttribute('opacity', (k.star * (wx === 'clear' ? 1 : 0.15)).toFixed(2));
     U.$$('#svgBg .dim').forEach((e) => e.setAttribute('fill', mix(e.dataset.c, '#0C1430', k.dark)));
-    el('overcast').setAttribute('opacity', wx === 'rain' ? 0.5 : wx === 'cloudy' ? 0.22 : 0);
+    let overcast = 0;
+    if (wx === 'rain') overcast = 0.5;
+    else if (wx === 'cloudy') overcast = 0.22;
+    el('overcast').setAttribute('opacity', overcast);
     el('rain').style.display = wx === 'rain' ? '' : 'none';
     el('clouds').setAttribute('opacity', wx === 'clear' ? 0.9 : 0.5);
 
@@ -320,7 +328,10 @@
     el('halos').innerHTML = src.filter((s) => s.halo).map((s) => `<circle class="${s.cls || ''}" cx="${s.x}" cy="${s.hy}" r="${s.halo * 1.7}" fill="url(#halo)" opacity=".55"/>`).join('');
 
     const closed = curtainsClosed(h);
-    let ba = k.beam * (wx === 'rain' ? 0.08 : wx === 'cloudy' ? 0.45 : 1), bc = k.bc, dx = -150 + 300 * U.clamp((h - 6) / 12, 0, 1);
+    let weatherFactor = 1;
+    if (wx === 'rain') weatherFactor = 0.08;
+    else if (wx === 'cloudy') weatherFactor = 0.45;
+    let ba = k.beam * weatherFactor, bc = k.bc, dx = -150 + 300 * U.clamp((h - 6) / 12, 0, 1);
     if (ba < 0.02 && (h >= 20 || h < 4.6) && wx === 'clear' && !lampOn) { ba = 0.3; bc = '#C9D6FF'; dx = 70; }
     if (closed) ba *= 0.12;
     const beam = el('beam'), patch = el('patch');
@@ -348,7 +359,12 @@
 
   function updateBowls() {
     if (!L) return;
-    const st = B.S.bun.stats, lv = (v) => (v > 60 ? 2 : v > 28 ? 1 : 0);
+    const st = B.S.bun.stats;
+    const lv = (v) => {
+      if (v > 60) return 2;
+      if (v > 28) return 1;
+      return 0;
+    };
     if (el('bowlFood')) el('bowlFood').innerHTML = A.bowl('food', lv(st.hunger));
     if (el('bowlWater')) el('bowlWater').innerHTML = A.bowl('water', lv(st.thirst));
   }
