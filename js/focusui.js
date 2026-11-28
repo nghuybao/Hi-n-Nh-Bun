@@ -33,7 +33,7 @@
     if (st.ytLoading) return st.ytLoading;
     st.ytLoading = new Promise((res, rej) => {
       const prev = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => { if (prev) try { prev(); } catch (e) { /* bỏ qua */ } res(); };
+      window.onYouTubeIframeAPIReady = () => { if (prev) { try { prev(); } catch (e) { /* bỏ qua */ } } res(); };
       const s = document.createElement('script');
       s.src = 'https://www.youtube.com/iframe_api';
       s.onerror = () => { st.ytLoading = null; rej(new Error('offline')); };
@@ -63,7 +63,7 @@
         width: '100%', height: '100%', playerVars: pv, ...(c.v ? { videoId: c.v } : {}), // danh sách phát thuần thì không được gửi mã video rỗng
         events: {
           onReady: (e) => { st.ytReady = true; try { e.target.setVolume(B.S.music.vol); e.target.playVideo(); } catch (error_) { /* bỏ qua */ } sync(); },
-          onStateChange: (e) => { st.playing = e.data === 1 || e.data === 3; if (B.audio) B.audio.youtube(e.data === 1); sync(); },
+    onStateChange: (e) => { st.playing = e.data === 1 || e.data === 3; if (B.audio) { B.audio.youtube(e.data === 1); } sync(); },
           onError: (e) => { st.errCode = e.data; st.err = ERR[e.data] || 'Không phát được nội dung này.'; st.playing = false; sync(); },
         },
       });
@@ -71,7 +71,7 @@
     if (B.ui.state.tab === 'focus') B.ui.renderTabs();
     return true;
   }
-  function call(fn, ...args) { if (st.yt && st.ytReady && st.yt[fn]) try { return Reflect.apply(st.yt[fn], st.yt, args); } catch (e) { /* bỏ qua */ } return null; }
+  function call(fn, ...args) { if (st.yt && st.ytReady && st.yt[fn]) { try { return Reflect.apply(st.yt[fn], st.yt, args); } catch (e) { /* bỏ qua */ } } return null; }
   function control(a) {
     if (a === 'toggle') { st.playing ? call('pauseVideo') : call('playVideo'); }
     else if (a === 'mute') { st.muted = !st.muted; call(st.muted ? 'mute' : 'unMute'); sync(); }
@@ -243,7 +243,7 @@
       if (!favs.some((x) => x.url === st.cur.raw)) favs.unshift({ url: st.cur.raw, title: st.cur.title || '' });
       S.music.favs = favs.slice(0, 12); B.store.save(); B.ui.toast('Đã lưu vào danh sách nhạc yêu thích.', { icon: 'music', ms: 2500 }); B.ui.renderTabs(); return true;
     }
-    m = q('[data-favplay]'); if (m) { const x = S.music.favs[+m.dataset.favplay]; if (x) play(x.url, x.title); return true; }
+    m = q('[data-favplay]'); if (m) { const x = S.music.favs[+m.dataset.favplay]; if (x) { play(x.url, x.title); } return true; }
     m = q('[data-favdel]'); if (m) { S.music.favs.splice(+m.dataset.favdel, 1); B.store.save(); B.ui.renderTabs(); return true; }
     m = q('[data-amb]'); if (m) { const k = m.dataset.amb; st.amb[k] ? stopAmb(k) : startAmb(k); B.ui.renderTabs(); return true; }
     m = q('[data-flen]'); if (m) { st.len = +m.dataset.flen; B.ui.renderTabs(); return true; }

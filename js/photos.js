@@ -14,7 +14,7 @@
       try { rq = indexedDB.open(DBN, 2); } catch (e) { return blocked(); }
       const t = setTimeout(blocked, 5000);
       // Phiên bản 2: thêm kho "audio" cho nhạc nền người dùng nhập; ảnh cũ giữ nguyên
-      rq.onupgradeneeded = () => { const d = rq.result; if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE); if (!d.objectStoreNames.contains('audio')) d.createObjectStore('audio'); };
+      rq.onupgradeneeded = () => { const d = rq.result; if (!d.objectStoreNames.contains(STORE)) { d.createObjectStore(STORE); } if (!d.objectStoreNames.contains('audio')) { d.createObjectStore('audio'); } };
       rq.onsuccess = () => { clearTimeout(t); res(rq.result); };
       rq.onerror = () => { clearTimeout(t); blocked(); };
     });
@@ -82,7 +82,7 @@
     replace(id, file) {
       const p = B.S.photos.find((x) => x.id === id);
       if (!p) return Promise.reject(new Error('Không tìm thấy ảnh.'));
-      return shrink(file).then((r) => put(id, r.blob).then(() => { if (urls[id]) URL.revokeObjectURL(urls[id]); urls[id] = URL.createObjectURL(r.blob); p.ar = +U.clamp(r.ar, 0.5, 2).toFixed(3); B.store.save(); return p; }));
+      return shrink(file).then((r) => put(id, r.blob).then(() => { if (urls[id]) { URL.revokeObjectURL(urls[id]); } urls[id] = URL.createObjectURL(r.blob); p.ar = +U.clamp(r.ar, 0.5, 2).toFixed(3); B.store.save(); return p; }));
     },
     remove(id) {
       B.S.photos = B.S.photos.filter((x) => x.id !== id);

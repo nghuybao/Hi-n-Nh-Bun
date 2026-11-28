@@ -73,14 +73,14 @@
       a.dir = 1; apply(a); a.el.classList.add('eating');
       if (B.audio) B.audio.play(what === 'food' ? 'eat' : 'drink', { src: 'pet' });
       a.until = pnow() + 3200;
-      setTimeout(() => { if (a.el) a.el.classList.remove('eating'); B.pets.consume(a.pet, what); fx(a); }, reduce() ? 600 : 3000);
+      setTimeout(() => { if (a.el) { a.el.classList.remove('eating'); } B.pets.consume(a.pet, what); fx(a); }, reduce() ? 600 : 3000);
     });
   }
   // Chơi với đồ chơi riêng: chạy tới, nhảy nhót quanh nó
   function playOwn(a) {
     const toy = B.pets.objects(Lay()).find((o) => o.pet === a.pet && o.it.role === 'toy');
     if (!toy) return;
-    goTo(a, toy.x - 40, toy.y + 4, () => { a.dir = 1; apply(a); fx(a); fx(a, B.friendDef(a.kind).sound); snd(a); let n = 0; const hop = () => { if (n++ > 2 || !a.el) { a.until = pnow() + 5000; return; } a.el.classList.add('hop'); setTimeout(() => { if (a.el) a.el.classList.remove('hop'); setTimeout(hop, 160); }, 380); }; hop(); }, true);
+    goTo(a, toy.x - 40, toy.y + 4, () => { a.dir = 1; apply(a); fx(a); fx(a, B.friendDef(a.kind).sound); snd(a); let n = 0; const hop = () => { if (n++ > 2 || !a.el) { a.until = pnow() + 5000; return; } a.el.classList.add('hop'); setTimeout(() => { if (a.el) { a.el.classList.remove('hop'); } setTimeout(hop, 160); }, 380); }; hop(); }, true);
   }
   function fx(a, text) {
     if (!a.el) return;
@@ -167,7 +167,7 @@
       B.on('sceneBuilt', bind);
       B.on('pets', () => { B.scene.build(); const a = actors[B.S.pets[B.S.pets.length - 1].id]; if (a) { const d = B.scene.spots().door; a.x = d.x; a.y = d.y; apply(a); meet(a); } });
       // Khi Bun chơi đùa, các bạn cũng chạy theo
-      B.on('bunPlay', () => B.friends.list().forEach((a) => { if (a.kind === 'hedgehog' || a.pose === 'sleep') return; const f = Lay().floor; let n = 0; const run = () => { if (n++ >= 3) { a.until = pnow() + 3000; return; } goTo(a, U.rand(f.x1 + 40, f.x2 - 40), U.rand(f.y1 + 20, f.y2 - 10), run, true); }; run(); }));
+  B.on('bunPlay', () => B.friends.list().forEach((a) => { if (a.kind === 'hedgehog' || a.pose === 'sleep') { return; } const f = Lay().floor; let n = 0; const run = () => { if (n++ >= 3) { a.until = pnow() + 3000; return; } goTo(a, U.rand(f.x1 + 40, f.x2 - 40), U.rand(f.y1 + 20, f.y2 - 10), run, true); }; run(); }));
       if (!started) { started = true; last = pnow(); requestAnimationFrame(frame); }
     },
     pet(id) {

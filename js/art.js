@@ -157,7 +157,7 @@
       if (T.along === 'x') for (let xx = x + 16; xx < x + w - 12; xx += step) pat += `<rect x="${xx}" y="${y}" width="${th}" height="${h}" fill="${g.pc}"/>`;
       else for (let yy = y + 12; yy < y + h - 12; yy += step) pat += `<rect x="${x}" y="${yy}" width="${w}" height="${th}" fill="${g.pc}"/>`;
     } else if (g.pat === 'knit') {
-      for (let yy = y + 10; yy < y + h; yy += 13) { let d = `M${x},${yy}`; for (let xx = x; xx < x + w; xx += 12) d += ' l6,5 l6,-5'; pat += `<path d="${d}" stroke="${g.pc}" stroke-width="1.8" fill="none"/>`; }
+    for (let yy = y + 10; yy < y + h; yy += 13) { let d = `M${x},${yy}`; for (let xx = x; xx < x + w; xx += 12) { d += ' l6,5 l6,-5'; } pat += `<path d="${d}" stroke="${g.pc}" stroke-width="1.8" fill="none"/>`; }
     } else if (g.pat === 'zig') {
       const my = y + h * 0.5;
       let d = `M${x},${my}`;

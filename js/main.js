@@ -115,7 +115,7 @@
     setTimeout(() => { if (!B.isFirstRun && away > 4 * HOUR) B.ui.surprise(); }, 15000);
 
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { hiddenAt = B.now(); B.S.lastSeen = hiddenAt; if (!B.skipSave) B.store.saveNow(); return; }
+      if (document.hidden) { hiddenAt = B.now(); B.S.lastSeen = hiddenAt; if (!B.skipSave) { B.store.saveNow(); } return; }
       const gone = hiddenAt ? B.now() - hiddenAt : 0, prev = { ...B.S.bun.stats };
       if (gone > 10 * 60000 && !B.S.focus) B.plan.rebuild();
       tick();

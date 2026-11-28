@@ -76,7 +76,7 @@
     const t = B.tasks.get(b.taskId);
     if (!t) return '';
     // Việc nhiều bước có nhiều khối: biểu mẫu sửa chỉ hiện ở khối đầu tiên
-    if (st.form && st.form.id === t.id) { if (st.formShown) return ''; st.formShown = true; return formHTML(); }
+    if (st.form && st.form.id === t.id) { if (st.formShown) { return ''; } st.formShown = true; return formHTML(); }
     const step = b.stepId && t.steps.find((s) => s.id === b.stepId), running = B.S.focus && B.S.focus.taskId === t.id && B.S.focus.kind !== 'break' && (!b.stepId || B.S.focus.stepId === b.stepId);
     const pv = isToday ? B.tasks.preview(t, true).coins : Math.round(B.PRI[t.priority].coins * B.RULES.planBonus);
     const nSteps = t.steps.length, doneSteps = t.steps.filter((s) => s.done).length;
@@ -105,7 +105,7 @@
       <div class="t-actions"><button data-act="del" title="Xóa" aria-label="Xóa">${ic('trash')}</button></div></li>`;
   }
   function looseRow(t, kind, isToday, why) {
-    if (st.form && st.form.id === t.id) { if (st.formShown) return ''; st.formShown = true; return formHTML(); }
+    if (st.form && st.form.id === t.id) { if (st.formShown) { return ''; } st.formShown = true; return formHTML(); }
     return `<li class="task loose p-${t.priority}" data-id="${t.id}"><span class="dot"></span><div class="t-main"><div class="t-title">${esc(t.title)}</div><div class="t-meta">${chips(t, [`<span class="chip-c">${dur(P().remainingOf(t))}</span>`])}</div>${why ? `<div class="t-why">${esc(why)}</div>` : ''}
       <div class="blk-menu">${kind === 'skip' ? '<button class="mini" data-act="unskip">Làm lại hôm nay</button>' : '<button class="mini" data-act="half">Chỉ làm 30′</button><button class="mini" data-act="minus">−15′</button>'}${isToday ? '<button class="mini" data-act="tomorrow">Dời sang mai</button>' : ''}<button class="mini" data-act="edit">Sửa</button><button class="mini" data-act="del">Xóa</button></div></div></li>`;
   }
@@ -266,14 +266,14 @@
     else if (a === 'tomorrow') { P().moveTomorrow(id); st.menu = null; B.ui.toast('Đã dời sang ngày mai.', { icon: 'arrow', ms: 3000 }); }
     else if (a === 'totoday') { task.date = B.time.today(); task.planned = false; st.menu = null; B.store.save(); B.emit('tasks'); }
     return true;
-    function done(keepFocus) { if (keepFocus) st.focusForm = true; B.ui.renderTabs(); return true; }
+    function done(keepFocus) { if (keepFocus) { st.focusForm = true; } B.ui.renderTabs(); return true; }
   }
   function recordActual(id, minutes) {
     const t = B.tasks.get(id);
     if (!t || !Number.isFinite(minutes) || minutes <= 0) return;
     const r = B.tasks.setActual(t, minutes, 'user');
     st.askActual = null;
-    if (r && r.coins) B.ui.toast(`<b>${r.early ? 'Xong sớm hơn dự kiến' : 'Xong trong thời gian đã định'}</b>: thưởng thêm ${r.coins} xu`, { icon: 'gift' });
+    if (r?.coins) B.ui.toast(`<b>${r.early ? 'Xong sớm hơn dự kiến' : 'Xong trong thời gian đã định'}</b>: thưởng thêm ${r.coins} xu`, { icon: 'gift' });
     else if (r && !r.onTime) B.ui.toast('Đã ghi lại. Lần sau Bun sẽ gợi ý thời lượng sát hơn cho việc tương tự.', { icon: 'timer' });
   }
   function onInput(e) {
@@ -292,15 +292,15 @@
     else if (['deadline', 'prefTime', 'dod', 'notes'].includes(el.name)) f[el.name] = el.value;
   }
   function onKey(e) {
-    if (e.key === 'Enter' && e.target.dataset && e.target.dataset.actualinput !== undefined) { e.preventDefault(); recordActual(e.target.closest('.task').dataset.id, +e.target.value); }
+    if (e.key === 'Enter' && e.target.dataset?.actualinput !== undefined) { e.preventDefault(); recordActual(e.target.closest('.task').dataset.id, +e.target.value); }
   }
   // Kéo thả để đổi thứ tự
   function bindDrag(panel) {
-    panel.addEventListener('dragstart', (e) => { const r = e.target.closest?.('.blk'); if (!r) return; st.drag = r.dataset.key; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', st.drag); } catch (error_) { /* bỏ qua */ } });
+    panel.addEventListener('dragstart', (e) => { const r = e.target.closest?.('.blk'); if (!r) { return; } st.drag = r.dataset.key; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', st.drag); } catch (error_) { /* bỏ qua */ } });
     panel.addEventListener('dragend', () => { st.drag = null; $$('.blk.dragging, .blk.over', panel).forEach((r) => r.classList.remove('dragging', 'over')); });
-    panel.addEventListener('dragover', (e) => { const r = e.target.closest && e.target.closest('.blk'); if (!st.drag || !r) return; e.preventDefault(); $$('.blk.over', panel).forEach((x) => x !== r && x.classList.remove('over')); r.classList.add('over'); });
+    panel.addEventListener('dragover', (e) => { const r = e.target.closest?.('.blk'); if (!st.drag || !r) { return; } e.preventDefault(); $$('.blk.over', panel).forEach((x) => x !== r && x.classList.remove('over')); r.classList.add('over'); });
     panel.addEventListener('drop', (e) => {
-      const r = e.target.closest && e.target.closest('.blk');
+      const r = e.target.closest?.('.blk');
       if (!st.drag || !r) return;
       e.preventDefault();
       const t = B.tasks.get(r.dataset.id);
@@ -328,11 +328,11 @@
       if (!b) return;
       const a = b.dataset.tu;
       m.close();
-      if (a === 'done') { const res = step ? P().stepToggle(taskId, stepId) : B.tasks.complete(t); if (res && res.coins != null) { res.bonuses.forEach((x) => B.ui.toast(`<b>${x.label}</b>: thưởng thêm ${x.coins} xu`, { icon: 'gift' })); B.ui.toast(`Hoàn thành "${esc(t.title)}": +${res.coins} xu.`, { icon: 'coin' }); } }
+      if (a === 'done') { const res = step ? P().stepToggle(taskId, stepId) : B.tasks.complete(t); if (res?.coins != null) { res.bonuses.forEach((x) => B.ui.toast(`<b>${x.label}</b>: thưởng thêm ${x.coins} xu`, { icon: 'gift' })); B.ui.toast(`Hoàn thành "${esc(t.title)}": +${res.coins} xu.`, { icon: 'coin' }); } }
       else if (a === 'break') B.focus.start(S.plan.breakLen, taskId, stepId, 'break');
       else if (a === 'more') B.focus.start(10, taskId, stepId);
-      else if (a === 'later') { if (step) step.est = Math.max(step.est, 15); else t.est = P().round5(t.spent + 30); B.store.save(); B.emit('tasks'); B.ui.toast('Đã cộng thêm thời gian và xếp lại việc này vào phần còn lại của ngày.', { icon: 'timer' }); }
-      else if (a === 'tomorrow') { if (!step) t.est = P().round5(t.spent + 30); P().moveTomorrow(taskId); B.ui.toast('Đã dời sang mai. Phần đã làm hôm nay vẫn được ghi nhận.', { icon: 'arrow' }); }
+      else if (a === 'later') { if (step) { step.est = Math.max(step.est, 15); } else { t.est = P().round5(t.spent + 30); } B.store.save(); B.emit('tasks'); B.ui.toast('Đã cộng thêm thời gian và xếp lại việc này vào phần còn lại của ngày.', { icon: 'timer' }); }
+      else if (a === 'tomorrow') { if (!step) { t.est = P().round5(t.spent + 30); } P().moveTomorrow(taskId); B.ui.toast('Đã dời sang mai. Phần đã làm hôm nay vẫn được ghi nhận.', { icon: 'arrow' }); }
     });
   }
 
@@ -364,7 +364,7 @@
         <p class="hint">Một việc lỡ không làm hỏng cả ngày. Việc Gấp & Quan trọng và việc có hạn hôm nay luôn được giữ lại.</p>
         <div class="row end"><button class="btn ghost" data-close>Thôi</button><button class="btn primary" data-apply data-autofocus>Áp dụng lịch này</button></div>`);
     };
-    const recalc = () => { const sE = $('#bzS', m.body); if (kind === 'busy' && sE) { prm.s = P().toMin(sE.value); prm.e = Math.max(prm.s + 10, P().toMin($('#bzE', m.body).value)); prm.title = $('#bzT', m.body).value; } if (kind === 'less' && !prm.minutes) prm.minutes = 120; if (kind === 'busy' && prm.s == null) { prm.s = P().nowMin(); prm.e = prm.s + 60; } pr = P().propose(kind, prm); draw(); };
+    const recalc = () => { const sE = $('#bzS', m.body); if (kind === 'busy' && sE) { prm.s = P().toMin(sE.value); prm.e = Math.max(prm.s + 10, P().toMin($('#bzE', m.body).value)); prm.title = $('#bzT', m.body).value; } if (kind === 'less' && !prm.minutes) { prm.minutes = 120; } if (kind === 'busy' && prm.s == null) { prm.s = P().nowMin(); prm.e = prm.s + 60; } pr = P().propose(kind, prm); draw(); };
     draw();
     m.body.addEventListener('click', (e) => {
       const k = e.target.closest('[data-kind]'), l = e.target.closest('[data-less]');
@@ -380,7 +380,7 @@
       <div class="f-line"><label class="f-lbl" for="bS">Từ</label><input type="time" id="bS" value="${P().fmtMin(Math.ceil(now / 30) * 30)}"><label class="f-lbl" for="bE">đến</label><input type="time" id="bE" value="${P().fmtMin(Math.ceil(now / 30) * 30 + 60)}"></div>
       <input type="text" id="bT" class="f-txt on" style="width:100%;margin-top:8px" maxlength="40" placeholder="Ví dụ: học trên lớp, đi khám, gặp bạn">
       <div class="row end"><button class="btn ghost" data-close>Thôi</button><button class="btn primary" data-ok data-autofocus>Thêm</button></div>` });
-    m.body.addEventListener('click', (e) => { if (!e.target.closest('[data-ok]')) return; const s = P().toMin($('#bS', m.body).value); st.watch = true; P().addBusy(date, { title: $('#bT', m.body).value.trim() || 'Việc đã hẹn', s, e: Math.max(s + 10, P().toMin($('#bE', m.body).value)) }); m.close(); });
+    m.body.addEventListener('click', (e) => { if (!e.target.closest('[data-ok]')) { return; } const s = P().toMin($('#bS', m.body).value); st.watch = true; P().addBusy(date, { title: $('#bT', m.body).value.trim() || 'Việc đã hẹn', s, e: Math.max(s + 10, P().toMin($('#bE', m.body).value)) }); m.close(); });
   }
   function openPlanSettings() {
     const S = B.S, p = S.plan, pat = `${p.focusLen}/${p.breakLen}`;

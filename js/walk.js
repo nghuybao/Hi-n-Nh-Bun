@@ -213,7 +213,7 @@
     st.spots.push(p.name);
     say(p.say, p.ms + 400);
     snd(p.act === 'look' && p.kind === 'pond' ? 'duck' : p.act === 'sniff' ? 'sniff' : p.act === 'chase' ? 'bark' : 'happy');
-    if (p.act === 'chase') { st.mode = 'run'; st.until = pnow() + p.ms; setMove('run'); const bf = $('#wkBfly'); if (bf) bf.classList.add('fly'); return; }
+    if (p.act === 'chase') { st.mode = 'run'; st.until = pnow() + p.ms; setMove('run'); const bf = $('#wkBfly'); if (bf) { bf.classList.add('fly'); } return; }
     st.mode = 'stop'; st.until = pnow() + (reduce() ? 900 : p.ms); setMove('stop');
     setPose(p.act === 'sniff' ? 'eat' : p.act === 'rest' || p.act === 'look' ? 'sit' : 'stand');
     if (p.act === 'play') { const bun = $('#wkBun .bun-inner'); if (bun && !reduce()) { bun.classList.remove('jump'); void bun.getBoundingClientRect(); bun.style.setProperty('--jumps', 3); bun.classList.add('jump'); } snd('squeak'); }
@@ -312,7 +312,7 @@
       if (b) {
         const a = b.dataset.wk;
         if (a === 'home') return finish('home');
-        if (a === 'pause') { st.paused = !st.paused; setMove(st.paused ? 'stop' : st.mode === 'stop' ? 'stop' : st.mode); setPose(st.paused ? 'sit' : 'stand'); b.innerHTML = st.paused ? `${ic('play')}Đi tiếp` : `${ic('pause')}Dừng ngắm cảnh`; if (st.paused) say('Ngắm cảnh một chút nha.', 2400); return; }
+    if (a === 'pause') { st.paused = !st.paused; setMove(st.paused ? 'stop' : st.mode === 'stop' ? 'stop' : st.mode); setPose(st.paused ? 'sit' : 'stand'); b.innerHTML = st.paused ? `${ic('play')}Đi tiếp` : `${ic('pause')}Dừng ngắm cảnh`; if (st.paused) { say('Ngắm cảnh một chút nha.', 2400); } return; }
         if (a === 'run') {
           if (B.S.bun.stats.energy < 25) return say('Tớ hơi mệt, đi bộ thôi nha.', 2600);
           if (B.S.bun.stats.hunger < 50) return say('Bụng đói nên tớ không chạy nổi…', 2600);

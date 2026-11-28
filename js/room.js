@@ -96,7 +96,7 @@
   function onDown(e) {
     if (!st.on || e.button > 0) return;
     const g = e.target.closest('[data-obj]');
-    if (!g) { if (!e.target.closest('#reTools')) select(null); return; }
+    if (!g) { if (!e.target.closest('#reTools')) { select(null); } return; }
     e.preventDefault();
     const key = g.dataset.obj, p = B.scene.fromScreen(e.clientX, e.clientY), at = posOf(key);
     if (!at) return;
@@ -134,7 +134,7 @@
     if (a === 'flip') { savePos(key, { f: o.f ? 0 : 1 }); B.scene.build(); return select(key); }
     if (a === 'smaller' || a === 'bigger') { savePos(key, { s: +U.clamp(o.s + (a === 'bigger' ? 0.1 : -0.1), 0.7, 1.3).toFixed(2) }); B.scene.build(); return select(key); }
     if (a === 'reset') { delete S.house.pos?.[key]; B.store.save(); B.scene.build(); return select(key); }
-    if (a === 'swap') { if (i.type === 'pet') B.ui.state.shopPet = i.petId; exit(); return B.ui.openShop(i.type === 'pet' ? 'friends' : i.type === 'toy' ? 'toy' : 'furn'); }
+    if (a === 'swap') { if (i.type === 'pet') { B.ui.state.shopPet = i.petId; } exit(); return B.ui.openShop(i.type === 'pet' ? 'friends' : i.type === 'toy' ? 'toy' : 'furn'); }
     if (a === 'store') { storeIt(i); B.ui.toast(`Đã cất ${esc(i.name.toLowerCase())} vào kho. Mở Kho đồ để đặt lại vào phòng.`, { icon: 'shop', ms: 4500 }); return; }
     if (a === 'del') {
       B.ui.confirm(`Xóa vĩnh viễn ${esc(i.name.toLowerCase())}?`, `Món này của ${esc(i.owner)} sẽ biến mất khỏi phòng và khỏi kho, không được hoàn lại xu và không thể hoàn tác. Nếu chỉ muốn dọn khỏi phòng, hãy chọn "Cất vào kho".`, 'Xóa vĩnh viễn', true)

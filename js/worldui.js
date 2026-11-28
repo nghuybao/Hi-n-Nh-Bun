@@ -36,7 +36,7 @@
     if (!d) return;
     $('#popover').hidden = true;
     if (d.dataset.do === 'pantry') return B.ui.openShop('pantry');
-    if (d.dataset.do === 'play') { const r = B.careActions.play(); if (r.ok) { if (B.S.bun.stats.hunger < 50) B.bun.say('Tớ hơi đói nên chơi không hăng lắm…', 3200); return B.bun.playAnim(); } return r.reason === 'hungry' ? B.bun.say('Tớ đói quá, chơi không nổi… cho tớ ăn trước nha.', 4000) : B.bun.sayCat('tired'); }
+    if (d.dataset.do === 'play') { const r = B.careActions.play(); if (r.ok) { if (B.S.bun.stats.hunger < 50) { B.bun.say('Tớ hơi đói nên chơi không hăng lắm…', 3200); } return B.bun.playAnim(); } return r.reason === 'hungry' ? B.bun.say('Tớ đói quá, chơi không nổi… cho tớ ăn trước nha.', 4000) : B.bun.sayCat('tired'); }
     B.walk.start();
   }
 
@@ -54,8 +54,8 @@
   }
   function shopClick(e, draw) {
     const bf = e.target.closest('[data-buyfood]'), ad = e.target.closest('[data-adopt]');
-    if (bf) { const r = B.pantry.buy(bf.dataset.buyfood, +bf.dataset.n); if (r.ok) B.ui.toast(`Đã cất ${bf.dataset.n} phần ${B.food(bf.dataset.buyfood).name.toLowerCase()} vào tủ, hết ${r.cost} xu.`, { icon: 'food', ms: 3200 }); else B.ui.toast(need(r.need), { icon: 'coin' }); draw(); return true; }
-    if (ad) { const d = B.friendDef(ad.dataset.adopt), r = B.pets.adopt(d.kind); if (r.ok) { B.ui.toast(`<b>${d.name}</b> đã về sống cùng Bun.`, { icon: 'paw', ms: 6000 }); draw(); } else B.ui.toast(need(r.need), { icon: 'coin' }); return true; }
+    if (bf) { const r = B.pantry.buy(bf.dataset.buyfood, +bf.dataset.n); if (r.ok) { B.ui.toast(`Đã cất ${bf.dataset.n} phần ${B.food(bf.dataset.buyfood).name.toLowerCase()} vào tủ, hết ${r.cost} xu.`, { icon: 'food', ms: 3200 }); } else { B.ui.toast(need(r.need), { icon: 'coin' }); } draw(); return true; }
+    if (ad) { const d = B.friendDef(ad.dataset.adopt), r = B.pets.adopt(d.kind); if (r.ok) { B.ui.toast(`<b>${d.name}</b> đã về sống cùng Bun.`, { icon: 'paw', ms: 6000 }); draw(); } else { B.ui.toast(need(r.need), { icon: 'coin' }); } return true; }
     return false;
   }
   function shopChange(e) { if (e.target.dataset?.petname) { B.pets.rename(e.target.dataset.petname, e.target.value); return true; } return false; }

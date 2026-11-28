@@ -228,7 +228,7 @@
       let plannedToday = false;
       S.tasks.forEach((t) => {
         t.skipped = null;
-        if (t.date >= today) { if (t.date === today && t.planned) plannedToday = true; keep.push(t); return; }
+      if (t.date >= today) { if (t.date === today && t.planned) { plannedToday = true; } keep.push(t); return; }
         if (t.done) return;
         t.date = today; t.carried = (t.carried || 0) + 1; t.planned = true;
         keep.push(t);

@@ -72,7 +72,7 @@
       if (steps.length) steps.forEach((s) => out.push({ key: t.id + ':' + s.id, task: t, step: s, est: s.est }));
       else {
         let est = t.spent > 0 ? Math.max(10, round5(t.est - t.spent)) : t.est;
-        if (shrink && shrink[t.id]) est = Math.min(est, shrink[t.id]);
+      if (shrink?.[t.id]) est = Math.min(est, shrink[t.id]);
         out.push({ key: t.id, task: t, step: null, est });
       }
     });
@@ -124,14 +124,14 @@
     const NOON = toMin(P.noonAt);
     // Việc chọn "Ca chiều tối" không bao giờ bắt đầu trước giờ trưa
     const shiftOk = (u) => u.task.shiftPref !== 'pm' || cursor >= NOON;
-    const cands = (maxLen) => { const seen = {}; return remaining.filter((u) => { if (!shiftOk(u)) return false; if (u.step) { if (seen[u.task.id]) return false; seen[u.task.id] = 1; } return !maxLen || withBreaks(u.est) <= maxLen; }); };
+    const cands = (maxLen) => { const seen = {}; return remaining.filter((u) => { if (!shiftOk(u)) { return false; } if (u.step) { if (seen[u.task.id]) { return false; } seen[u.task.id] = 1; } return !maxLen || withBreaks(u.est) <= maxLen; }); };
     function reasonFor(u) {
       const t = u.task, deep = t.load === 'deep';
       if (t.deadline && t.deadline < date) return 'Đã quá hạn, nên xử lý sớm';
       if (t.deadline === date) return 'Có hạn trong hôm nay';
       if (!prev && deep && (t.priority === 'ui' || t.priority === 'i')) return t.diff === 'hard' ? 'Việc khó và quan trọng nhất, làm khi đầu óc còn tỉnh' : 'Việc quan trọng làm trước, khi năng lượng còn cao';
       if (prev && prev.task.id === t.id) return 'Làm tiếp bước kế của cùng một việc';
-      if (prev && prev.task.load === 'light' && deep) return 'Quay lại việc cần tập trung sau quãng nhẹ';
+    if (prev?.task.load === 'light' && deep) return 'Quay lại việc cần tập trung sau quãng nhẹ';
       if (prev && prev.task.cat !== t.cat) return 'Đổi lĩnh vực để đỡ nhàm';
       if (t.priority === 'ui') return 'Gấp và quan trọng';
       return deep ? 'Việc cần tập trung' : 'Việc nhẹ, làm nhanh gọn';
@@ -154,7 +154,7 @@
       list.forEach((u) => {
         const t = u.task, deep = t.load === 'deep', isEss = essential(u, date);
         let s = baseScore(u, date), why = null;
-        if (deep) { if (deepStreak >= k && lLeft) s -= isEss ? 32 : 48; else if (prev && prev.task.load === 'light') s += 10; }
+      if (deep) { if (deepStreak >= k && lLeft) s -= isEss ? 32 : 48; else if (prev?.task.load === 'light') s += 10; }
         else if (deepStreak >= k) { s += 48; why = 'Việc nhẹ xen giữa để đầu óc hồi sức'; }
         else if (dLeft && cursor < 780) s -= 18;
         if (prev) {
@@ -224,7 +224,7 @@
 
     const tb = blocks.filter((b) => b.type === 'task');
     const stats = { work: tb.reduce((a, b) => a + b.est, 0), deep: 0, light: 0, breaks: blocks.filter((b) => b.type === 'break').length, end: lastEnd, free: Math.max(0, endMin - lastEnd) };
-    tb.forEach((b) => { const t = B.tasks.get(b.taskId); stats[t && t.load === 'deep' ? 'deep' : 'light'] += b.est; });
+      tb.forEach((b) => { const t = B.tasks.get(b.taskId); stats[t?.load === 'deep' ? 'deep' : 'light'] += b.est; });
     const summary = [];
     if (tb.length) {
       const t0 = B.tasks.get(tb[0].taskId);
@@ -302,7 +302,7 @@
   }
 
   /* ---------- Thao tác trên từng việc ---------- */
-  const remainingOf = (t) => (t.steps && t.steps.some((s) => !s.done) ? t.steps.filter((s) => !s.done).reduce((a, s) => a + s.est, 0) : t.spent > 0 ? Math.max(10, round5(t.est - t.spent)) : t.est);
+    const remainingOf = (t) => (t.steps?.some((s) => !s.done) ? t.steps.filter((s) => !s.done).reduce((a, s) => a + s.est, 0) : t.spent > 0 ? Math.max(10, round5(t.est - t.spent)) : t.est);
   // Làm "minutes" phút hôm nay, phần còn lại thành một việc nối tiếp cho ngày mai. Tiến độ đã có được giữ nguyên.
   function splitTask(id, minutes, silent) {
     const t = B.tasks.get(id);
@@ -312,7 +312,7 @@
     let moved = [];
     if (t.steps.some((s) => !s.done)) {
       let acc = 0;
-      t.steps = t.steps.filter((s) => { if (s.done) return true; if (acc < minutes) { acc += s.est; return true; } moved.push(s); return false; });
+      t.steps = t.steps.filter((s) => { if (s.done) { return true; } if (acc < minutes) { acc += s.est; return true; } moved.push(s); return false; });
       if (!moved.length) return null;
       t.est = round5(t.steps.reduce((a, s) => a + s.est, 0));
     } else {
@@ -355,7 +355,7 @@
     B.store.save(); B.emit('tasks');
   }
   function stepToggle(taskId, stepId) {
-    const t = B.tasks.get(taskId), s = t && t.steps.find((x) => x.id === stepId);
+      const t = B.tasks.get(taskId), s = t?.steps.find((x) => x.id === stepId);
     if (!s || t.done) return null;
     // Đang đếm giờ cho đúng bước này thì khép phiên lại, thời gian đã làm được cộng vào việc
     const f = B.S.focus;
@@ -426,7 +426,7 @@
   function mit(plan) {
     const date = B.time.today();
     let best = null;
-    (plan || get()).blocks.forEach((b) => { if (b.type !== 'task') return; const t = B.tasks.get(b.taskId); if (!t) return; const s = baseScore({ task: t }, date); if (!best || s > best.s) best = { s, block: b, task: t }; });
+      (plan || get()).blocks.forEach((b) => { if (b.type !== 'task') { return; } const t = B.tasks.get(b.taskId); if (!t) { return; } const s = baseScore({ task: t }, date); if (!best || s > best.s) best = { s, block: b, task: t }; });
     return best;
   }
 

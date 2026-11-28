@@ -169,7 +169,7 @@
     draw();
     m.body.addEventListener('click', (e) => {
       const b = e.target.closest('[data-min]');
-      if (b) { const sel = $('#focusTask', m.body); if (sel) tid = sel.value; min = +b.dataset.min; return draw(); }
+      if (b) { const sel = $('#focusTask', m.body); if (sel) { tid = sel.value; } min = +b.dataset.min; return draw(); }
       if (e.target.closest('[data-start]')) { const sel = $('#focusTask', m.body); B.focus.start(min, sel ? sel.value : tid); m.close(); }
     });
   }

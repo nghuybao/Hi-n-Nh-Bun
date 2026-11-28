@@ -53,7 +53,7 @@
     if (!ensure()) return;
     if (ctx.state === 'suspended') ctx.resume().then(afterUnlock).catch(() => {}); else afterUnlock();
   }
-  function afterUnlock() { applyLevels(); startScene(); if (level('music') > 0 && !st.ytPlaying) void playMusic(); renderBtn(); }
+  function afterUnlock() { applyLevels(); startScene(); if (level('music') > 0 && !st.ytPlaying) { void playMusic(); } renderBtn(); }
   function applyLevels() {
     // Đặt âm lượng tức thì: không phụ thuộc đồng hồ âm thanh (có thể đứng yên khi thẻ bị ẩn)
     if (ctx) Object.keys(bus).forEach((k) => { const g = bus[k].gain; g.cancelScheduledValues(0); g.value = level(k); });
@@ -136,7 +136,10 @@
     const want = {};
     const rain = B.scene?.weather() === 'rain', musicIsRain = cfg().trackId === 'builtin:rain' && level('music') > 0;
     if (st.scene === 'outdoor') { want.birds = 1; want.wind = 1; if (rain && !musicIsRain) want.rain = 1; }
-    else { if (rain && !musicIsRain) want.rain = 1; if (B.scene?.light().fireOn) want.fire = 1; }
+    else {
+      if (rain && !musicIsRain) { want.rain = 1; }
+      if (B.scene?.light().fireOn) { want.fire = 1; }
+    }
     Object.keys(st.amb).forEach((k) => { if (!want[k]) { st.amb[k].stop(); delete st.amb[k]; } });
     Object.keys(want).forEach((k) => {
       if (st.amb[k]) return;
@@ -155,7 +158,7 @@
   function srcOf(t) {
     if (t.src) return Promise.resolve(t.src);
     if (urls[t.id]) return Promise.resolve(urls[t.id]);
-    return B.idb.get('audio', t.id).then((blob) => { if (!blob) throw new Error('missing'); urls[t.id] = URL.createObjectURL(blob); return urls[t.id]; });
+    return B.idb.get('audio', t.id).then((blob) => { if (!blob) { throw new Error('missing'); } urls[t.id] = URL.createObjectURL(blob); return urls[t.id]; });
   }
   async function playMusic(id) {
     const a = cfg();
@@ -173,7 +176,7 @@
       return false;
     }
   }
-  function pauseMusic() { if (st.music) st.music.pause(); renderBtn(); }
+  function pauseMusic() { if (st.music) { st.music.pause(); } renderBtn(); }
   const musicPlaying = () => !!(st.music && !st.music.paused);
   function nextFav() {
     const a = cfg(), list = a.favs.filter((id) => trackOf(id));
@@ -228,7 +231,7 @@
     if (!ready() || !cfg().idle || (B.walk?.state.on) || document.hidden) return;
     const S = B.S, bs = B.bun.state, m = B.mood();
     if (S.bun.away) return;
-    if (bs.pose === 'sleep') { if (Math.random() < 0.5) play('sleep'); return; }
+    if (bs.pose === 'sleep') { if (Math.random() < 0.5) { play('sleep'); } return; }
     if ((m === 'hungry' || m === 'needy') && Math.random() < 0.25) play('whine');
     else if (m === 'sad' || m === 'stressed') { if (Math.random() < 0.18) play('sigh'); }
     else if (m === 'happy' && Math.random() < 0.08) play('pant');
@@ -267,14 +270,14 @@
       if (!b) return;
       const a = cfg(), k = b.dataset.ch, id = b.dataset.id, x = b.dataset.au;
       if (x === 'enable') { a.enabled = true; B.store.save(); unlock(); setTimeout(() => { play('happy'); render(); }, 120); return; }
-      if (x === 'disable') { a.enabled = false; B.store.save(); pauseMusic(); Object.keys(st.amb).forEach((n) => { st.amb[n].stop(); delete st.amb[n]; }); if (ctx) ctx.suspend(); renderBtn(); return render(); }
+      if (x === 'disable') { a.enabled = false; B.store.save(); pauseMusic(); Object.keys(st.amb).forEach((n) => { st.amb[n].stop(); delete st.amb[n]; }); if (ctx) { ctx.suspend(); } renderBtn(); return render(); }
       if (x === 'toggle') { a.ch[k].on = !a.ch[k].on; B.store.save(); applyLevels(); if (k === 'music') { if (a.ch[k].on) void playMusic(); else pauseMusic(); } return render(); }
       if (x === 'test') { const sample = { ambience: null, animals: 'bark', sfx: 'squeak' }[k]; if (k === 'ambience') { setScene(st.scene); B.ui.toast('Âm thanh môi trường tự đổi theo cảnh: mưa, lò sưởi, chim hót khi đi dạo.', { icon: 'speaker', ms: 4000 }); } else { st.last[sample] = 0; play(sample); } return; }
       if (x === 'play') { void playMusic().then(render).catch(() => { B.ui.toast('Không thể phát nhạc này.', { icon: 'x' }); render(); }); return; }
       if (x === 'pause') { pauseMusic(); return render(); }
       if (x === 'next') { nextFav(); setTimeout(render, 300); return; }
       if (x === 'import') return $('#auFile', modal.body).click();
-      if (x === 'fav') { const i = a.favs.indexOf(id); if (i >= 0) a.favs.splice(i, 1); else a.favs.push(id); B.store.save(); return render(); }
+      if (x === 'fav') { const i = a.favs.indexOf(id); if (i >= 0) { a.favs.splice(i, 1); } else { a.favs.push(id); } B.store.save(); return render(); }
       if (x === 'prev') return preview(id);
       if (x === 'stopprev') { stopPreview(); return render(); }
       if (x === 'use') { stopPreview(); a.trackId = id; B.store.save(); if (a.enabled && level('music') > 0) void playMusic(id).then(render).catch(() => { B.ui.toast('Không thể phát nhạc này.', { icon: 'x' }); render(); }); else render(); return; }
@@ -309,7 +312,7 @@
     B.on('focus', (d) => { if (d.type === 'done') play('chime'); });
     setInterval(idle, 25000);
     setInterval(() => { if (ready()) startScene(); }, 60000);
-    document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (cfg().enabled) ctx.resume(); });
+    document.addEventListener('visibilitychange', () => { if (!ctx) { return; } if (document.hidden) { ctx.suspend(); } else if (cfg().enabled) { ctx.resume(); } });
   }
 
   B.audio = { init, play, unlock, setScene, open, playMusic, pauseMusic, musicPlaying, importFiles, removeTrack, tracks, cfg, level, ensure: () => { ensure(); return ctx; }, bus: (k) => { ensure(); return bus[k]; }, noise: () => { ensure(); return noiseBuf; }, applyLevels,

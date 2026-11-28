@@ -224,7 +224,7 @@
     });
     if (p.plant) s += `<g ${tf('plant', L.plant.x, L.plant.y)}>${A.plant(p.plant)}</g>`;
     // Đồ riêng của các bạn, mỗi bạn một góc
-    if (B.pets && B.pets.objects) B.pets.objects(L).forEach((o) => (s += `<g class="pet-obj" data-owner="${o.pet.id}" ${tf(o.key, o.x, o.y)}>${o.html}</g>`));
+    if (B.pets?.objects) B.pets.objects(L).forEach((o) => (s += `<g class="pet-obj" data-owner="${o.pet.id}" ${tf(o.key, o.x, o.y)}>${o.html}</g>`));
     s += (B.friends ? B.friends.svg() : '') + A.bun({ id: 'bun', outfit: S.bun.outfit }) + '</g>';
     return s;
   }
@@ -365,7 +365,7 @@
   function sortAll() {
     const g = el('sorted'), bun = el('bun');
     Array.from(g.children).filter((c) => c !== bun).sort((a, b) => +a.dataset.y - +b.dataset.y).forEach((c) => g.appendChild(c));
-    placeBun(bun && bun._y != null ? bun._y : 700);
+    placeBun(bun?._y ?? 700);
   }
   function placeBun(y) {
     const g = el('sorted'), bun = el('bun');

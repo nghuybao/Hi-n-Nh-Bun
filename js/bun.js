@@ -14,7 +14,7 @@
   // Tiếng động gắn đúng với hành động của Bun (kênh tiếng thú cưng hoặc tiếng tương tác)
   const snd = (n) => { if (B.audio) B.audio.play(n); };
   const moodSpeed = () => { const m = B.mood(); return m === 'needy' ? 0.5 : m === 'hungry' || m === 'stressed' ? 0.62 : m === 'sad' ? 0.72 : 1; };
-  const cool = (key, ms) => { const t = pnow(); if (st.cool[key] && t < st.cool[key]) return false; st.cool[key] = t + ms; return true; };
+  const cool = (key, ms) => { const t = pnow(); if (st.cool[key] && t < st.cool[key]) { return false; } st.cool[key] = t + ms; return true; };
 
   /* ---------- Gắn vào cảnh ---------- */
   function bind() {
@@ -92,7 +92,7 @@
         } else { st.x += (dx / d) * sp * dt; st.y += (dy / d) * sp * dt; applyTransform(); st.stepAcc = (st.stepAcc || 0) + sp * dt; if (st.stepAcc > (st.run ? 46 : 34)) { st.stepAcc = 0; snd(st.run ? 'run' : 'step'); } }
       } else if (!st.busy && t > st.until) decide();
       if (bubble && t < st.bubbleUntil) placeBubble();
-      else if (bubble && bubble.classList.contains('on')) bubble.classList.remove('on');
+    else if (bubble?.classList.contains('on')) bubble.classList.remove('on');
     }
     requestAnimationFrame(frame);
   }
@@ -117,13 +117,13 @@
     void innerEl.getBoundingClientRect();
     innerEl.style.setProperty('--jumps', times || 1);
     innerEl.classList.add('jump');
-    setTimeout(() => innerEl && innerEl.classList.remove('jump'), 480 * (times || 1) + 60);
+    setTimeout(() => innerEl?.classList.remove('jump'), 480 * (times || 1) + 60);
   }
   function happy(ms) {
     st.eyes = 'happy'; st.eyesUntil = pnow() + ms;
     if (el) el.classList.add('wag-fast');
     applyFace();
-    setTimeout(() => { if (el) el.classList.remove('wag-fast'); applyFace(); }, ms + 40);
+    setTimeout(() => { if (el) { el.classList.remove('wag-fast'); } applyFace(); }, ms + 40);
   }
   function fx(html, life) {
     if (!fxG) return;
@@ -169,7 +169,7 @@
   function companion() {
     const sp = B.scene.spots().desk, pose = isNight() ? 'sleep' : 'lie';
     if (Math.hypot(st.x - sp.x, st.y - sp.y) > 8) goTo(sp.x, sp.y, { onArrival() { st.dir = -1; applyTransform(); setPose(pose); st.until = pnow() + 8000; } });
-    else { if (st.pose !== pose) setPose(pose); st.until = pnow() + 8000; }
+    else { if (st.pose !== pose) { setPose(pose); } st.until = pnow() + 8000; }
   }
   function decide() {
     const S = B.S, s = S.bun.stats, h = B.time.hour(), sp = B.scene.spots(), t = pnow(), L = Lay(), f = L.floor;
@@ -198,16 +198,16 @@
     if (act === 'wander') goTo(U.rand(f.x1, f.x2), U.rand(f.y1 + 10, f.y2), { onArrival: () => wait(1500, 4500) });
     else if (act === 'sit') { setPose('sit'); wait(6000, 12000); }
     else if (act === 'rug') goTo(sp.rug.x, sp.rug.y, { onArrival() { setPose('lie'); wait(12000, 24000); } });
-    else if (act === 'window') goTo(sp.window.x, sp.window.y, { onArrival() { setPose('back'); if (cool('winSay', 60000) && Math.random() < 0.7) sayCat(rainy ? 'rain' : 'window'); wait(12000, 22000); } });
+    else if (act === 'window') goTo(sp.window.x, sp.window.y, { onArrival() { setPose('back'); if (cool('winSay', 60000) && Math.random() < 0.7) { sayCat(rainy ? 'rain' : 'window'); } wait(12000, 22000); } });
     else if (act === 'front') goTo(sp.front.x + U.rand(-120, 120), sp.front.y, { onArrival() { setPose('sit'); wait(8000, 14000); } });
-    else if (act === 'door') goTo(sp.door.x, sp.door.y, { onArrival() { setPose('sit'); if (cool('doorSay', 240000)) sayCat('door'); wait(7000, 11000); } });
+    else if (act === 'door') goTo(sp.door.x, sp.door.y, { onArrival() { setPose('sit'); if (cool('doorSay', 240000)) { sayCat('door'); } wait(7000, 11000); } });
     else if (act === 'fire') goTo(sp.fire.x, sp.fire.y, { onArrival() { setPose('lie'); wait(16000, 26000); } });
-    else if (act === 'mope') goTo(sp.door.x - 40, sp.door.y + 20, { onArrival() { setPose('lie'); if (cool('sadSay', 180000)) sayCat('sad'); wait(12000, 18000); } });
+    else if (act === 'mope') goTo(sp.door.x - 40, sp.door.y + 20, { onArrival() { setPose('lie'); if (cool('sadSay', 180000)) { sayCat('sad'); } wait(12000, 18000); } });
     else if (act === 'toy') {
       const pos = L.toys[U.pick(toys)] || sp.front;
       goTo(pos.x - 60, pos.y - 6, { onArrival() { st.dir = 1; applyTransform(); jump(2); happy(1500); wait(3500, 6000); } });
     } else if (act === 'trick') spin();
-    else if (act === 'friend') goTo(pal.x + (st.x < pal.x ? -100 : 100), pal.y + 4, { onArrival() { st.dir = pal.x > st.x ? 1 : -1; applyTransform(); setPose(Math.random() < 0.5 ? 'sit' : 'lie'); hearts(1); happy(1600); B.friends.greeted(pal.id); if (cool('palSay', 90000)) say(`${pal.pet.name} ơi, chơi với tớ đi!`, 3600); wait(9000, 16000); } });
+    else if (act === 'friend') goTo(pal.x + (st.x < pal.x ? -100 : 100), pal.y + 4, { onArrival() { st.dir = pal.x > st.x ? 1 : -1; applyTransform(); setPose(Math.random() < 0.5 ? 'sit' : 'lie'); hearts(1); happy(1600); B.friends.greeted(pal.id); if (cool('palSay', 90000)) { say(`${pal.pet.name} ơi, chơi với tớ đi!`, 3600); } wait(9000, 16000); } });
   }
   // Một người bạn vừa chạy tới chào
   function friendHello(pet) {
@@ -232,12 +232,12 @@
     const tok = script();
     setPose('stand');
     let n = 0;
-    const turn = () => { if (tok !== st.seq) return; st.dir = -st.dir; applyTransform(); if (++n < 6) setTimeout(turn, 140); else { jump(1); happy(1200); later(tok, 900, () => free(tok, 1500)); } };
+    const turn = () => { if (tok !== st.seq) { return; } st.dir = -st.dir; applyTransform(); if (++n < 6) { setTimeout(turn, 140); } else { jump(1); happy(1200); later(tok, 900, () => free(tok, 1500)); } };
     turn();
   }
   function zoomies(tok, laps, done) {
     const f = Lay().floor;
-    const lap = (i) => { if (tok !== st.seq) return; if (i >= laps) return done(); goTo(i % 2 ? f.x1 + 60 : f.x2 - 60, U.rand(f.y1 + 30, f.y2 - 10), { run: true, onArrival: () => lap(i + 1) }); };
+    const lap = (i) => { if (tok !== st.seq) { return; } if (i >= laps) { return done(); } goTo(i % 2 ? f.x1 + 60 : f.x2 - 60, U.rand(f.y1 + 30, f.y2 - 10), { run: true, onArrival: () => lap(i + 1) }); };
     lap(0);
   }
 
@@ -342,7 +342,7 @@
     if (st.pose === 'back' || st.pose === 'eat') setPose('sit');
     happy(2800); jump(2); sparkles(); hearts(2);
     snd('happy');
-    say(U.pick(info.allDone ? B.LINES.allDone : info.task && info.task.priority === 'ui' ? B.LINES.taskBig : B.LINES.taskDone), 4200);
+    say(U.pick(info.allDone ? B.LINES.allDone : info.task?.priority === 'ui' ? B.LINES.taskBig : B.LINES.taskDone), 4200);
     if (info.allDone && !B.S.focus) later(tok, 1100, () => zoomies(tok, 3, () => { setPose('sit'); happy(2000); free(tok, 3000); }));
     else later(tok, 2600, () => free(tok, B.S.focus ? 300 : 1500));
   }
@@ -421,7 +421,7 @@
       B.emit('windowTap');
       if (!st.busy && st.pose !== 'sleep') { const s = B.scene.spots().window; goTo(s.x, s.y, { onArrival() { setPose('back'); st.until = pnow() + 12000; } }); }
     } else if (p.x > d.x && p.x < d.x + d.w && p.y > d.top && p.y < 545) {
-      if (!st.busy && st.pose !== 'sleep') { const s = B.scene.spots().door; goTo(s.x, s.y, { onArrival() { setPose('sit'); if (cool('doorSay', 60000)) sayCat('door'); st.until = pnow() + 8000; } }); }
+      if (!st.busy && st.pose !== 'sleep') { const s = B.scene.spots().door; goTo(s.x, s.y, { onArrival() { setPose('sit'); if (cool('doorSay', 60000)) { sayCat('door'); } st.until = pnow() + 8000; } }); }
     } else if (p.y >= 560 && !st.busy && st.pose !== 'sleep') {
       goTo(p.x, Math.max(p.y, L.floor.y1), { onArrival() { st.until = pnow() + 2600; } });
     }
@@ -434,7 +434,7 @@
     document.getElementById('svgActors').addEventListener('click', onSceneClick);
     setInterval(() => {
       if (!el || st.pose === 'sleep' || reduce()) return;
-      if (Math.random() < 0.75) { el.classList.add('blink'); setTimeout(() => el && el.classList.remove('blink'), 150); }
+    if (Math.random() < 0.75) { el.classList.add('blink'); setTimeout(() => el?.classList.remove('blink'), 150); }
       if (Math.random() < 0.22) { const ear = el.querySelector(Math.random() < 0.5 ? '.ear-l' : '.ear-r'); ear.classList.add('twitch'); setTimeout(() => ear.classList.remove('twitch'), 420); }
     }, 3300);
     if (!started) { started = true; last = pnow(); requestAnimationFrame(frame); }
