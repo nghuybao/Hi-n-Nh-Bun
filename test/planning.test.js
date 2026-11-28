@@ -38,6 +38,28 @@ function loadPlan() {
   return { B, taskById };
 }
 
+function loadTaskApp() {
+  const values = new Map();
+  const context = vm.createContext({
+    window: { B: {} },
+    localStorage: {
+      getItem: (key) => values.get(key) || null,
+      setItem: (key, value) => values.set(key, value),
+      removeItem: (key) => values.delete(key),
+    },
+    sessionStorage: { getItem: () => null },
+    console,
+  });
+  run('js/data.js', context);
+  run('js/state.js', context);
+  const B = context.window.B;
+  B.store.load();
+  run('js/plan.js', context);
+  run('js/tasks.js', context);
+  B.store.save = () => true;
+  return B;
+}
+
 function task(overrides = {}) {
   return {
     id: 'task-1', date: '2026-11-29', title: 'Viết báo cáo', est: 30,
@@ -86,6 +108,28 @@ test('planner helpers normalize legacy tasks and create measurable steps', () =>
   assert.ok(steps.every((step) => step.est > 0 && step.outcome && !step.done));
   assert.equal(B.plan.toMin('09:30'), 570);
   assert.equal(B.plan.fmtMin(570), '09:30');
+});
+
+test('task updates sanitize fields, validate preferences and rescale steps', () => {
+  const B = loadTaskApp();
+  const { task: added } = B.tasks.add({ title: '  Viết báo cáo  ', est: 60, priority: 'ui', date: B.time.today() });
+  const result = B.tasks.update(added.id, {
+    title: '  Báo cáo hoàn chỉnh  ', cat: '', notes: '  Ghi chú  ', dod: '',
+    load: 'deep', diff: 'hard', deadline: '', prefTime: '10:30', shiftPref: 'pm', est: 120,
+  });
+  const normalized = B.tasks.get(added.id);
+
+  assert.equal(result.task.title, 'Báo cáo hoàn chỉnh');
+  assert.equal(normalized.cat, 'Khác');
+  assert.equal(normalized.notes, 'Ghi chú');
+  assert.equal(normalized.dodAuto, true);
+  assert.equal(normalized.load, 'deep');
+  assert.equal(normalized.diff, 'hard');
+  assert.equal(normalized.deadline, null);
+  assert.equal(normalized.prefTime, '10:30');
+  assert.equal(normalized.shiftPref, 'pm');
+  assert.equal(normalized.est, normalized.steps.reduce((sum, step) => sum + step.est, 0));
+  assert.ok(normalized.steps.length > 1);
 });
 
 function loadPlanUi({ tasks = [], blocks = [], overflow = [] } = {}) {
