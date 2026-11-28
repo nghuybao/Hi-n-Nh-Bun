@@ -76,6 +76,17 @@
     if (totals.tasksDone === 100) B.mem.add({ key: 'tasks_100', icon: 'star', title: 'Việc thứ một trăm', text: 'Một trăm lần bạn giữ lời với chính mình.' });
     if (hour >= 23 || hour < 4) B.mem.add({ key: 'late_night', icon: 'moon', title: 'Thức khuya cùng nhau', text: 'Đã khuya mà bạn vẫn làm xong việc. Bun hé mắt nhìn rồi ngủ tiếp bên cạnh.' });
   }
+  function markCompleted(t, S, now, hour, taskReward) {
+    if (S.focus && S.focus.taskId === t.id && S.focus.kind !== 'break') B.focus.finishEarly(true);
+    t.done = true; t.doneAt = now; t.reward = taskReward.coins; t.timeBonus = 0; t.slotAtDone = taskReward.slot; t.freshDone = isFresh(t);
+    (t.steps || []).forEach((step) => { if (!step.done) { step.done = true; step.doneAt = now; } });
+    t.shift = B.plan.nowMin() < B.plan.toMin(S.plan.noonAt) ? 'am' : 'pm';
+    S.day.rewardCount++; B.earn(taskReward.coins);
+    S.totals.tasksDone++; S.bun.counters.tasks++; S.habit.hours[hour]++;
+    if (hour < 8 && hour >= 4) S.totals.earlyTasks++;
+    S.bun.stats.joy = U.clamp(S.bun.stats.joy + 6 * taskReward.slot, 0, 100);
+    B.addBond(3); B.care();
+  }
 
   function closeDay(date) {
     const S = B.S, list = S.tasks.filter((t) => t.date === date);
@@ -177,17 +188,8 @@
     complete(t, opts) {
       opts = opts || {};
       const S = B.S, now = B.now(), today = B.time.today(), hr = new Date(now).getHours();
-      if (S.focus && S.focus.taskId === t.id && S.focus.kind !== 'break') B.focus.finishEarly(true);
-      const fresh = isFresh(t), r = reward(t), bonuses = [];
-      t.done = true; t.doneAt = now; t.reward = r.coins; t.timeBonus = 0; t.slotAtDone = r.slot; t.freshDone = fresh;
-      (t.steps || []).forEach((s) => { if (!s.done) { s.done = true; s.doneAt = now; } });
-      t.shift = B.plan.nowMin() < B.plan.toMin(S.plan.noonAt) ? 'am' : 'pm';
-      S.day.rewardCount++;
-      B.earn(r.coins);
-      S.totals.tasksDone++; S.bun.counters.tasks++; S.habit.hours[hr]++;
-      if (hr < 8 && hr >= 4) S.totals.earlyTasks++;
-      S.bun.stats.joy = U.clamp(S.bun.stats.joy + 6 * r.slot, 0, 100);
-      B.addBond(3); B.care();
+      const r = reward(t), bonuses = [];
+      markCompleted(t, S, now, hr, r);
       const { actual, time } = completionTime(t, opts, bonuses);
       const allDone = awardCompletionBonuses(today, t.shift, bonuses);
       rememberCompletion(t, hr, S.totals);

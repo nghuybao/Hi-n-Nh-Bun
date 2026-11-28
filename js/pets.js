@@ -208,13 +208,14 @@
     if (a === 'shop') return openPetShop(petId);
     if (a === 'play') return playWithPet(p, petId);
     const r = refill(petId, a);
-    if (!r.ok) {
-      if (r.reason === 'full') B.ui.toast(`Bát ${a === 'food' ? 'ăn' : 'nước'} của ${esc(p.name)} vẫn còn đầy.`, { ms: 3000 });
-      else if (r.reason === 'nobowl') B.ui.toast(`${esc(p.name)} chưa có bát ${a === 'food' ? 'ăn' : 'nước'} riêng trong phòng.`, { icon: 'gift' });
-      else B.ui.toast(`Còn thiếu ${r.need} xu.`, { icon: 'coin' });
-      return;
-    }
+    if (!r.ok) return showRefillError(p, a, r);
     B.friends.goEat(petId, a);
+  }
+  function showRefillError(pet, kind, result) {
+    const dish = kind === 'food' ? 'ăn' : 'nước';
+    if (result.reason === 'full') B.ui.toast(`Bát ${dish} của ${esc(pet.name)} vẫn còn đầy.`, { ms: 3000 });
+    else if (result.reason === 'nobowl') B.ui.toast(`${esc(pet.name)} chưa có bát ${dish} riêng trong phòng.`, { icon: 'gift' });
+    else B.ui.toast(`Còn thiếu ${result.need} xu.`, { icon: 'coin' });
   }
   function petFriend(p, petId) { B.friends.pet(petId); p.joy = U.clamp(p.joy + 4, 0, 100); B.store.save(); }
   function openPetShop(petId) { B.ui.state.shopPet = petId; B.ui.openShop('friends'); }

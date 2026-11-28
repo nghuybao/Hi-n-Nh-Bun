@@ -248,14 +248,21 @@
     if (!isBreak) title = task ? esc(task.title) : 'Phiên tự do';
     const stepTitle = step ? `<span>${esc(step.title)}</span>` : '';
     const outcome = step ? step.outcome : task?.dod || '';
-    const goal = task && !isBreak ? `<span class="t-dod">${ic('arrow')}<span>${esc(outcome)}</span></span>` : '';
-    let primary = '';
-    if (isBreak) primary = '<button class="btn primary sm" data-fx="skipbreak">Vào việc luôn</button>';
-    else if (task) primary = '<button class="btn primary sm" data-fx="done">' + ic('check') + (step ? 'Xong bước này' : 'Xong việc này') + '</button>';
+    const goal = focusGoalHTML(task, isBreak, outcome);
+    const primary = focusPrimaryHTML(task, step, isBreak);
     const plusFive = isBreak ? '' : '<button class="btn soft sm" data-fx="plus5">+5 phút</button>';
     return `<div class="focus-now ${isBreak ? 'is-break' : ''}"><div class="ring big" id="fRing" style="--p:0"><span id="fClock">--:--</span></div>
       <div class="fn-text"><small>${status}</small><strong>${title}</strong>${stepTitle}${goal}</div>
       <div class="row">${primary}${plusFive}<button class="btn ghost sm" data-fx="stop">Dừng</button></div></div>`;
+  }
+  function focusGoalHTML(task, isBreak, outcome) {
+    if (!task || isBreak) return '';
+    return `<span class="t-dod">${ic('arrow')}<span>${esc(outcome)}</span></span>`;
+  }
+  function focusPrimaryHTML(task, step, isBreak) {
+    if (isBreak) return '<button class="btn primary sm" data-fx="skipbreak">Vào việc luôn</button>';
+    if (!task) return '';
+    return '<button class="btn primary sm" data-fx="done">' + ic('check') + (step ? 'Xong bước này' : 'Xong việc này') + '</button>';
   }
   function focusSetupHTML(plan) {
     const choices = candidates(), selected = choices.find((x) => x.key === st.pick) || choices[0];

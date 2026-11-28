@@ -193,17 +193,19 @@
   function decide() {
     const S = B.S, s = S.bun.stats, h = B.time.hour(), sp = B.scene.spots(), t = pnow(), L = Lay(), f = L.floor;
     if (handlePriority(S, s, h, t, sp)) return;
-    const rainy = B.scene.weather() === 'rain', toys = S.house.owned.filter((id) => id.startsWith('toy_')), c = S.bun.counters;
+    const context = { sp, L, f, rainy: B.scene.weather() === 'rain', toys: S.house.owned.filter((id) => id.startsWith('toy_')), pal: B.friends?.nearest() };
+    runActivity(weightedPick(activityOptions(S, s, h, L, context.pal)), context);
+  }
+  function activityOptions(S, stats, hour, layout, pal) {
+    const counters = S.bun.counters, rainy = B.scene.weather() === 'rain';
     const low = ['sad', 'hungry', 'stressed', 'needy'].includes(B.mood());
     // Khi đói hay buồn, Bun ít nghịch hơn: nằm một chỗ và ngồi chờ ở cửa nhiều hơn
-    const opts = low ? [['wander', 12], ['sit', 16], ['rug', 26], ['window', 14], ['mope', 22], ['door', 10]] : [['wander', 30], ['sit', 13], ['rug', 14], ['window', rainy ? 24 : 10], ['front', c.pet >= 30 ? 20 : 10], ['door', h >= 16 && h < 19 ? 8 : 3], ['trick', 4]];
-    if (toys.length && !low) opts.push(['toy', c.play >= 10 ? 18 : 9]);
-    const pal = B.friends?.nearest();
+    const opts = low ? [['wander', 12], ['sit', 16], ['rug', 26], ['window', 14], ['mope', 22], ['door', 10]] : [['wander', 30], ['sit', 13], ['rug', 14], ['window', rainy ? 24 : 10], ['front', counters.pet >= 30 ? 20 : 10], ['door', hour >= 16 && hour < 19 ? 8 : 3], ['trick', 4]];
+    if (S.house.owned.some((id) => id.startsWith('toy_')) && !low) opts.push(['toy', counters.play >= 10 ? 18 : 9]);
     if (pal) opts.push(['friend', 16]);
-    if (L.lvl >= 4 && B.scene.light().fireOn) opts.push(['fire', 16]);
-    if (s.joy < 30) opts.push(['mope', 26]);
-    const act = weightedPick(opts);
-    runActivity(act, { sp, L, f, rainy, toys, pal });
+    if (layout.lvl >= 4 && B.scene.light().fireOn) opts.push(['fire', 16]);
+    if (stats.joy < 30) opts.push(['mope', 26]);
+    return opts;
   }
   function handlePriority(S, stats, hour, now, spots) {
     if (S.focus) { companion(); return true; }

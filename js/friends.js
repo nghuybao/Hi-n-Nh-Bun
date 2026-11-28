@@ -117,15 +117,17 @@
     const P = a.pet, S0 = B.S;
     if (feedIfNeeded(a, P, S0)) return;
     if (askForFood(a, P)) return;
-    const f = Lay().floor, bs = B.bun.state, S = B.S;
-    if (S.bun.away) { a.until = pnow() + 8000; return; }
-    const h = B.time.hour(), night = h >= 22.5 || h < 6 || bs.pose === 'sleep';
-    if (night) return settleAtNight(a, i);
-    const r = Math.random();
-    if (r < 0.28 && !S.focus) return meet(a);
-    if (r < 0.58) return goTo(a, U.rand(f.x1, f.x2), U.rand(f.y1 + 10, f.y2), () => { a.until = pnow() + U.rand(2000, 6000); });
-    if (r < 0.8) return settle(a, restSpot(a, i), Math.random() < 0.5);
-    setPose(a, 'up'); a.until = pnow() + U.rand(5000, 11000);
+    wanderFriend(a, i, Lay().floor, B.S);
+  }
+  function wanderFriend(actor, index, floor, S) {
+    if (S.bun.away) { actor.until = pnow() + 8000; return; }
+    const hour = B.time.hour(), sleeping = hour >= 22.5 || hour < 6 || B.bun.state.pose === 'sleep';
+    if (sleeping) { settleAtNight(actor, index); return; }
+    const roll = Math.random();
+    if (roll < 0.28 && !S.focus) { meet(actor); return; }
+    if (roll < 0.58) { goTo(actor, U.rand(floor.x1, floor.x2), U.rand(floor.y1 + 10, floor.y2), () => { actor.until = pnow() + U.rand(2000, 6000); }); return; }
+    if (roll < 0.8) { settle(actor, restSpot(actor, index), Math.random() < 0.5); return; }
+    setPose(actor, 'up'); actor.until = pnow() + U.rand(5000, 11000);
   }
   function feedIfNeeded(a, pet, state) {
     if (!pet || state.bun.away) return false;
