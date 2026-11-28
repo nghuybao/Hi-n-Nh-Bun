@@ -25,7 +25,8 @@
     if (v && !ID.test(v)) v = null;
     if (list && !LIST.test(list)) list = null;
     if (list && /^(RD|UL|LL|WL)/.test(list) && !v) list = null; // danh sách tự sinh hoặc riêng tư không nhúng được
-    return v || list ? { v, list } : null;
+    if (v || list) return { v, list };
+    return null;
   }
   const watchUrl = (c) => {
     if (!c.v) return `https://www.youtube.com/playlist?list=${c.list}`;
@@ -98,14 +99,23 @@
     if (st.err && !mp.classList.contains('has-err')) {
       call('destroy'); st.yt = null; st.ytReady = false;
       const v = mp.querySelector('.mp-video');
-      if (v) v.outerHTML = `<div class="mp-error"><strong>Không phát được ở đây</strong><span>${esc(st.err)}${st.errCode ? ` (mã ${st.errCode})` : ''}</span><a class="mini" href="${watchUrl(st.cur)}" target="_blank" rel="noopener">Mở trên YouTube</a></div>`;
+      if (v) {
+        const code = st.errCode ? ` (mã ${st.errCode})` : '';
+        v.outerHTML = `<div class="mp-error"><strong>Không phát được ở đây</strong><span>${esc(st.err)}${code}</span><a class="mini" href="${watchUrl(st.cur)}" target="_blank" rel="noopener">Mở trên YouTube</a></div>`;
+      }
     }
     mp.classList.toggle('has-err', !!st.err);
     if (B.ui.state.tab === 'focus') { const box = $('#tab-focus .yt-now'); if (box) box.outerHTML = nowHTML(); }
   }
   function nowHTML() {
     if (!st.cur) return '<div class="yt-now"></div>';
-    const status = st.err ? `<small>${esc(st.err)}</small>` : `<small>${st.cur.list ? 'Danh sách phát' : 'Video'} · ${st.playing ? 'đang phát' : 'tạm dừng'}</small>`;
+    let status;
+    if (st.err) status = `<small>${esc(st.err)}</small>`;
+    else {
+      const media = st.cur.list ? 'Danh sách phát' : 'Video';
+      const playback = st.playing ? 'đang phát' : 'tạm dừng';
+      status = `<small>${media} · ${playback}</small>`;
+    }
     const previous = st.cur.list ? '<button class="mini" data-mp="prev" aria-label="Bài trước">‹</button>' : '';
     const next = st.cur.list ? '<button class="mini" data-mp="next" aria-label="Bài sau">›</button>' : '';
     return `<div class="yt-now ${st.err ? 'err' : ''}"><div><strong>${esc(st.cur.title || 'Đang tải…')}</strong>${status}</div>
@@ -213,10 +223,17 @@
       const t = f.taskId && B.tasks.get(f.taskId), s = t && f.stepId && t.steps.find((x) => x.id === f.stepId);
       const isBreak = f.kind === 'break';
       const status = isBreak ? 'Đang nghỉ giữa giờ' : 'Đang tập trung';
-      const title = isBreak ? 'Đứng dậy, uống nước, nhìn ra cửa sổ' : esc(t ? t.title : 'Phiên tự do');
+      let title = 'Đứng dậy, uống nước, nhìn ra cửa sổ';
+      if (!isBreak) title = t ? esc(t.title) : 'Phiên tự do';
       const stepTitle = s ? `<span>${esc(s.title)}</span>` : '';
-      const goal = t && !isBreak ? `<span class="t-dod">${ic('arrow')}<span>${esc(s ? s.outcome : t.dod || '')}</span></span>` : '';
-      const primaryAction = isBreak ? '<button class="btn primary sm" data-fx="skipbreak">Vào việc luôn</button>' : t ? '<button class="btn primary sm" data-fx="done">' + ic('check') + (s ? 'Xong bước này' : 'Xong việc này') + '</button>' : '';
+      let goal = '';
+      if (t && !isBreak) {
+        const outcome = s ? s.outcome : t.dod || '';
+        goal = `<span class="t-dod">${ic('arrow')}<span>${esc(outcome)}</span></span>`;
+      }
+      let primaryAction = '';
+      if (isBreak) primaryAction = '<button class="btn primary sm" data-fx="skipbreak">Vào việc luôn</button>';
+      else if (t) primaryAction = '<button class="btn primary sm" data-fx="done">' + ic('check') + (s ? 'Xong bước này' : 'Xong việc này') + '</button>';
       const actionButtons = isBreak ? primaryAction : primaryAction + '<button class="btn soft sm" data-fx="plus5">+5 phút</button>';
       top = `<div class="focus-now ${isBreak ? 'is-break' : ''}"><div class="ring big" id="fRing" style="--p:0"><span id="fClock">--:--</span></div>
         <div class="fn-text"><small>${status}</small><strong>${title}</strong>${stepTitle}${goal}</div>
@@ -224,7 +241,11 @@
     } else {
       const c = candidates(), sel = c.find((x) => x.key === st.pick) || c[0], len = st.len || Math.min(sel ? sel.est : p.focusLen, p.focusLen);
       const options = c.map((x) => `<option value="${x.key}" ${sel && x.key === sel.key ? 'selected' : ''}>${P().fmtMin(x.at)} · ${esc(x.task.title)}${x.step ? ' · ' + esc(x.step.title) : ''}</option>`).join('');
-      const selection = sel ? `<p class="f-scope">Mục tiêu của phiên: <b>${esc(sel.step ? sel.step.outcome : sel.task.dod || '')}</b></p>` : '';
+      let selection = '';
+      if (sel) {
+        const outcome = sel.step ? sel.step.outcome : sel.task.dod || '';
+        selection = `<p class="f-scope">Mục tiêu của phiên: <b>${esc(outcome)}</b></p>`;
+      }
       const setupTasks = c.length ? `<select id="fTask" aria-label="Chọn việc">${options}<option value="" ${!sel ? 'selected' : ''}>Phiên tự do, không gắn việc</option></select>${selection}` : '<p class="empty" style="margin:0 0 8px">Chưa có việc nào trong lịch. Bạn vẫn có thể bắt đầu một phiên tự do.</p>';
       top = `<div class="focus-setup"><h3 class="sec-title" style="margin-top:0">Làm gì bây giờ?</h3>
         ${setupTasks}
