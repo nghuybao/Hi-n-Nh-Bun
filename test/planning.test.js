@@ -145,6 +145,26 @@ test('task priority cap and daily summary reflect saved work', () => {
   assert.equal(summary.pri.ui[1], 3);
 });
 
+test('completing and undoing a task updates rewards, time and counters', () => {
+  const B = loadTaskApp();
+  const { task: item } = B.tasks.add({ title: 'Đọc tài liệu', est: 30, date: B.time.today() });
+  B.addBond = () => {};
+  B.care = () => {};
+  B.mem = { add: () => {} };
+  B.ach = { check: () => [] };
+  B.plan.learn = () => {};
+
+  const completed = B.tasks.complete(item, { actual: 20 });
+  const undone = B.tasks.uncomplete(item);
+
+  assert.equal(completed.needActual, false);
+  assert.equal(item.done, false);
+  assert.equal(item.actual, null);
+  assert.equal(undone.undone, true);
+  assert.equal(B.S.day.rewardCount, 0);
+  assert.equal(B.S.totals.tasksDone, 0);
+});
+
 test('backup parser rejects malformed payloads and accepts valid app exports', () => {
   const B = loadTaskApp();
   const exported = JSON.parse(B.store.exportText());
@@ -185,8 +205,8 @@ function loadPlanUi({ tasks = [], blocks = [], overflow = [] } = {}) {
   return B;
 }
 
-function loadPureModule(source, B = { util: { clamp: (value, min, max) => Math.max(min, Math.min(max, value)), esc: String }, S: { photos: [] } }) {
-  const context = vm.createContext({ window: { B }, URL });
+function loadPureModule(source, B = { util: { clamp: (value, min, max) => Math.max(min, Math.min(max, value)), esc: String }, S: { photos: [] } }, globals = {}) {
+  const context = vm.createContext({ window: { B }, URL, ...globals });
   run(source, context);
   return B;
 }
@@ -236,15 +256,41 @@ test('YouTube parser accepts supported URL formats and rejects invalid identifie
   assert.equal(B.focusui.parseYT('https://youtube.com/watch?v=short'), null);
 });
 
+test('focus panel renders setup, session history and break states', () => {
+  const B = loadTaskApp();
+  loadPureModule('js/art.js', B);
+  loadPureModule('js/focusui.js', B, { document: { getElementById: () => null } });
+  B.plan.get = () => ({ blocks: [] });
+  B.S.music = { favs: [], last: '', vol: 60, ambVol: 40 };
+  B.S.sessions = [];
+  const panel = { innerHTML: '' };
+
+  B.focusui.render(panel);
+  assert.match(panel.innerHTML, /focus-setup/);
+  assert.match(panel.innerHTML, /bắt đầu một phiên tự do/);
+  assert.match(panel.innerHTML, /Lịch sử tập trung/);
+
+  B.S.focus = { kind: 'break', minutes: 25, startAt: Date.now(), endAt: Date.now() + 60000 };
+  B.focusui.render(panel);
+  assert.match(panel.innerHTML, /Đang nghỉ giữa giờ/);
+  assert.match(panel.innerHTML, /data-fx="skipbreak"/);
+});
+
 test('photo placement clamps stored positions and derives frame dimensions', () => {
   const B = loadPureModule('js/photos.js');
   const placed = B.photos.place({ size: 'm', ar: 2, x: 1.5, y: -0.2 }, 800);
+  B.S = { photos: [{ id: 'photo-1', ar: 2, x: 0.5, y: 0.5, size: 'm', caption: 'Bun' }] };
+  B.photos.urls['photo-1'] = 'blob:photo-1';
+  const svg = B.photos.svg({ W: 800 });
 
   assert.deepEqual({ ...placed }, { cx: 776, cy: 96, w: 90, h: 45 });
+  assert.match(svg, /blob:photo-1/);
+  assert.match(svg, /<text/);
 });
 
 test('illustration helpers return SVG for Bun, furniture and room thumbnails', () => {
-  const B = loadPureModule('js/art.js');
+  const B = loadPureModule('js/data.js', {});
+  loadPureModule('js/art.js', B);
   const art = B.art;
   const outputs = [
     art.head({ head: 'cap', face: 'shades', neck: 'bandana_blue' }),
@@ -252,7 +298,11 @@ test('illustration helpers return SVG for Bun, furniture and room thumbnails', (
     art.portrait({}, 'sit', 'happy'), art.avatar({}), art.thumb({ id: 'bed1', slot: 'bed' }), art.rug('rug1', 120, 50),
     art.plant('plant1'), art.lamp('lamp1'), art.wall('wall1', {}), art.lights(180, 70),
     art.toy('toy_ball'), art.bowl('food', 50), art.trophy('star'), art.treasure('leaf', true),
-    art.thumb({ id: 'plant1', slot: 'plant' }), art.houseThumb(1),
+    ...B.ITEMS.map((item) => art.thumb(item, {})),
+    ...B.ITEMS.filter((item) => item.slot === 'body').map((item) => art.bun({ outfit: { body: item.id } })),
+    ...Object.keys(B.TROPHIES).map((id) => art.trophy(id)),
+    ...B.TREASURES.map(({ id }) => art.treasure(id, true)),
+    ...[1, 2, 3, 4, 5].map((level) => art.houseThumb(level)),
   ];
 
   assert.ok(outputs.every((svg) => typeof svg === 'string' && svg.length > 0), outputs.map((svg) => svg.length));
@@ -277,6 +327,30 @@ test('care and pet helpers keep needs within bounds and refill owned bowls', () 
   assert.deepEqual({ ...result }, { ok: true, price: 12 });
   assert.equal(pet.bowlFood, 2);
   assert.equal(B.pets.bondName(60), 'Bạn thân');
+});
+
+test('nutrition simulation, pantry bundles and recurring health reminders work', () => {
+  const B = loadTaskApp();
+  loadPureModule('js/care.js', B);
+  B.store.save = () => true;
+  B.care = () => {};
+  B.mem = { add: () => {} };
+  B.S.coins = 100;
+  const initialFrame = B.S.bun.frame;
+
+  const purchase = B.pantry.buy('kibble', 5);
+  const checkup = B.healthcare.add({ kind: 'check', date: B.time.today(), repeat: 3 });
+  const completed = B.healthcare.done(checkup.id);
+  B.nutri.simStep(24, false);
+  B.nutri.logWeight();
+
+  assert.equal(purchase.cost, 54);
+  assert.equal(B.pantry.count('kibble'), 5);
+  assert.equal(completed.ok, true);
+  assert.ok(completed.next);
+  assert.ok(B.S.bun.frame > initialFrame);
+  assert.equal(B.S.bun.wlog.length, 1);
+  assert.equal(B.nutri.condition().id, 'ideal');
 });
 
 test('scene color mixing and seasons stay deterministic; park path stays walkable', () => {
