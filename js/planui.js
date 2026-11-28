@@ -304,7 +304,7 @@
     runTaskAction(a, { row, button: act, task, key, id, date });
     return true;
   }
-  function refreshTabs(keepFocus) { if (keepFocus) st.focusForm = true; B.ui.renderTabs(); }
+  function refreshTabs(keepFocus) { if (keepFocus) { st.focusForm = true; } B.ui.renderTabs(); }
   function handleFormClick(q) {
     const add = q('[data-add]');
     if (add?.dataset.date) {

@@ -91,7 +91,7 @@
     document.body.classList.toggle('focus-mode', !!(B.S.focus && B.S.focus.kind !== 'break'));
     if (B.ui.state.tab === 'focus') B.ui.renderTabs();
     if (d.type === 'start') return focusStarted(d);
-    if (d.type === 'cancel') { if (d.kind !== 'break') B.bun.focusEnd(false); return; }
+    if (d.type === 'cancel') { if (d.kind !== 'break') { B.bun.focusEnd(false); } return; }
     if (d.type === 'breakEnd') return breakEnded(d);
     if (d.type === 'done' && !d.silent) finishFocus(d);
   }
@@ -138,7 +138,7 @@
     setTimeout(() => { if (!B.isFirstRun && away > 4 * HOUR) B.ui.surprise(); }, 15000);
   }
   function onVisibilityChange() {
-    if (document.hidden) { hiddenAt = B.now(); B.S.lastSeen = hiddenAt; if (!B.skipSave) B.store.saveNow(); return; }
+    if (document.hidden) { hiddenAt = B.now(); B.S.lastSeen = hiddenAt; if (!B.skipSave) { B.store.saveNow(); } return; }
     const gone = hiddenAt ? B.now() - hiddenAt : 0, before = { ...B.S.bun.stats };
     if (gone > 10 * 60000 && !B.S.focus) B.plan.rebuild();
     tick(); B.ui.renderTabs(); B.ui.renderFocus();
