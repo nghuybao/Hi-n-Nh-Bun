@@ -286,41 +286,65 @@
 
   /* ---------- Thao tác ---------- */
   function onClick(e) {
-    const t = e.target, q = (s) => t.closest(s), S = B.S;
-    let m;
-    m = q('[data-mp]'); if (m) { control(m.dataset.mp); return true; }
-    if (q('[data-fav]') && st.cur) {
-      const favs = S.music.favs || (S.music.favs = []);
-      if (!favs.some((x) => x.url === st.cur.raw)) favs.unshift({ url: st.cur.raw, title: st.cur.title || '' });
-      S.music.favs = favs.slice(0, 12); B.store.save(); B.ui.toast('Đã lưu vào danh sách nhạc yêu thích.', { icon: 'music', ms: 2500 }); B.ui.renderTabs(); return true;
+    const target = e.target, selectors = [
+      ['[data-mp]', (button) => control(button.dataset.mp)],
+      ['[data-fav]', () => saveFavorite()],
+      ['[data-favplay]', (button) => playFavorite(button)],
+      ['[data-favdel]', (button) => deleteFavorite(button)],
+      ['[data-amb]', (button) => toggleAmbience(button)],
+      ['[data-flen]', (button) => setFocusLength(button)],
+      ['[data-rhythm]', (button) => setRhythm(button)],
+    ];
+    for (const [selector, handler] of selectors) {
+      const button = target.closest(selector);
+      if (button && (selector !== '[data-fav]' || st.cur)) { handler(button); return true; }
     }
-    m = q('[data-favplay]'); if (m) { const x = S.music.favs[+m.dataset.favplay]; if (x) { play(x.url, x.title); } return true; }
-    m = q('[data-favdel]'); if (m) { S.music.favs.splice(+m.dataset.favdel, 1); B.store.save(); B.ui.renderTabs(); return true; }
-    m = q('[data-amb]'); if (m) { const k = m.dataset.amb; st.amb[k] ? stopAmb(k) : startAmb(k); B.ui.renderTabs(); return true; }
-    m = q('[data-flen]'); if (m) { st.len = +m.dataset.flen; B.ui.renderTabs(); return true; }
-    m = q('[data-rhythm]'); if (m) { const v = m.dataset.rhythm.split('/'); S.plan.focusLen = +v[0]; S.plan.breakLen = +v[1]; st.len = null; B.store.save(); B.emit('tasks'); return true; }
-    const fx = q('[data-fx]');
+    const fx = target.closest('[data-fx]');
     if (!fx) return false;
-    const a = fx.dataset.fx, f = S.focus;
-    if (a === 'settings') B.planui.openPlanSettings();
-    else if (a === 'start') {
-      const sel = $('#fTask'), key = sel ? sel.value : '', ids = key.split(':'), lenEl = $('#fLen');
-      const len = U.clamp(Math.round(+(lenEl?.value) || st.len || S.plan.focusLen), 5, 180);
-      B.focus.start(len, ids[0] || null, ids[1] || null); st.len = null;
-    } else if (a === 'break') B.focus.start(S.plan.breakLen, null, null, 'break');
-    else if (a === 'skipbreak') { const tid = f?.taskId, sid = f?.stepId; B.focus.cancel(); const tk = tid && B.tasks.get(tid); if (tk && !tk.done) B.planui.startBlock(tk, sid); }
-    else if (a === 'plus5' && f) { f.endAt += 5 * 60000; f.minutes += 5; B.store.saveNow(); tickClock(); }
-    else if (a === 'stop') B.ui.confirm('Dừng phiên này?', 'Thời gian đã làm vẫn được cộng vào việc, chỉ là không nhận thưởng phiên.', 'Dừng', false).then((ok) => ok && B.focus.cancel());
-    else if (a === 'done' && f) {
-      const tk = B.tasks.get(f.taskId), sid = f.stepId;
-      if (!tk) return true;
-      const r = sid ? B.plan.stepToggle(tk.id, sid) : B.tasks.complete(tk);
-    if (r?.coins != null) { r.bonuses.forEach((x) => B.ui.toast(`<b>${x.label}</b>: thưởng thêm ${x.coins} xu`, { icon: 'gift' })); B.ui.toast(`Hoàn thành "${esc(tk.title)}": +${r.coins} xu.`, { icon: 'coin' }); }
-      else if (r) B.ui.toast(`Xong một bước. Còn ${tk.steps.filter((x) => !x.done).length} bước của "${esc(tk.title)}".`, { icon: 'check' });
-    B.bun.celebrate(r?.coins != null ? r : {});
-      B.ui.renderTabs();
-    }
+    runFocusAction(fx.dataset.fx, B.S.focus);
     return true;
+  }
+  function saveFavorite() {
+    const S = B.S, favs = S.music.favs || (S.music.favs = []);
+    if (!favs.some((x) => x.url === st.cur.raw)) favs.unshift({ url: st.cur.raw, title: st.cur.title || '' });
+    S.music.favs = favs.slice(0, 12); B.store.save(); B.ui.toast('Đã lưu vào danh sách nhạc yêu thích.', { icon: 'music', ms: 2500 }); B.ui.renderTabs();
+  }
+  function playFavorite(button) { const item = B.S.music.favs[+button.dataset.favplay]; if (item) play(item.url, item.title); }
+  function deleteFavorite(button) { B.S.music.favs.splice(+button.dataset.favdel, 1); B.store.save(); B.ui.renderTabs(); }
+  function toggleAmbience(button) { const key = button.dataset.amb; st.amb[key] ? stopAmb(key) : startAmb(key); B.ui.renderTabs(); }
+  function setFocusLength(button) { st.len = +button.dataset.flen; B.ui.renderTabs(); }
+  function setRhythm(button) {
+    const values = button.dataset.rhythm.split('/');
+    B.S.plan.focusLen = +values[0]; B.S.plan.breakLen = +values[1]; st.len = null; B.store.save(); B.emit('tasks');
+  }
+  function runFocusAction(action, f) {
+    if (action === 'settings') B.planui.openPlanSettings();
+    else if (action === 'start') {
+      const sel = $('#fTask'), key = sel ? sel.value : '', ids = key.split(':'), lenEl = $('#fLen');
+      const len = U.clamp(Math.round(+(lenEl?.value) || st.len || B.S.plan.focusLen), 5, 180);
+      B.focus.start(len, ids[0] || null, ids[1] || null); st.len = null;
+    } else if (action === 'break') B.focus.start(B.S.plan.breakLen, null, null, 'break');
+    else if (action === 'skipbreak') skipBreak(f);
+    else if (action === 'plus5' && f) { f.endAt += 5 * 60000; f.minutes += 5; B.store.saveNow(); tickClock(); }
+    else if (action === 'stop') B.ui.confirm('Dừng phiên này?', 'Thời gian đã làm vẫn được cộng vào việc, chỉ là không nhận thưởng phiên.', 'Dừng', false).then((ok) => ok && B.focus.cancel());
+    else if (action === 'done' && f) completeFocusedTask(f);
+  }
+  function skipBreak(f) {
+    const tid = f?.taskId, sid = f?.stepId;
+    B.focus.cancel();
+    const task = tid && B.tasks.get(tid);
+    if (task && !task.done) B.planui.startBlock(task, sid);
+  }
+  function completeFocusedTask(f) {
+    const task = B.tasks.get(f.taskId), stepId = f.stepId;
+    if (!task) return;
+    const result = stepId ? B.plan.stepToggle(task.id, stepId) : B.tasks.complete(task);
+    if (result?.coins != null) {
+      result.bonuses.forEach((bonus) => B.ui.toast(`<b>${bonus.label}</b>: thưởng thêm ${bonus.coins} xu`, { icon: 'gift' }));
+      B.ui.toast(`Hoàn thành "${esc(task.title)}": +${result.coins} xu.`, { icon: 'coin' });
+    } else if (result) B.ui.toast(`Xong một bước. Còn ${task.steps.filter((item) => !item.done).length} bước của "${esc(task.title)}".`, { icon: 'check' });
+    B.bun.celebrate(result?.coins != null ? result : {});
+    B.ui.renderTabs();
   }
   function onInput(e) {
     const el = e.target;
