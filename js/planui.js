@@ -295,53 +295,87 @@
   }
   function onClick(e) {
     const t = e.target, q = (s) => t.closest(s);
-    let m;
-    m = q('[data-add]');
-    if (m?.dataset.date) { const sh = m.dataset.shift || null; st.form = newForm(m.dataset.date, null, sh || 'auto'); st.form.at = sh || 'top'; st.focusForm = true; st.menu = null; return done(); }
-    if (q('[data-cancel]')) { st.form = null; return done(); }
-    if (st.form) {
-      const f = st.form;
-      m = q('[data-shiftp]'); if (m) { f.shiftPref = m.dataset.shiftp; return done(true); }
-      m = q('[data-pri]'); if (m) { f.priority = m.dataset.pri; return done(true); }
-      m = q('[data-dur]'); if (m) { f.est = +m.dataset.dur; return done(true); }
-      if (q('[data-more]')) { f.more = !f.more; return done(true); }
-      m = q('[data-cat]'); if (m) { f.cat = m.dataset.cat; return done(true); }
-      m = q('[data-load]'); if (m) { f.load = m.dataset.load; return done(true); }
-      m = q('[data-diff]'); if (m) { f.diff = m.dataset.diff; return done(true); }
-    }
-    if (q('[data-replan]')) { openAdjust(); return true; }
-    if (q('[data-relate]')) { P().apply(P().propose('late')); B.ui.toast('Đã sắp lại phần còn lại của ngày, bắt đầu từ bây giờ.', { icon: 'timer' }); return true; }
-    m = q('[data-auto]'); if (m) { P().autoOrder(m.dataset.date); return true; }
-    m = q('[data-addbusy]'); if (m) { openBusy(m.dataset.date); return true; }
-    m = q('[data-delbusy]'); if (m) { st.watch = true; P().removeBusy(m.dataset.date, m.dataset.delbusy); return true; }
-    if (q('[data-plansettings]')) { openPlanSettings(); return true; }
-    if (q('[data-noon]')) { openNoon(true); return true; }
-    m = q('[data-actual]'); if (m) { const row = q('.task'); recordActual(row.dataset.id, +m.dataset.actual); return true; }
+    if (handleFormClick(q)) return true;
+    if (handlePanelClick(q)) return true;
     const act = q('[data-act]'), row = q('.blk, .task');
     if (!act || !row) return false;
     const id = row.dataset.id, key = row.dataset.key || id, task = B.tasks.get(id), date = task ? task.date : B.time.today(), a = act.dataset.act;
     if (!task) return true;
-    // Mọi thao tác làm thay đổi lịch: theo dõi để báo nếu việc khác được xếp lại
-    if (['toggle', 'del', 'minus', 'plus', 'steps', 'half', 'up', 'down', 'skip', 'unskip', 'tomorrow', 'totoday'].includes(a)) st.watch = true;
-    if (a === 'toggle') completeBlock(row, act);
-    else if (a === 'menu') { st.menu = st.menu === key ? null : key; done(); }
-    else if (a === 'start') startBlock(task, row.dataset.step);
-    else if (a === 'ask') { st.askActual = id; done(); }
-    else if (a === 'edit') { st.form = newForm(date, task); st.focusForm = true; st.menu = null; done(); }
-    else if (a === 'del') B.ui.confirm('Xóa việc này?', esc(task.title), 'Xóa', true).then((ok) => ok && B.tasks.remove(id));
-    else if (a === 'minus' || a === 'plus') {
-      const step = row.dataset.step && task.steps.find((s) => s.id === row.dataset.step), d = a === 'plus' ? 15 : -15;
-      if (step) { step.est = U.clamp(step.est + d, 5, 180); task.est = task.steps.reduce((x, s) => x + s.est, 0); B.store.save(); B.emit('tasks'); } else P().setEst(id, P().remainingOf(task) + (task.spent || 0) + d);
-    } else if (a === 'steps') { P().toSteps(id); st.menu = null; B.ui.toast(`Đã chia thành ${task.steps.filter((s) => !s.done).length} bước nhỏ, mỗi bước có kết quả riêng.`, { icon: 'list' }); }
-    else if (a === 'half') { const nt = P().splitTask(id, 30); st.menu = null; B.ui.toast(nt ? `Hôm nay chỉ làm 30′. Phần còn lại (${dur(nt.est)}) đã chuyển sang ngày mai, tiến độ được giữ nguyên.` : 'Việc này đã đủ ngắn rồi.', { icon: 'arrow', ms: 5200 }); if (!nt) done(); }
-    else if (a === 'up') moveKey(date, key, -1);
-    else if (a === 'down') moveKey(date, key, 1);
-    else if (a === 'skip') { P().skipToday(id); st.menu = null; B.ui.toast('Đã để việc này sang một bên hôm nay. Lịch còn lại được tính lại.', { ms: 3600 }); }
-    else if (a === 'unskip') P().skipToday(id, false);
-    else if (a === 'tomorrow') { P().moveTomorrow(id); st.menu = null; B.ui.toast('Đã dời sang ngày mai.', { icon: 'arrow', ms: 3000 }); }
-    else if (a === 'totoday') { task.date = B.time.today(); task.planned = false; st.menu = null; B.store.save(); B.emit('tasks'); }
+    runTaskAction(a, { row, button: act, task, key, id, date });
     return true;
-    function done(keepFocus) { if (keepFocus) { st.focusForm = true; } B.ui.renderTabs(); return true; }
+  }
+  function refreshTabs(keepFocus) { if (keepFocus) st.focusForm = true; B.ui.renderTabs(); }
+  function handleFormClick(q) {
+    const add = q('[data-add]');
+    if (add?.dataset.date) {
+      const shift = add.dataset.shift || null;
+      st.form = newForm(add.dataset.date, null, shift || 'auto'); st.form.at = shift || 'top';
+      st.focusForm = true; st.menu = null; refreshTabs(); return true;
+    }
+    if (q('[data-cancel]')) { st.form = null; refreshTabs(); return true; }
+    if (!st.form) return false;
+    const formActions = [
+      ['[data-shiftp]', (button) => { st.form.shiftPref = button.dataset.shiftp; }],
+      ['[data-pri]', (button) => { st.form.priority = button.dataset.pri; }],
+      ['[data-dur]', (button) => { st.form.est = +button.dataset.dur; }],
+      ['[data-cat]', (button) => { st.form.cat = button.dataset.cat; }],
+      ['[data-load]', (button) => { st.form.load = button.dataset.load; }],
+      ['[data-diff]', (button) => { st.form.diff = button.dataset.diff; }],
+    ];
+    for (const [selector, change] of formActions) {
+      const button = q(selector);
+      if (button) { change(button); refreshTabs(true); return true; }
+    }
+    if (!q('[data-more]')) return false;
+    st.form.more = !st.form.more; refreshTabs(true); return true;
+  }
+  function handlePanelClick(q) {
+    const panelActions = [
+      ['[data-replan]', () => openAdjust()],
+      ['[data-relate]', () => { P().apply(P().propose('late')); B.ui.toast('Đã sắp lại phần còn lại của ngày, bắt đầu từ bây giờ.', { icon: 'timer' }); }],
+      ['[data-auto]', (button) => P().autoOrder(button.dataset.date)],
+      ['[data-addbusy]', (button) => openBusy(button.dataset.date)],
+      ['[data-delbusy]', (button) => { st.watch = true; P().removeBusy(button.dataset.date, button.dataset.delbusy); }],
+      ['[data-plansettings]', () => openPlanSettings()],
+      ['[data-noon]', () => openNoon(true)],
+      ['[data-actual]', (button) => { const row = q('.task'); recordActual(row.dataset.id, +button.dataset.actual); }],
+    ];
+    for (const [selector, run] of panelActions) {
+      const button = q(selector);
+      if (button) { run(button); return true; }
+    }
+    return false;
+  }
+  function runTaskAction(action, d) {
+    const changesSchedule = ['toggle', 'del', 'minus', 'plus', 'steps', 'half', 'up', 'down', 'skip', 'unskip', 'tomorrow', 'totoday'];
+    if (changesSchedule.includes(action)) st.watch = true;
+    const actions = {
+      toggle: () => completeBlock(d.row, d.button),
+      menu: () => { st.menu = st.menu === d.key ? null : d.key; refreshTabs(); },
+      start: () => startBlock(d.task, d.row.dataset.step),
+      ask: () => { st.askActual = d.id; refreshTabs(); },
+      edit: () => { st.form = newForm(d.date, d.task); st.focusForm = true; st.menu = null; refreshTabs(); },
+      del: () => B.ui.confirm('Xóa việc này?', esc(d.task.title), 'Xóa', true).then((ok) => ok && B.tasks.remove(d.id)),
+      minus: () => changeEstimate(d, -15), plus: () => changeEstimate(d, 15),
+      steps: () => { P().toSteps(d.id); st.menu = null; B.ui.toast(`Đã chia thành ${d.task.steps.filter((s) => !s.done).length} bước nhỏ, mỗi bước có kết quả riêng.`, { icon: 'list' }); },
+      half: () => splitForToday(d.id),
+      up: () => moveKey(d.date, d.key, -1), down: () => moveKey(d.date, d.key, 1),
+      skip: () => { P().skipToday(d.id); st.menu = null; B.ui.toast('Đã để việc này sang một bên hôm nay. Lịch còn lại được tính lại.', { ms: 3600 }); },
+      unskip: () => P().skipToday(d.id, false),
+      tomorrow: () => { P().moveTomorrow(d.id); st.menu = null; B.ui.toast('Đã dời sang ngày mai.', { icon: 'arrow', ms: 3000 }); },
+      totoday: () => { d.task.date = B.time.today(); d.task.planned = false; st.menu = null; B.store.save(); B.emit('tasks'); },
+    };
+    if (actions[action]) actions[action]();
+  }
+  function changeEstimate(d, delta) {
+    const step = d.row.dataset.step && d.task.steps.find((item) => item.id === d.row.dataset.step);
+    if (!step) { P().setEst(d.id, P().remainingOf(d.task) + (d.task.spent || 0) + delta); return; }
+    step.est = U.clamp(step.est + delta, 5, 180); d.task.est = d.task.steps.reduce((sum, item) => sum + item.est, 0); B.store.save(); B.emit('tasks');
+  }
+  function splitForToday(id) {
+    const nextTask = P().splitTask(id, 30); st.menu = null;
+    B.ui.toast(nextTask ? `Hôm nay chỉ làm 30′. Phần còn lại (${dur(nextTask.est)}) đã chuyển sang ngày mai, tiến độ được giữ nguyên.` : 'Việc này đã đủ ngắn rồi.', { icon: 'arrow', ms: 5200 });
+    if (!nextTask) refreshTabs();
   }
   function recordActual(id, minutes) {
     const t = B.tasks.get(id);
