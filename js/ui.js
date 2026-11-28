@@ -113,17 +113,19 @@
   }
   function renderToday() { B.planui.renderDay(B.time.today(), $('#tab-today')); }
   function renderTomorrow() { B.planui.renderDay(B.tasks.tomorrow(), $('#tab-tomorrow')); }
-  function renderJourney() {
-    const S = B.S, today = B.time.today(), dows = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-    const dayInfo = (k) => (k === today ? B.tasks.summary() : S.history[k] || null);
-    let wt = 0, wd = 0, week = '';
+  function weekHTML(S, today, dayInfo) {
+    const dows = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+    let total = 0, done = 0, html = '';
     for (let i = 6; i >= 0; i--) {
       const k = U.addDays(today, -i), s = dayInfo(k), rate = s?.total ? s.done / s.total : 0;
-      if (s) { wt += s.total; wd += s.done; }
+      if (s) { total += s.total; done += s.done; }
       const title = s ? `${s.done}/${s.total} việc` : 'không có dữ liệu';
-      week += `<div class="col ${i === 0 ? 'today' : ''}"><div class="bar ${S.restDays[k] ? 'rest' : ''}" title="${U.fmtDate(k)}: ${title}"><i style="--v:${Math.round(rate * 100)}"></i></div>${dows[U.parseKey(k).getDay()]}</div>`;
+      html += `<div class="col ${i === 0 ? 'today' : ''}"><div class="bar ${S.restDays[k] ? 'rest' : ''}" title="${U.fmtDate(k)}: ${title}"><i style="--v:${Math.round(rate * 100)}"></i></div>${dows[U.parseKey(k).getDay()]}</div>`;
     }
-    let heat = '';
+    return { html, total, done };
+  }
+  function heatHTML(S, today, dayInfo) {
+    let html = '';
     for (let i = 0; i < 35; i++) {
       const k = U.addDays(today, -34 + i), s = dayInfo(k), rate = s?.total ? s.done / s.total : 0;
       let cls = '';
@@ -134,37 +136,51 @@
         else cls = 'l1';
       }
       const title = s ? `: ${s.done}/${s.total} việc` : '';
-      heat += `<i class="${cls} ${k === today ? 'now' : ''}" title="${U.fmtDate(k)}${title}"></i>`;
+      html += `<i class="${cls} ${k === today ? 'now' : ''}" title="${U.fmtDate(k)}${title}"></i>`;
     }
-    const fm = S.totals.focusMin, got = B.ACH.filter((a) => S.achievements[a.id]), locked = B.ACH.filter((a) => !S.achievements[a.id]);
-    const achRow = (a, ok) => {
+    return html;
+  }
+  function achievementsHTML(S) {
+    const row = (a, ok) => {
       const reward = ok ? '' : ` · Thưởng: ${B.ach.rewardText(a)}`;
-      return `<li class="${ok ? '' : 'locked'}">${ic(ok ? 'star' : 'gift')}<div><strong>${a.name}</strong><small>${a.desc}${reward}</small></div></li>`;
+      const state = ok ? '' : 'locked';
+      return `<li class="${state}">${ic(ok ? 'star' : 'gift')}<div><strong>${a.name}</strong><small>${a.desc}${reward}</small></div></li>`;
     };
+    const got = B.ACH.filter((a) => S.achievements[a.id]), locked = B.ACH.filter((a) => !S.achievements[a.id]);
+    return `<h3 class="sec-title">Thành tích <small>${got.length}/${B.ACH.length}</small></h3><ul class="ach">${got.map((a) => row(a, true)).join('')}${locked.map((a) => row(a, false)).join('')}</ul>`;
+  }
+  function historyHTML(S) {
     const keys = Object.keys(S.history).sort((a, b) => b.localeCompare(a)).slice(0, 14);
-    const hist = keys.map((k) => {
+    if (!keys.length) return '<p class="empty">Lịch sử sẽ xuất hiện sau ngày đầu tiên.</p>';
+    const items = keys.map((k) => {
       const hday = S.history[k], open = ui.histOpen === k;
       const dayLabel = hday.rest && !hday.total ? 'ngày nghỉ' : `${hday.done}/${hday.total} việc`;
       const coins = hday.coins ? ` · ${hday.coins} xu` : '';
-      const items = hday.items.length ? hday.items.map((it) => `<li class="${it.d ? 'd' : ''}">${esc(it.t)}</li>`).join('') : '<li>Không có việc nào được ghi lại.</li>';
-      const details = open ? `<ul class="hist-items">${items}</ul>` : '';
+      const tasks = hday.items.length ? hday.items.map((it) => `<li class="${it.d ? 'd' : ''}">${esc(it.t)}</li>`).join('') : '<li>Không có việc nào được ghi lại.</li>';
+      const details = open ? `<ul class="hist-items">${tasks}</ul>` : '';
       return `<li class="${open ? 'open' : ''}"><button class="hist-row" data-hist="${k}" aria-expanded="${open}">${ic('chevron')}<strong>${U.fmtDate(k)}</strong><span class="grow"></span><span>${dayLabel}${coins}</span></button>${details}</li>`;
     }).join('');
+    return `<ul class="hist">${items}</ul>`;
+  }
+  function renderJourney() {
+    const S = B.S, today = B.time.today();
+    const dayInfo = (k) => (k === today ? B.tasks.summary() : S.history[k] || null);
+    const week = weekHTML(S, today, dayInfo), heat = heatHTML(S, today, dayInfo), fm = S.totals.focusMin;
     let focusTime = fm + ' phút';
     if (fm >= 60) {
       const minutes = fm % 60 ? (fm % 60) + '′' : '';
       focusTime = `${Math.floor(fm / 60)} giờ ${minutes}`;
     }
-    const historyList = hist ? `<ul class="hist">${hist}</ul>` : '<p class="empty">Lịch sử sẽ xuất hiện sau ngày đầu tiên.</p>';
+    const history = historyHTML(S), achievements = achievementsHTML(S);
+    const weekRate = week.total ? Math.round((week.done / week.total) * 100) : 0;
     $('#tab-journey').innerHTML = `<div class="cards">
         <div class="card"><b>${B.tasks.liveStreak()} ngày</b><span>Chuỗi hiện tại · dài nhất ${S.streak.best}</span></div>
         <div class="card"><b>${S.totals.tasksDone}</b><span>Việc đã hoàn thành</span></div>
-        <div class="card"><b>${wt ? Math.round((wd / wt) * 100) : 0}%</b><span>Tỉ lệ hoàn thành 7 ngày</span></div>
+        <div class="card"><b>${weekRate}%</b><span>Tỉ lệ hoàn thành 7 ngày</span></div>
         <div class="card"><b>${focusTime}</b><span>Ngồi cùng Bun</span></div></div>
-      <h3 class="sec-title">Bảy ngày qua</h3><div class="week">${week}</div>
+      <h3 class="sec-title">Bảy ngày qua</h3><div class="week">${week.html}</div>
       <h3 class="sec-title">Năm tuần gần đây <small>ô càng đậm là ngày càng trọn vẹn</small></h3><div class="heat">${heat}</div>
-      <h3 class="sec-title">Thành tích <small>${got.length}/${B.ACH.length}</small></h3><ul class="ach">${got.map((a) => achRow(a, true)).join('')}${locked.map((a) => achRow(a, false)).join('')}</ul>
-      <h3 class="sec-title">Lịch sử</h3>${historyList}`;
+      ${achievements}<h3 class="sec-title">Lịch sử</h3>${history}`;
   }
   function renderTabs() {
     renderHead();
