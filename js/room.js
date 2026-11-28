@@ -98,7 +98,7 @@
     const key = g.dataset.obj, p = B.scene.fromScreen(e.clientX, e.clientY), at = posOf(key);
     if (!at) return;
     st.drag = { key, id: e.pointerId, dx: p.x - at.x, dy: p.y - at.y, sx: e.clientX, sy: e.clientY, moved: false, x: at.x, y: at.y };
-    try { $('#svgActors').setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+    try { $('#svgActors').setPointerCapture(e.pointerId); } catch (error_) { /* bỏ qua */ }
     select(key);
     els(key).forEach((el) => el.classList.add('re-grab'));
   }

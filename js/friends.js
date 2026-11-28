@@ -56,11 +56,11 @@
     if (Math.abs(a.y - a.placedY) > 2) { a.placedY = a.y; a.el.dataset.y = Math.round(a.y); B.scene.sortAll(); }
   }
   function setPose(a, p) { a.pose = p; if (a.el) a.el.dataset.pose = p; }
-  function goTo(a, x, y, then, fast) {
+  function goTo(a, x, y, onArrival, fast) {
     const f = Lay().floor;
     a.sill = false;
     a.target = { x: U.clamp(x, f.x1 - 20, f.x2 + 20), y: U.clamp(y, f.y1, f.y2) };
-    a.then = then || null; a.fast = !!fast;
+    a.onArrival = onArrival || null; a.fast = !!fast;
     setPose(a, 'up');
     a.el.classList.add('moving');
   }
@@ -137,7 +137,7 @@
       if (a.target) {
         const dx = a.target.x - a.x, dy = a.target.y - a.y, d = Math.hypot(dx, dy), sp = SPEED[a.kind] * (a.fast ? 2.6 : 1) * (reduce() ? 5 : 1);
         if (Math.abs(dx) > 2) a.dir = dx > 0 ? 1 : -1;
-        if (d <= sp * dt) { a.x = a.target.x; a.y = a.target.y; a.target = null; a.el.classList.remove('moving'); const fn = a.then; a.then = null; apply(a); if (fn) fn(); }
+        if (d <= sp * dt) { a.x = a.target.x; a.y = a.target.y; a.target = null; a.el.classList.remove('moving'); const fn = a.onArrival; a.onArrival = null; apply(a); if (fn) fn(); }
         else { a.x += (dx / d) * sp * dt; a.y += (dy / d) * sp * dt; apply(a); }
       } else if (t > a.until) decide(a, i);
     });

@@ -292,7 +292,7 @@
     B.bun.welcome(4 * 3600000);
     const meters = Math.round(st.dist * M_PER_UNIT), d = r.delta, sign = (n) => (n > 0 ? '+' + n : String(n));
     const time = secs >= 60 ? `${Math.floor(secs / 60)} phút ${secs % 60} giây` : `${secs} giây`;
-    B.ui.modal({ title: why === 'end' ? 'Đi hết một vòng công viên!' : 'Về nhà rồi!', cls: 'small', html: `<div class="hello">${A.avatar(B.S.bun.outfit)}<div><p>Bun đi được khoảng <b>${meters} m</b> trong ${time}${st.spots.length ? ` và ghé ${st.spots.length} chỗ` : ''}.</p>${st.spots.length ? `<p class="hint" style="margin:0">${st.spots.map(esc).join(' · ')}</p>` : ''}</div></div>
+    B.ui.modal({ title: why === 'end' ? 'Đi hết một vòng công viên!' : 'Về nhà rồi!', cls: 'small', html: `<div class="hello">${A.avatar(B.S.bun.outfit)}<div><p>Bun đi được khoảng <b>${meters} m</b> trong ${time}${st.spots.length ? ` và ghé ${st.spots.length} chỗ` : ''}.</p>${st.spots.length ? `<p class="hint" style="margin:0">${st.spots.map((spot) => esc(spot)).join(' · ')}</p>` : ''}</div></div>
       <div class="sum-grid"><div class="card"><b>${sign(d.joy)}</b><span>Niềm vui</span></div><div class="card"><b>${sign(d.energy)}</b><span>Năng lượng</span></div><div class="card"><b>${sign(d.stress)}</b><span>Căng thẳng</span></div></div>
       ${r.recent ? '<p class="hint">Bun vừa đi dạo trong 2 giờ qua nên lần này lợi ích chỉ còn một nửa. Nghỉ một lúc rồi đi tiếp sẽ tốt hơn.</p>' : ''}
       ${d.thirst <= -6 ? '<p class="hint">Bun hơi khát sau buổi đi dạo, nhớ cho Bun uống nước nhé.</p>' : ''}

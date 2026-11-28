@@ -80,7 +80,7 @@
     $('#stats').innerHTML = STAT_DEFS.map((d) => { const v = Math.round(st[d[0]]); return `<div class="stat ${v < 25 ? 'low' : ''}" style="--v:${v};--c:${d[3]}" title="${d[2]}: ${v}%" role="img" aria-label="${d[2]} ${v} phần trăm">${ic(d[1])}</div>`; }).join('');
     const chip = $('#chipCoins');
     chip.innerHTML = `${ic('coin')}<b>${S.coins}</b>`;
-    if (lastCoins != null && lastCoins !== S.coins) { chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump'); }
+    if (lastCoins != null && lastCoins !== S.coins) { chip.classList.remove('bump'); chip.getBoundingClientRect(); chip.classList.add('bump'); }
     lastCoins = S.coins;
     $('#chipStreak').innerHTML = `${ic('flame')}<b>${B.tasks.liveStreak()}</b><span>ngày</span>`;
     const sky = skyText(), rest = B.rest.activeAt(B.now());
@@ -110,16 +110,14 @@
       week += `<div class="col ${i === 0 ? 'today' : ''}"><div class="bar ${S.restDays[k] ? 'rest' : ''}" title="${U.fmtDate(k)}: ${s ? `${s.done}/${s.total} việc` : 'không có dữ liệu'}"><i style="--v:${Math.round(rate * 100)}"></i></div>${dows[U.parseKey(k).getDay()]}</div>`;
     }
     let heat = '';
-    const start = U.addDays(today, -34 - ((U.parseKey(today).getDay() + 6) % 7) + 6);
     for (let i = 0; i < 35; i++) {
       const k = U.addDays(today, -34 + i), s = dayInfo(k), rate = s && s.total ? s.done / s.total : 0;
       const cls = S.restDays[k] ? 'rest' : !s || !s.done ? '' : rate >= 1 ? 'l3' : rate >= 0.5 ? 'l2' : 'l1';
       heat += `<i class="${cls} ${k === today ? 'now' : ''}" title="${U.fmtDate(k)}${s ? `: ${s.done}/${s.total} việc` : ''}"></i>`;
     }
-    void start;
     const fm = S.totals.focusMin, got = B.ACH.filter((a) => S.achievements[a.id]), locked = B.ACH.filter((a) => !S.achievements[a.id]);
     const achRow = (a, ok) => `<li class="${ok ? '' : 'locked'}">${ic(ok ? 'star' : 'gift')}<div><strong>${a.name}</strong><small>${a.desc}${ok ? '' : ` · Thưởng: ${B.ach.rewardText(a)}`}</small></div></li>`;
-    const keys = Object.keys(S.history).sort().reverse().slice(0, 14);
+    const keys = Object.keys(S.history).sort((a, b) => b.localeCompare(a)).slice(0, 14);
     const hist = keys.map((k) => {
       const hday = S.history[k], open = ui.histOpen === k;
       return `<li class="${open ? 'open' : ''}"><button class="hist-row" data-hist="${k}" aria-expanded="${open}">${ic('chevron')}<strong>${U.fmtDate(k)}</strong><span class="grow"></span><span>${hday.rest && !hday.total ? 'ngày nghỉ' : `${hday.done}/${hday.total} việc`}${hday.coins ? ` · ${hday.coins} xu` : ''}</span></button>
@@ -313,7 +311,7 @@
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
       toast(`Đã xuất tệp sao lưu vào thư mục Tải xuống${photos.length ? `, kèm ${photos.length} ảnh trên tường` : ''}.`, { icon: 'download' });
-    });
+    }).catch(() => toast('Không thể tạo tệp sao lưu. Hãy thử lại.', { icon: 'x' }));
   }
   function importFromText(text) {
     let s, photos = [];
@@ -341,7 +339,7 @@
       if (t.closest('[data-export]')) return doExport();
       if (t.closest('[data-import]')) return $('#importFile').click();
       if (t.closest('[data-realtime]')) { B.time.preview = null; B.time.weatherPreview = null; B.scene.updateLight(); renderHud(); return draw(); }
-      if (t.closest('[data-reset]')) confirmBox('Xóa toàn bộ dữ liệu?', 'Mọi thứ sẽ trở về ngày đầu tiên và không thể khôi phục, trừ khi bạn đã xuất tệp sao lưu.', 'Xóa hết', true).then((ok) => { if (ok) { B.skipSave = true; B.store.reset(); B.photos.clearAll().then(() => location.reload()); } });
+      if (t.closest('[data-reset]')) confirmBox('Xóa toàn bộ dữ liệu?', 'Mọi thứ sẽ trở về ngày đầu tiên và không thể khôi phục, trừ khi bạn đã xuất tệp sao lưu.', 'Xóa hết', true).then((ok) => { if (ok) { B.skipSave = true; B.store.reset(); B.photos.clearAll().then(() => location.reload()).catch(() => toast('Không thể xóa ảnh đã lưu. Hãy thử lại.', { icon: 'x' })); } }).catch(() => toast('Không thể xác nhận thao tác này.', { icon: 'x' }));
     });
     m.body.addEventListener('input', (e) => {
       if (e.target.id === 'hourPrev') { B.time.preview = +e.target.value; $('#hourLbl', m.body).textContent = hourLabel(B.time.preview); B.scene.updateLight(); renderHud(); }
@@ -466,7 +464,7 @@
     $('#btnJournal').addEventListener('click', openJournal);
     $('#btnSettings').addEventListener('click', openSettings);
     $('#btnProfile').addEventListener('click', openProfile);
-    $('#focusBar').addEventListener('click', (e) => { if (e.target.closest('[data-stopfocus]')) confirmBox('Dừng phiên tập trung?', 'Phiên dừng giữa chừng sẽ không được tính thưởng, nhưng cũng không bị trừ gì cả.', 'Dừng', false).then((ok) => ok && B.focus.cancel()); });
+    $('#focusBar').addEventListener('click', (e) => { if (e.target.closest('[data-stopfocus]')) confirmBox('Dừng phiên tập trung?', 'Phiên dừng giữa chừng sẽ không được tính thưởng, nhưng cũng không bị trừ gì cả.', 'Dừng', false).then((ok) => { if (ok) B.focus.cancel(); }).catch(() => toast('Không thể dừng phiên tập trung. Hãy thử lại.', { icon: 'x' })); });
     $('#notice').addEventListener('click', () => ($('#notice').hidden = true));
     $('#importFile').addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];

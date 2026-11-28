@@ -4,9 +4,9 @@
   const B = window.B, U = B.util, A = B.art;
   let L = null;
 
-  const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const rgb = (h) => { const n = Number.parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
-  const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; };
+  const hash = (str) => { let h = 2166136261; for (const char of str) { h ^= char.codePointAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; };
   const el = (id) => document.getElementById(id);
 
   function weather() {
@@ -374,7 +374,7 @@
     bun._y = y;
     let before = null;
     for (const c of g.children) { if (c !== bun && +c.dataset.y > y) { before = c; break; } }
-    if (bun.nextElementSibling !== before) g.insertBefore(bun, before);
+    if (bun.nextElementSibling !== before) before ? before.before(bun) : g.append(bun);
   }
   function moveToy(id, x, y) {
     const t = U.$(`#sorted .toy[data-toy="${id}"]`);

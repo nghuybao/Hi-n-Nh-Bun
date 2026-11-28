@@ -237,7 +237,7 @@
       if (plannedToday) S.totals.plannedDays++;
       const st = S.streak;
       if (st.lastDate && st.lastDate < U.addDays(today, -1) && !gapAllRest(st.lastDate, today)) st.current = 0;
-      const keys = Object.keys(S.history).sort();
+      const keys = Object.keys(S.history).sort((a, b) => a.localeCompare(b));
       while (keys.length > 400) delete S.history[keys.shift()];
       S.day = B.newDay(today);
       B.store.saveNow();

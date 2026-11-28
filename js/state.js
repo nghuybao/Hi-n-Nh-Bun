@@ -70,7 +70,11 @@
 
   /* ---------- Sự kiện nội bộ ---------- */
   const subs = {};
-  B.on = (evt, fn) => ((subs[evt] = subs[evt] || []).push(fn), fn);
+  B.on = (evt, fn) => {
+    if (!subs[evt]) subs[evt] = [];
+    subs[evt].push(fn);
+    return fn;
+  };
   B.emit = (evt, data) => (subs[evt] || []).forEach((fn) => { try { fn(data); } catch (e) { console.error(e); } });
 
   /* ---------- Trạng thái mặc định ---------- */
@@ -131,7 +135,7 @@
     load() {
       let S = null, raw = null;
       try { raw = localStorage.getItem(KEY); } catch (e) { /* trình duyệt chặn lưu trữ */ }
-      if (raw) { try { S = JSON.parse(raw); } catch (e) { S = null; } }
+      if (raw) { try { S = JSON.parse(raw); } catch (e) { /* dữ liệu hỏng sẽ được khôi phục từ bản sao lưu */ S = null; } }
       if (!S || typeof S !== 'object' || !S.bun) {
         S = null;
         try { const b = localStorage.getItem(BACKUP); if (b) { S = JSON.parse(b); B.restoredFromBackup = true; } } catch (e) { S = null; }

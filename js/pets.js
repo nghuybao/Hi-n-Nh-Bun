@@ -218,7 +218,7 @@
 
   /* ---------- Thẻ "Bạn của Bun" trong cửa tiệm ---------- */
   function shopHTML() {
-    const S = B.S, sel = B.ui.state.shopPet;
+    const sel = B.ui.state.shopPet;
     let h = '';
     B.FRIENDS.forEach((d) => {
       const p = pets().find((x) => x.kind === d.kind);

@@ -72,7 +72,7 @@
     let h = `<div class="seg">${[['body', 'Thể trạng'], ['care', 'Tiêm phòng và khám'], ['spend', 'Chi tiêu']].map((t) => `<button data-htab="${t[0]}" class="${st.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>`;
     if (st.tab === 'body') {
       const pos = U.clamp(((b.bcs || 4.5) - 1) / 8 * 100, 2, 98), dq = (b.diet || 1) >= 1.08 ? 'rất tốt' : (b.diet || 1) >= 0.9 ? 'đủ chất' : 'còn nghèo dinh dưỡng';
-      h += `<div class="cards" style="grid-template-columns:repeat(3,1fr)"><div class="card"><b>${kg(b.weight)}</b><span>Cân nặng trong trò chơi</span></div><div class="card"><b>${c.label}</b><span>Thể trạng ${(b.bcs || 4.5).toFixed(1).replace('.', ',')}/9</span></div><div class="card"><b>${hs}/100</b><span>Sức khỏe tổng quát</span></div></div>
+      h += `<div class="cards three"><div class="card"><b>${kg(b.weight)}</b><span>Cân nặng trong trò chơi</span></div><div class="card"><b>${c.label}</b><span>Thể trạng ${(b.bcs || 4.5).toFixed(1).replace('.', ',')}/9</span></div><div class="card"><b>${hs}/100</b><span>Sức khỏe tổng quát</span></div></div>
         <div class="stress-row"><span class="f-lbl">Mức căng thẳng</span><div class="meter stress-meter" style="--v:${Math.round(b.stress || 0)}"><i></i></div><b>${Math.round(b.stress || 0)}/100</b></div>
         <p class="hint" style="margin:0 0 10px">${(b.stress || 0) > 65 ? "Bun đang căng thẳng kéo dài. Nếu kéo dài, Bun sẽ gầy đi từ từ. Cho ăn đủ, vuốt ve, chơi và dắt đi dạo sẽ giúp Bun bình tĩnh lại." : (b.stress || 0) > 35 ? "Bun hơi căng thẳng vì ít được vui. Một buổi chơi hoặc đi dạo sẽ giúp ích." : "Bun đang thư thái."}</p>
         <div class="bcs" aria-hidden="true"><i style="left:${pos}%"></i><span>Gầy</span><span>Cân đối</span><span>Thừa cân</span></div>
@@ -96,7 +96,7 @@
       const L = S.ledger.slice().reverse(), month = B.now() - 30 * 86400000, names = { food: 'Thức ăn', drink: 'Đồ uống', vet: 'Sức khỏe', item: 'Nội thất', wear: 'Trang phục', house: 'Ngôi nhà', friend: 'Bạn bè' }, sum = {};
       L.filter((x) => x.at >= month).forEach((x) => (sum[x.type] = (sum[x.type] || 0) + x.amount));
       const tot = Object.keys(sum).reduce((a, k) => a + sum[k], 0);
-      h += `<div class="cards" style="grid-template-columns:repeat(3,1fr)"><div class="card"><b>${tot}</b><span>Xu đã tiêu 30 ngày</span></div><div class="card"><b>${(sum.food || 0) + (sum.drink || 0)}</b><span>Ăn uống</span></div><div class="card"><b>${sum.vet || 0}</b><span>Chăm sóc sức khỏe</span></div></div>
+      h += `<div class="cards three"><div class="card"><b>${tot}</b><span>Xu đã tiêu 30 ngày</span></div><div class="card"><b>${(sum.food || 0) + (sum.drink || 0)}</b><span>Ăn uống</span></div><div class="card"><b>${sum.vet || 0}</b><span>Chăm sóc sức khỏe</span></div></div>
         ${Object.keys(sum).length ? `<div class="tags">${Object.keys(sum).map((k) => `<span>${names[k] || k}: ${sum[k]} xu</span>`).join('')}</div>` : ''}
         <h3 class="sec-title">Giao dịch gần đây</h3>${L.length ? `<ul class="hlist">${L.slice(0, 40).map((x) => `<li><div><strong>${esc(x.label)}</strong><small>${names[x.type] || ''} · ${U.fmtDateTime(x.at)}</small></div><span class="wallet">${ic('coin')}${x.amount}</span></li>`).join('')}</ul>` : '<p class="empty">Chưa có khoản chi nào được ghi lại.</p>'}`;
     }
@@ -148,7 +148,7 @@
       const wall = ph.parentElement.getBoundingClientRect();
       drag = { id: ph.dataset.ph, el: ph, wall, moved: false };
       $$('.ph', m.body).forEach((x) => x.classList.toggle('sel', x === ph));
-      try { ph.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+      try { ph.setPointerCapture(e.pointerId); } catch (error_) { /* bỏ qua */ }
       e.preventDefault();
     });
     m.body.addEventListener('pointermove', (e) => {

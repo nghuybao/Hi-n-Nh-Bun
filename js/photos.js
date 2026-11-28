@@ -51,7 +51,7 @@
     const m = /^data:([^;]+);base64,(.*)$/.exec(data || '');
     if (!m) return null;
     const bin = atob(m[2]), arr = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.codePointAt(i);
     return new Blob([arr], { type: m[1] });
   }
 

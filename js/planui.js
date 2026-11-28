@@ -295,7 +295,7 @@
   }
   // Kéo thả để đổi thứ tự
   function bindDrag(panel) {
-    panel.addEventListener('dragstart', (e) => { const r = e.target.closest && e.target.closest('.blk'); if (!r) return; st.drag = r.dataset.key; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', st.drag); } catch (x) { /* bỏ qua */ } });
+    panel.addEventListener('dragstart', (e) => { const r = e.target.closest && e.target.closest('.blk'); if (!r) return; st.drag = r.dataset.key; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', st.drag); } catch (error_) { /* bỏ qua */ } });
     panel.addEventListener('dragend', () => { st.drag = null; $$('.blk.dragging, .blk.over', panel).forEach((r) => r.classList.remove('dragging', 'over')); });
     panel.addEventListener('dragover', (e) => { const r = e.target.closest && e.target.closest('.blk'); if (!st.drag || !r) return; e.preventDefault(); $$('.blk.over', panel).forEach((x) => x !== r && x.classList.remove('over')); r.classList.add('over'); });
     panel.addEventListener('drop', (e) => {

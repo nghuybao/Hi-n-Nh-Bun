@@ -62,7 +62,7 @@
       st.yt = new window.YT.Player('ytHost', {
         width: '100%', height: '100%', playerVars: pv, ...(c.v ? { videoId: c.v } : {}), // danh sách phát thuần thì không được gửi mã video rỗng
         events: {
-          onReady: (e) => { st.ytReady = true; try { e.target.setVolume(B.S.music.vol); e.target.playVideo(); } catch (x) { /* bỏ qua */ } sync(); },
+          onReady: (e) => { st.ytReady = true; try { e.target.setVolume(B.S.music.vol); e.target.playVideo(); } catch (error_) { /* bỏ qua */ } sync(); },
           onStateChange: (e) => { st.playing = e.data === 1 || e.data === 3; if (B.audio) B.audio.youtube(e.data === 1); sync(); },
           onError: (e) => { st.errCode = e.data; st.err = ERR[e.data] || 'Không phát được nội dung này.'; st.playing = false; sync(); },
         },
