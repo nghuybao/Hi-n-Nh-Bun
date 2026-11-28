@@ -93,7 +93,11 @@
         if (d.silent) return;
         B.bun.focusEnd(true);
         const t = d.taskId && B.tasks.get(d.taskId);
-        B.ui.toast(`Xong phiên ${d.minutes} phút${t ? ` cho việc "${U.esc(t.title)}"` : ''}. ${d.coins ? `Thưởng ${d.coins} xu.` : d.minutes < 5 ? '' : 'Hôm nay đã đạt mức thưởng tập trung tối đa.'}`, { icon: 'timer', ms: 7000 });
+        const taskText = t ? ` cho việc "${U.esc(t.title)}"` : '';
+        let rewardText = '';
+        if (d.coins) rewardText = `Thưởng ${d.coins} xu.`;
+        else if (d.minutes >= 5) rewardText = 'Hôm nay đã đạt mức thưởng tập trung tối đa.';
+        B.ui.toast(`Xong phiên ${d.minutes} phút${taskText}. ${rewardText}`, { icon: 'timer', ms: 7000 });
         if (d.timeUp) setTimeout(() => B.planui.openTimeUp(d.taskId, d.stepId), 600);
       }
     });
@@ -110,7 +114,10 @@
         if (h >= 5 && h < 12 && !S.day.morningDone) setTimeout(B.ui.openMorning, 1800);
         else setTimeout(() => { if (B.planui.shouldOpenNoon()) B.planui.openNoon(); }, 2200);
       }
-      if (focusDone) B.ui.toast(`Phiên tập trung ${focusDone.minutes} phút đã hoàn thành trong lúc bạn vắng. ${focusDone.coins ? `Thưởng ${focusDone.coins} xu.` : ''}`, { icon: 'timer', ms: 7000 });
+      if (focusDone) {
+        const rewardText = focusDone.coins ? ` Thưởng ${focusDone.coins} xu.` : '';
+        B.ui.toast(`Phiên tập trung ${focusDone.minutes} phút đã hoàn thành trong lúc bạn vắng.${rewardText}`, { icon: 'timer', ms: 7000 });
+      }
       if (B.restoredFromBackup) B.ui.toast('Dữ liệu chính bị lỗi nên đã khôi phục từ bản sao lưu tự động gần nhất.', { icon: 'download', ms: 9000 });
     }
 
