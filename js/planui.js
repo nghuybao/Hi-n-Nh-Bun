@@ -240,7 +240,7 @@
     const text = shift === 'am' ? 'Chưa có khối việc nào cho buổi sáng.' : 'Chưa có khối việc nào cho buổi chiều tối.';
     return `<p class="empty">${text}</p>`;
   }
-  function dayChrome(date, isToday, plan, percent, rewardSlotsLeft, late, dp, noon) {
+  function dayChrome({ date, isToday, plan, percent, rewardSlotsLeft, late, dp, noon }) {
     const summaryItems = plan.summary.map((summary) => `<li>${esc(summary)}</li>`).join('');
     const openAttr = st.whyOpen ? 'open' : '';
     const why = plan.summary.length ? `<details class="why" ${openAttr}><summary>${ic('star')}Vì sao Bun xếp như vậy?</summary><ul>${summaryItems}</ul></details>` : '';
@@ -267,7 +267,7 @@
     st.formShown = false;
     const moved = noticeChanges(date, plan);
     const head = dayHeader(isToday, date, all, plan, stt, pct, left);
-    const chrome = dayChrome(date, isToday, plan, pct, left, late, dp, noon);
+    const chrome = dayChrome({ date, isToday, plan, percent: pct, rewardSlotsLeft: left, late, dp, noon });
 
     const rows = { am: '', pm: '' };
     plan.blocks.forEach((b) => { rows[b.s < noon ? 'am' : 'pm'] += b.type === 'task' ? blockRow(b, date, isToday) : restRow(b, date); });
