@@ -411,7 +411,16 @@
     return `<b>${esc(t.title)}</b>: làm được một phần, các bước còn lại để hôm sau.`;
   }
   function planPreview(plan) {
-    const rows = plan.blocks.map((b) => { const t = b.type === 'task' && B.tasks.get(b.taskId), step = t && b.stepId && t.steps.find((s) => s.id === b.stepId); return `<li class="${b.type}"><span>${P().fmtMin(b.s)}</span><b>${t ? esc(t.title) + (step ? ' · ' + esc(step.title) : '') : esc(b.title)}</b><small>${b.type === 'task' ? dur(b.est) + (t.load === 'deep' ? ' · sâu' : ' · nhẹ') : dur(b.e - b.s)}</small></li>`; }).join('');
+    const rows = plan.blocks.map((b) => {
+      const t = b.type === 'task' && B.tasks.get(b.taskId), step = t && b.stepId && t.steps.find((s) => s.id === b.stepId);
+      let title = esc(b.title), duration = dur(b.e - b.s);
+      if (t) {
+        title = esc(t.title);
+        if (step) title += ' · ' + esc(step.title);
+        duration = dur(b.est) + (t.load === 'deep' ? ' · sâu' : ' · nhẹ');
+      }
+      return `<li class="${b.type}"><span>${P().fmtMin(b.s)}</span><b>${title}</b><small>${duration}</small></li>`;
+    }).join('');
     return rows ? `<ul class="mini-plan">${rows}</ul>` : '<p class="empty">Không còn khối việc nào. Bạn có thể nghỉ ngơi.</p>';
   }
   function openAdjust() {
@@ -420,12 +429,18 @@
     const m = B.ui.modal({ title: 'Điều chỉnh ngày hôm nay' });
     const draw = () => {
       const now = P().nowMin();
+      let busyForm = '', lessForm = '', tiredNote = '';
+      if (kind === 'busy') {
+        const start = P().fmtMin(prm.s != null ? prm.s : now), end = P().fmtMin(prm.e != null ? prm.e : now + 60);
+        busyForm = `<div class="f-line"><label class="f-lbl" for="bzS">Từ</label><input type="time" id="bzS" value="${start}"><label class="f-lbl" for="bzE">đến</label><input type="time" id="bzE" value="${end}"><input type="text" id="bzT" class="f-txt on" maxlength="40" placeholder="việc gì" value="${esc(prm.title || '')}"></div>`;
+      }
+      if (kind === 'less') lessForm = `<div class="f-line"><span class="f-lbl">Mình chỉ còn</span>${[60, 120, 180, 240].map((x) => `<button class="pill ${prm.minutes === x ? 'on' : ''}" data-less="${x}">${x / 60} giờ</button>`).join('')}</div>`;
+      if (kind === 'tired') tiredNote = '<p class="hint" style="margin:0 0 8px">Khi mệt, các phiên tập trung được rút còn tối đa 30 phút và việc sâu chưa gấp sẽ được thu nhỏ.</p>';
+      const changeList = pr.changes.length ? `<ul class="tips">${pr.changes.map((c) => `<li>${ic('arrow')}<span>${changeText(c)}</span></li>`).join('')}</ul>` : '<p class="empty">Không cần bỏ bớt việc nào, chỉ dời giờ cho hợp lý.</p>';
       m.render(`<p>Chuyện gì đang xảy ra? Bun sẽ sắp lại phần còn lại cho vừa sức.</p>
         <div class="seg">${[['late', 'Bắt đầu trễ'], ['tired', 'Đang mệt'], ['busy', 'Có việc đột xuất'], ['less', 'Còn ít thời gian']].map((k) => `<button data-kind="${k[0]}" class="${kind === k[0] ? 'on' : ''}">${k[1]}</button>`).join('')}</div>
-        ${kind === 'busy' ? `<div class="f-line"><label class="f-lbl" for="bzS">Từ</label><input type="time" id="bzS" value="${P().fmtMin(prm.s != null ? prm.s : now)}"><label class="f-lbl" for="bzE">đến</label><input type="time" id="bzE" value="${P().fmtMin(prm.e != null ? prm.e : now + 60)}"><input type="text" id="bzT" class="f-txt on" maxlength="40" placeholder="việc gì" value="${esc(prm.title || '')}"></div>` : ''}
-        ${kind === 'less' ? `<div class="f-line"><span class="f-lbl">Mình chỉ còn</span>${[60, 120, 180, 240].map((x) => `<button class="pill ${prm.minutes === x ? 'on' : ''}" data-less="${x}">${x / 60} giờ</button>`).join('')}</div>` : ''}
-        ${kind === 'tired' ? '<p class="hint" style="margin:0 0 8px">Khi mệt, các phiên tập trung được rút còn tối đa 30 phút và việc sâu chưa gấp sẽ được thu nhỏ.</p>' : ''}
-        <h3 class="sec-title" style="margin-top:6px">Thay đổi đề xuất</h3>${pr.changes.length ? `<ul class="tips">${pr.changes.map((c) => `<li>${ic('arrow')}<span>${changeText(c)}</span></li>`).join('')}</ul>` : '<p class="empty">Không cần bỏ bớt việc nào, chỉ dời giờ cho hợp lý.</p>'}
+        ${busyForm}${lessForm}${tiredNote}
+        <h3 class="sec-title" style="margin-top:6px">Thay đổi đề xuất</h3>${changeList}
         <h3 class="sec-title">Lịch còn lại</h3>${planPreview(pr.plan)}
         <p class="hint">Một việc lỡ không làm hỏng cả ngày. Việc Gấp & Quan trọng và việc có hạn hôm nay luôn được giữ lại.</p>
         <div class="row end"><button class="btn ghost" data-close>Thôi</button><button class="btn primary" data-apply data-autofocus>Áp dụng lịch này</button></div>`);
