@@ -199,13 +199,24 @@
   function activityOptions(S, stats, hour, layout, pal) {
     const counters = S.bun.counters, rainy = B.scene.weather() === 'rain';
     const low = ['sad', 'hungry', 'stressed', 'needy'].includes(B.mood());
-    // Khi đói hay buồn, Bun ít nghịch hơn: nằm một chỗ và ngồi chờ ở cửa nhiều hơn
-    const opts = low ? [['wander', 12], ['sit', 16], ['rug', 26], ['window', 14], ['mope', 22], ['door', 10]] : [['wander', 30], ['sit', 13], ['rug', 14], ['window', rainy ? 24 : 10], ['front', counters.pet >= 30 ? 20 : 10], ['door', hour >= 16 && hour < 19 ? 8 : 3], ['trick', 4]];
-    if (S.house.owned.some((id) => id.startsWith('toy_')) && !low) opts.push(['toy', counters.play >= 10 ? 18 : 9]);
-    if (pal) opts.push(['friend', 16]);
-    if (layout.lvl >= 4 && B.scene.light().fireOn) opts.push(['fire', 16]);
-    if (stats.joy < 30) opts.push(['mope', 26]);
+    const opts = baseActivityOptions(low, rainy, counters, hour);
+    addOptionalActivities(opts, S, stats, low, layout, pal);
     return opts;
+  }
+  function baseActivityOptions(low, rainy, counters, hour) {
+    // Khi đói hay buồn, Bun ít nghịch hơn: nằm một chỗ và ngồi chờ ở cửa nhiều hơn
+    if (low) return [['wander', 12], ['sit', 16], ['rug', 26], ['window', 14], ['mope', 22], ['door', 10]];
+    const windowWeight = rainy ? 24 : 10;
+    const frontWeight = counters.pet >= 30 ? 20 : 10;
+    const doorWeight = hour >= 16 && hour < 19 ? 8 : 3;
+    return [['wander', 30], ['sit', 13], ['rug', 14], ['window', windowWeight], ['front', frontWeight], ['door', doorWeight], ['trick', 4]];
+  }
+  function addOptionalActivities(options, state, stats, low, layout, pal) {
+    const counters = state.bun.counters;
+    if (state.house.owned.some((id) => id.startsWith('toy_')) && !low) options.push(['toy', counters.play >= 10 ? 18 : 9]);
+    if (pal) options.push(['friend', 16]);
+    if (layout.lvl >= 4 && B.scene.light().fireOn) options.push(['fire', 16]);
+    if (stats.joy < 30) options.push(['mope', 26]);
   }
   function handlePriority(S, stats, hour, now, spots) {
     if (S.focus) { companion(); return true; }

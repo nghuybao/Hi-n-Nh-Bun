@@ -147,19 +147,29 @@
     if (a.pose === 'sleep') { a.until = pnow() + 20000; return; }
     settle(a, restSpot(a, i), true);
   }
+  function advanceActor(actor, time, dt, index) {
+    if (!actor.el?.isConnected) return;
+    if (!actor.target) { if (time > actor.until) decide(actor, index); return; }
+    const dx = actor.target.x - actor.x, dy = actor.target.y - actor.y, distance = Math.hypot(dx, dy);
+    const speed = SPEED[actor.kind] * (actor.fast ? 2.6 : 1) * (reduce() ? 5 : 1);
+    if (Math.abs(dx) > 2) actor.dir = dx > 0 ? 1 : -1;
+    if (distance <= speed * dt) return arriveActor(actor);
+    actor.x += (dx / distance) * speed * dt;
+    actor.y += (dy / distance) * speed * dt;
+    apply(actor);
+  }
+  function arriveActor(actor) {
+    actor.x = actor.target.x; actor.y = actor.target.y; actor.target = null;
+    actor.el.classList.remove('moving');
+    const callback = actor.onArrival;
+    actor.onArrival = null;
+    apply(actor);
+    if (callback) callback();
+  }
   function frame(t) {
     const dt = Math.min(0.12, (t - last) / 1000);
     last = t;
-    Object.keys(actors).forEach((id, i) => {
-      const a = actors[id];
-      if (!a.el?.isConnected) return;
-      if (a.target) {
-        const dx = a.target.x - a.x, dy = a.target.y - a.y, d = Math.hypot(dx, dy), sp = SPEED[a.kind] * (a.fast ? 2.6 : 1) * (reduce() ? 5 : 1);
-        if (Math.abs(dx) > 2) a.dir = dx > 0 ? 1 : -1;
-        if (d <= sp * dt) { a.x = a.target.x; a.y = a.target.y; a.target = null; a.el.classList.remove('moving'); const fn = a.onArrival; a.onArrival = null; apply(a); if (fn) fn(); }
-        else { a.x += (dx / d) * sp * dt; a.y += (dy / d) * sp * dt; apply(a); }
-      } else if (t > a.until) decide(a, i);
-    });
+    Object.keys(actors).forEach((id, i) => advanceActor(actors[id], t, dt, i));
     requestAnimationFrame(frame);
   }
   function bind() {

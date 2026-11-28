@@ -88,6 +88,66 @@
     B.addBond(3); B.care();
   }
 
+  function updateTaskFields(task, patch) {
+    if (patch.title != null) { const title = String(patch.title).trim().slice(0, 140); if (title) task.title = title; }
+    if (patch.cat != null) task.cat = String(patch.cat).slice(0, 30) || 'Khác';
+    if (patch.load && B.LOADS[patch.load]) task.load = patch.load;
+    if (patch.diff && B.DIFFS[patch.diff]) task.diff = patch.diff;
+    if (patch.deadline !== undefined) task.deadline = patch.deadline || null;
+    if (patch.prefTime !== undefined) task.prefTime = patch.prefTime || null;
+    if (patch.shiftPref !== undefined) task.shiftPref = patch.shiftPref === 'am' || patch.shiftPref === 'pm' ? patch.shiftPref : null;
+    if (patch.notes != null) task.notes = String(patch.notes).trim().slice(0, 500);
+    if (patch.dod != null) {
+      const description = String(patch.dod).trim().slice(0, 240);
+      if (description !== task.dod) { task.dod = description; task.dodAuto = !description; }
+    }
+  }
+
+  function updatePriority(task, priority) {
+    if (!priority || !B.PRI[priority]) return false;
+    const result = B.tasks.capPriority(priority, task.date, task.id);
+    task.priority = result.priority;
+    return result.capped;
+  }
+
+  function updateEstimate(task, estimate) {
+    const next = U.clamp(Math.round(+estimate), 5, 600), unfinished = task.steps.filter((step) => !step.done);
+    if (!unfinished.length) {
+      task.est = next;
+      if (next > 90 && !task.done) task.steps = B.plan.makeSteps(task.title, next);
+      return;
+    }
+    const ratio = next / Math.max(5, unfinished.reduce((sum, step) => sum + step.est, 0));
+    unfinished.forEach((step) => { step.est = B.plan.round5(step.est * ratio); });
+    task.est = task.steps.reduce((sum, step) => sum + step.est, 0);
+  }
+
+  function updateAutoDescription(task) {
+    if (!task.dodAuto && task.dod) return;
+    task.dod = B.plan.scope(task.title, Math.min(90, task.est));
+    task.dodAuto = true;
+  }
+
+  function appendVolumeSuggestions(summary, out) {
+    if (summary.rate >= 0.8 && summary.total >= 3) out.push(`Một ngày rất trọn vẹn. Số lượng ${summary.total} việc có vẻ vừa sức, hãy giữ nhịp này.`);
+    if (summary.total > 6 && summary.rate < 0.7) out.push(`Hôm nay có ${summary.total} việc, hơi nhiều. Ngày mai thử chọn tối đa 5 việc.`);
+    if (summary.acc && summary.acc.n >= 2 && summary.acc.ratio > 1.25) out.push(`Các việc hôm nay mất khoảng ${Math.round(summary.acc.ratio * 100)}% thời gian dự kiến. Ngày mai hãy cộng thêm một phần tư thời gian cho việc tương tự.`);
+    const urgentLeft = summary.pri.ui[1] - summary.pri.ui[0];
+    if (urgentLeft > 0) out.push(`Còn ${urgentLeft} việc Gấp & Quan trọng dang dở. Ngày mai hãy làm nó đầu tiên, trước khi mở tin nhắn.`);
+  }
+
+  function appendShiftSuggestions(summary, out) {
+    const completionRate = (shift) => shift[1] ? shift[0] / shift[1] : null;
+    const morning = completionRate(summary.am), evening = completionRate(summary.pm);
+    if (morning != null && evening != null && morning < evening - 0.3) out.push('Ca sáng hụt hơn ca chiều. Thử bắt đầu buổi sáng bằng một việc chỉ mất 10 phút để lấy đà.');
+    if (morning != null && evening != null && evening < morning - 0.3) out.push('Ca chiều tối đuối hơn ca sáng. Thử dồn việc quan trọng lên buổi sáng.');
+  }
+
+  function appendFollowUpSuggestions(summary, out) {
+    if (summary.stuck?.length) out.push(`Việc "${summary.stuck[0].title}" đã dời ${summary.stuck[0].carried} lần. Thử chia nhỏ nó ra, hoặc mạnh dạn bỏ đi.`);
+    if (!summary.focusMin && summary.rate < 0.8) out.push('Thử một phiên "Ngồi cùng Bun" 25 phút cho việc khó nhất của ngày mai.');
+  }
+
   function closeDay(date) {
     const S = B.S, list = S.tasks.filter((t) => t.date === date);
     if (!list.length && !S.restDays[date] && !(S.day.date === date && S.day.coinsEarned)) return;
@@ -153,23 +213,10 @@
     update(id, patch) {
       const t = B.tasks.get(id);
       if (!t) return null;
-      let capped = false;
-      if (patch.title != null) { const s = String(patch.title).trim().slice(0, 140); if (s) t.title = s; }
-      if (patch.priority && B.PRI[patch.priority]) { const c = B.tasks.capPriority(patch.priority, t.date, t.id); t.priority = c.priority; capped = c.capped; }
-      if (patch.cat != null) t.cat = String(patch.cat).slice(0, 30) || 'Khác';
-      if (patch.load && B.LOADS[patch.load]) t.load = patch.load;
-      if (patch.diff && B.DIFFS[patch.diff]) t.diff = patch.diff;
-      if (patch.deadline !== undefined) t.deadline = patch.deadline || null;
-      if (patch.prefTime !== undefined) t.prefTime = patch.prefTime || null;
-      if (patch.shiftPref !== undefined) t.shiftPref = patch.shiftPref === 'am' || patch.shiftPref === 'pm' ? patch.shiftPref : null;
-      if (patch.notes != null) t.notes = String(patch.notes).trim().slice(0, 500);
-      if (patch.dod != null) { const d = String(patch.dod).trim().slice(0, 240); if (d !== t.dod) { t.dod = d; t.dodAuto = !d; } }
-      if (patch.est != null && +patch.est !== t.est) {
-        const est = U.clamp(Math.round(+patch.est), 5, 600), undone = t.steps.filter((s) => !s.done);
-        if (undone.length) { const k = est / Math.max(5, undone.reduce((a, s) => a + s.est, 0)); undone.forEach((s) => (s.est = B.plan.round5(s.est * k))); t.est = t.steps.reduce((a, s) => a + s.est, 0); }
-        else { t.est = est; if (est > 90 && !t.done) t.steps = B.plan.makeSteps(t.title, est); }
-      }
-      if (t.dodAuto || !t.dod) { t.dod = B.plan.scope(t.title, Math.min(90, t.est)); t.dodAuto = true; }
+      const capped = updatePriority(t, patch.priority);
+      updateTaskFields(t, patch);
+      if (patch.est != null && +patch.est !== t.est) updateEstimate(t, patch.est);
+      updateAutoDescription(t);
       B.store.save(); B.emit('tasks');
       return { task: t, capped };
     },
@@ -275,19 +322,11 @@
     },
     suggestions(sum) {
       const out = [], tmr = B.tasks.list(B.tasks.tomorrow()).length;
-      const r = (x) => (x[1] ? x[0] / x[1] : null);
       if (!sum.total) out.push('Hôm nay chưa có việc nào được ghi lại. Ngày mai thử đặt ba việc nhỏ thôi, Bun sẽ chờ.');
       else {
-        if (sum.rate >= 0.8 && sum.total >= 3) out.push(`Một ngày rất trọn vẹn. Số lượng ${sum.total} việc có vẻ vừa sức, hãy giữ nhịp này.`);
-        if (sum.total > 6 && sum.rate < 0.7) out.push(`Hôm nay có ${sum.total} việc, hơi nhiều. Ngày mai thử chọn tối đa 5 việc.`);
-        if (sum.acc && sum.acc.n >= 2 && sum.acc.ratio > 1.25) out.push(`Các việc hôm nay mất khoảng ${Math.round(sum.acc.ratio * 100)}% thời gian dự kiến. Ngày mai hãy cộng thêm một phần tư thời gian cho việc tương tự.`);
-        const uiLeft = sum.pri.ui[1] - sum.pri.ui[0];
-        if (uiLeft > 0) out.push(`Còn ${uiLeft} việc Gấp & Quan trọng dang dở. Ngày mai hãy làm nó đầu tiên, trước khi mở tin nhắn.`);
-        const am = r(sum.am), pm = r(sum.pm);
-        if (am != null && pm != null && am < pm - 0.3) out.push('Ca sáng hụt hơn ca chiều. Thử bắt đầu buổi sáng bằng một việc chỉ mất 10 phút để lấy đà.');
-        if (am != null && pm != null && pm < am - 0.3) out.push('Ca chiều tối đuối hơn ca sáng. Thử dồn việc quan trọng lên buổi sáng.');
-        if (sum.stuck?.length) out.push(`Việc "${sum.stuck[0].title}" đã dời ${sum.stuck[0].carried} lần. Thử chia nhỏ nó ra, hoặc mạnh dạn bỏ đi.`);
-        if (!sum.focusMin && sum.rate < 0.8) out.push('Thử một phiên "Ngồi cùng Bun" 25 phút cho việc khó nhất của ngày mai.');
+        appendVolumeSuggestions(sum, out);
+        appendShiftSuggestions(sum, out);
+        appendFollowUpSuggestions(sum, out);
       }
       if (!tmr) out.push('Ngày mai chưa có kế hoạch. Dành hai phút chọn ba việc chính nhé.');
       return out.slice(0, 3);

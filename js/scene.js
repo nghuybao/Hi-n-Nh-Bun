@@ -311,18 +311,25 @@
     moon.style.display = '';
     moon.setAttribute('transform', `translate(${(w.x1 + 20 + np * (w.w - 40)).toFixed(1)},${(w.bot - 70 - Math.sin(Math.PI * np) * (w.bot - w.top) * 0.55).toFixed(1)})`);
   }
-  function drawLightSources(S, lampOn, fireOn, dark) {
+  function lampSources(S, lampOn) {
     const src = [];
-    if (lampOn) {
-      src.push({ x: L.deskLamp.x, y: L.deskLamp.y + 30, r: 440, a: 1, halo: 64, hy: L.deskLamp.y });
-      const lp = S.house.placed.lamp;
-      if (lp) { const ly = L.lamp.y - (lp === 'lamp1' ? 250 : 170); src.push({ x: L.lamp.x, y: ly + 40, r: 420, a: 1, halo: lp === 'lamp1' ? 70 : 84, hy: ly }); }
-      if (S.house.placed.lights) for (let x = 85; x < L.W; x += 190) src.push({ x, y: 100, r: 170, a: 0.75, halo: 0 });
-    }
+    if (!lampOn) return src;
+    src.push({ x: L.deskLamp.x, y: L.deskLamp.y + 30, r: 440, a: 1, halo: 64, hy: L.deskLamp.y });
+    const lamp = S.house.placed.lamp;
+    if (lamp) { const y = L.lamp.y - (lamp === 'lamp1' ? 250 : 170); src.push({ x: L.lamp.x, y: y + 40, r: 420, a: 1, halo: lamp === 'lamp1' ? 70 : 84, hy: y }); }
+    if (S.house.placed.lights) for (let x = 85; x < L.W; x += 190) src.push({ x, y: 100, r: 170, a: 0.75, halo: 0 });
+    return src;
+  }
+  function effectSources(S, lampOn, fireOn, dark) {
+    const src = [];
     if (fireOn) src.push({ x: L.shelf.cx, y: 500, r: lampOn ? 340 : 280, a: 1, halo: 78, hy: 500, cls: 'flick' });
     if (!lampOn && dark) src.push({ x: L.jar.x, y: L.jar.y, r: 110, a: 0.55, halo: 26, hy: L.jar.y });
-    el('cuts').innerHTML = src.map((s) => `<circle class="${s.cls || ''}" cx="${s.x}" cy="${s.y}" r="${s.r}" fill="url(#cut)" opacity="${s.a}"/>`).join('');
-    el('halos').innerHTML = src.filter((s) => s.halo).map((s) => `<circle class="${s.cls || ''}" cx="${s.x}" cy="${s.hy}" r="${s.halo * 1.7}" fill="url(#halo)" opacity=".55"/>`).join('');
+    return src;
+  }
+  function drawLightSources(S, lampOn, fireOn, dark) {
+    const sources = lampSources(S, lampOn).concat(effectSources(S, lampOn, fireOn, dark));
+    el('cuts').innerHTML = sources.map((source) => `<circle class="${source.cls || ''}" cx="${source.x}" cy="${source.y}" r="${source.r}" fill="url(#cut)" opacity="${source.a}"/>`).join('');
+    el('halos').innerHTML = sources.filter((source) => source.halo).map((source) => `<circle class="${source.cls || ''}" cx="${source.x}" cy="${source.hy}" r="${source.halo * 1.7}" fill="url(#halo)" opacity=".55"/>`).join('');
   }
   function updateBeam(h, wx, k, w, lampOn, closed) {
     let weatherFactor = 1;
