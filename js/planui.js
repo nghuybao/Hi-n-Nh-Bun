@@ -161,18 +161,28 @@
     const moved = noticeChanges(date, plan);
     let head;
     if (isToday) {
-    let sub = `${dur(plan.stats.work)} việc còn lại, dự kiến xong lúc ${P().fmtMin(plan.stats.end)}.${left > 0 ? '' : ' Đã hết lượt thưởng đầy đủ.'}`;
-    if (!stt.total) sub = 'Thêm vài việc, Bun sẽ gợi ý thứ tự và giờ làm.';
-    else if (stt.done === stt.total) sub = 'Xong hết rồi. Bun đang rất vui.';
+      let rewardNote = '';
+      if (left <= 0) rewardNote = ' Đã hết lượt thưởng đầy đủ.';
+      let sub = `${dur(plan.stats.work)} việc còn lại, dự kiến xong lúc ${P().fmtMin(plan.stats.end)}.${rewardNote}`;
+      if (!stt.total) {
+        sub = 'Thêm vài việc, Bun sẽ gợi ý thứ tự và giờ làm.';
+      } else if (stt.done === stt.total) {
+        sub = 'Xong hết rồi. Bun đang rất vui.';
+      }
       const taskSummary = stt.total ? `${stt.done}/${stt.total} việc hôm nay` : 'Chưa có việc nào';
       head = `<div class="progress-card"><div class="ring" style="--p:${pct}"><span>${pct}<small>%</small></span></div><div class="pc-text"><strong>${taskSummary}</strong><span>${sub}</span></div></div>`;
     } else {
-    const n = all.length;
-    let tip = `Đã có ${n} việc, hơi nhiều rồi. Thử bớt đi để ngày mai nhẹ hơn.`;
-    if (!n) tip = 'Chọn ba việc chính cho ngày mai. Việc lên kế hoạch trước được thưởng thêm 20%.';
-    else if (n <= 5) tip = `Đã có ${n} việc, tổng ${dur(plan.stats.work)}. Một ngày đẹp thường chỉ cần ba đến năm việc.`;
+      const n = all.length;
+      let tip = `Đã có ${n} việc, hơi nhiều rồi. Thử bớt đi để ngày mai nhẹ hơn.`;
+      if (!n) {
+        tip = 'Chọn ba việc chính cho ngày mai. Việc lên kế hoạch trước được thưởng thêm 20%.';
+      } else if (n <= 5) {
+        tip = `Đã có ${n} việc, tổng ${dur(plan.stats.work)}. Một ngày đẹp thường chỉ cần ba đến năm việc.`;
+      }
       let meter = '';
-      for (let i = 0; i < 5; i++) meter += `<i class="${i < n ? 'on' : ''}"></i>`;
+      for (let i = 0; i < 5; i++) {
+        meter += `<i class="${i < n ? 'on' : ''}"></i>`;
+      }
       const extraCount = n > 5 ? `<b>+${n - 5}</b>` : '';
       head = `<div class="plan-card ${n > 5 ? 'warn' : ''}"><strong>${U.fmtDate(date)}</strong><span>${tip}</span><div class="plan-meter">${meter}${extraCount}</div></div>`;
     }
