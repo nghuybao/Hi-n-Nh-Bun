@@ -13,7 +13,10 @@
   // Tốc độ đi theo tâm trạng: đói, buồn, căng thẳng thì chậm hẳn lại
   // Tiếng động gắn đúng với hành động của Bun (kênh tiếng thú cưng hoặc tiếng tương tác)
   const snd = (n) => { if (B.audio) B.audio.play(n); };
-  const moodSpeed = () => { const m = B.mood(); return m === 'needy' ? 0.5 : m === 'hungry' || m === 'stressed' ? 0.62 : m === 'sad' ? 0.72 : 1; };
+  const moodSpeed = () => {
+    const speeds = { needy: 0.5, hungry: 0.62, stressed: 0.62, sad: 0.72 };
+    return speeds[B.mood()] || 1;
+  };
   const cool = (key, ms) => { const t = pnow(); if (st.cool[key] && t < st.cool[key]) { return false; } st.cool[key] = t + ms; return true; };
 
   /* ---------- Gắn vào cảnh ---------- */
@@ -55,9 +58,15 @@
     const mood = B.mood(), t = pnow();
     el.dataset.mood = mood;
     const sleeping = st.pose === 'sleep';
-    el.dataset.eyes = sleeping ? 'closed' : st.eyes && t < st.eyesUntil ? st.eyes : 'open';
+    let eyes = 'open';
+    if (sleeping) eyes = 'closed';
+    else if (st.eyes && t < st.eyesUntil) eyes = st.eyes;
+    el.dataset.eyes = eyes;
     const low = mood === 'sad' || mood === 'hungry' || mood === 'stressed' || mood === 'needy';
-    el.dataset.mouth = sleeping ? 'calm' : low ? 'sad' : mood === 'sleepy' || st.pose === 'lie' ? 'calm' : 'open';
+    let mouth = 'open';
+    if (sleeping || mood === 'sleepy' || st.pose === 'lie') mouth = 'calm';
+    else if (low) mouth = 'sad';
+    el.dataset.mouth = mouth;
     if (st.eyes === 'happy' && t < st.eyesUntil && !sleeping) el.dataset.mouth = 'open';
     // Đói, buồn hay căng thẳng: đuôi thôi vẫy, bước chân chậm và nặng nề hơn
     el.classList.toggle('wag', !sleeping && (mood === 'happy' || mood === 'ok'));
@@ -245,7 +254,10 @@
   function pet() {
     if (!el || B.S.bun.away) return;
     B.careActions.pet();
-    snd(st.pose === 'sleep' ? 'sleep' : B.mood() === 'happy' || B.mood() === 'ok' ? 'happy' : 'whine');
+    let sound = 'whine';
+    if (st.pose === 'sleep') sound = 'sleep';
+    else if (B.mood() === 'happy' || B.mood() === 'ok') sound = 'happy';
+    snd(sound);
     if (st.pose === 'sleep') {
       const tok = script();
       setPose('lie'); st.eyes = 'closed'; st.eyesUntil = pnow() + 1200; applyFace();
@@ -342,7 +354,10 @@
     if (st.pose === 'back' || st.pose === 'eat') setPose('sit');
     happy(2800); jump(2); sparkles(); hearts(2);
     snd('happy');
-    say(U.pick(info.allDone ? B.LINES.allDone : info.task?.priority === 'ui' ? B.LINES.taskBig : B.LINES.taskDone), 4200);
+    let lines = B.LINES.taskDone;
+    if (info.allDone) lines = B.LINES.allDone;
+    else if (info.task?.priority === 'ui') lines = B.LINES.taskBig;
+    say(U.pick(lines), 4200);
     if (info.allDone && !B.S.focus) later(tok, 1100, () => zoomies(tok, 3, () => { setPose('sit'); happy(2000); free(tok, 3000); }));
     else later(tok, 2600, () => free(tok, B.S.focus ? 300 : 1500));
   }
@@ -365,7 +380,11 @@
       onArrival() {
         setPose('stand'); jump(2); happy(3200); hearts(far ? 4 : 2);
         snd('bark'); setTimeout(() => snd('happy'), 450);
-        sayCat(awayMs > 48 * HOUR ? 'welcomeVeryLong' : awayMs > 12 * HOUR ? 'welcomeLong' : far ? 'welcomeMid' : 'welcomeShort', 5000);
+        let greeting = 'welcomeShort';
+        if (far) greeting = 'welcomeMid';
+        if (awayMs > 12 * HOUR) greeting = 'welcomeLong';
+        if (awayMs > 48 * HOUR) greeting = 'welcomeVeryLong';
+        sayCat(greeting, 5000);
         later(tok, 3200, () => { setPose('sit'); free(tok, 4000); });
       },
     });
