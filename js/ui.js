@@ -72,9 +72,20 @@
   let lastCoins = null;
   function skyText() {
     const h = B.time.visualHour(), wx = B.scene.weather();
-    const part = h < 5 ? 'Đêm khuya' : h < 7 ? 'Sáng sớm' : h < 11 ? 'Buổi sáng' : h < 13.5 ? 'Buổi trưa' : h < 17 ? 'Buổi chiều' : h < 18.9 ? 'Hoàng hôn' : h < 22.5 ? 'Buổi tối' : 'Đêm';
-    const w = wx === 'rain' ? 'trời mưa' : wx === 'cloudy' ? 'nhiều mây' : h >= 19 || h < 5 ? 'trời quang' : 'có nắng';
-    return { icon: wx === 'rain' ? 'rain' : wx === 'cloudy' ? 'cloud' : h >= 18.9 || h < 5.6 ? 'moon' : 'sun', text: `${part}, ${w}` };
+    let part = 'Đêm';
+    if (h < 5) part = 'Đêm khuya';
+    else if (h < 7) part = 'Sáng sớm';
+    else if (h < 11) part = 'Buổi sáng';
+    else if (h < 13.5) part = 'Buổi trưa';
+    else if (h < 17) part = 'Buổi chiều';
+    else if (h < 18.9) part = 'Hoàng hôn';
+    else if (h < 22.5) part = 'Buổi tối';
+
+    let weather = 'có nắng', icon = 'sun';
+    if (wx === 'rain') { weather = 'trời mưa'; icon = 'rain'; }
+    else if (wx === 'cloudy') { weather = 'nhiều mây'; icon = 'cloud'; }
+    else if (h >= 18.9 || h < 5.6) { weather = 'trời quang'; icon = 'moon'; }
+    return { icon, text: `${part}, ${weather}` };
   }
   function renderHud() {
     const S = B.S, st = S.bun.stats, bond = B.bond(S.bun.bondXp);
@@ -115,7 +126,9 @@
     let heat = '';
     for (let i = 0; i < 35; i++) {
       const k = U.addDays(today, -34 + i), s = dayInfo(k), rate = s?.total ? s.done / s.total : 0;
-      const cls = S.restDays[k] ? 'rest' : !s?.done ? '' : rate >= 1 ? 'l3' : rate >= 0.5 ? 'l2' : 'l1';
+      let cls = '';
+      if (S.restDays[k]) cls = 'rest';
+      else if (s?.done) cls = rate >= 1 ? 'l3' : rate >= 0.5 ? 'l2' : 'l1';
       const title = s ? `: ${s.done}/${s.total} việc` : '';
       heat += `<i class="${cls} ${k === today ? 'now' : ''}" title="${U.fmtDate(k)}${title}"></i>`;
     }
@@ -133,15 +146,17 @@
       const details = open ? `<ul class="hist-items">${items}</ul>` : '';
       return `<li class="${open ? 'open' : ''}"><button class="hist-row" data-hist="${k}" aria-expanded="${open}">${ic('chevron')}<strong>${U.fmtDate(k)}</strong><span class="grow"></span><span>${dayLabel}${coins}</span></button>${details}</li>`;
     }).join('');
+    const focusTime = fm >= 60 ? `${Math.floor(fm / 60)} giờ ${fm % 60 ? (fm % 60) + '′' : ''}` : fm + ' phút';
+    const historyList = hist ? `<ul class="hist">${hist}</ul>` : '<p class="empty">Lịch sử sẽ xuất hiện sau ngày đầu tiên.</p>';
     $('#tab-journey').innerHTML = `<div class="cards">
         <div class="card"><b>${B.tasks.liveStreak()} ngày</b><span>Chuỗi hiện tại · dài nhất ${S.streak.best}</span></div>
         <div class="card"><b>${S.totals.tasksDone}</b><span>Việc đã hoàn thành</span></div>
         <div class="card"><b>${wt ? Math.round((wd / wt) * 100) : 0}%</b><span>Tỉ lệ hoàn thành 7 ngày</span></div>
-        <div class="card"><b>${fm >= 60 ? `${Math.floor(fm / 60)} giờ ${fm % 60 ? (fm % 60) + '′' : ''}` : fm + ' phút'}</b><span>Ngồi cùng Bun</span></div></div>
+        <div class="card"><b>${focusTime}</b><span>Ngồi cùng Bun</span></div></div>
       <h3 class="sec-title">Bảy ngày qua</h3><div class="week">${week}</div>
       <h3 class="sec-title">Năm tuần gần đây <small>ô càng đậm là ngày càng trọn vẹn</small></h3><div class="heat">${heat}</div>
       <h3 class="sec-title">Thành tích <small>${got.length}/${B.ACH.length}</small></h3><ul class="ach">${got.map((a) => achRow(a, true)).join('')}${locked.map((a) => achRow(a, false)).join('')}</ul>
-      <h3 class="sec-title">Lịch sử</h3>${hist ? `<ul class="hist">${hist}</ul>` : '<p class="empty">Lịch sử sẽ xuất hiện sau ngày đầu tiên.</p>'}`;
+      <h3 class="sec-title">Lịch sử</h3>${historyList}`;
   }
   function renderTabs() {
     renderHead();
