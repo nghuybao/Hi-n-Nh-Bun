@@ -147,30 +147,51 @@
     lie: { d: 'M-56,-70 C-30,-72 10,-69 44,-67 C50,-50 50,-20 44,-2 L-56,-2 C-62,-24 -62,-50 -56,-70Z', box: [-64, -74, 116, 74], trim: [[-64, -74, 13, 74], [37, -74, 15, 74]], wing: [-8, -68], along: 'x' },
     back: { d: 'M-28,-91 C-10,-100 10,-100 28,-91 C44,-78 54,-50 51,-22 L-51,-22 C-54,-50 -44,-78 -28,-91Z', box: [-56, -102, 112, 82], trim: [[-56, -33, 112, 11]], wing: [0, -84], along: 'y' },
   };
+  function stripePattern(g, T, box) {
+    const { x, y, w, h } = box, bands = g.pat === 'bands', step = bands ? 26 : 14, thickness = bands ? 12 : 5;
+    let pattern = '';
+    if (T.along === 'x') for (let xx = x + 16; xx < x + w - 12; xx += step) pattern += `<rect x="${xx}" y="${y}" width="${thickness}" height="${h}" fill="${g.pc}"/>`;
+    else for (let yy = y + 12; yy < y + h - 12; yy += step) pattern += `<rect x="${x}" y="${yy}" width="${w}" height="${thickness}" fill="${g.pc}"/>`;
+    return pattern;
+  }
+  function knitPattern(g, box) {
+    const { x, y, w, h } = box;
+    let pattern = '';
+    for (let yy = y + 10; yy < y + h; yy += 13) {
+      let path = `M${x},${yy}`;
+      for (let xx = x; xx < x + w; xx += 12) path += ' l6,5 l6,-5';
+      pattern += `<path d="${path}" stroke="${g.pc}" stroke-width="1.8" fill="none"/>`;
+    }
+    return pattern;
+  }
+  function zigPattern(g, box) {
+    const { x, y, w, h } = box, middle = y + h * 0.5;
+    let path = `M${x},${middle}`;
+    for (let xx = x; xx < x + w; xx += 16) path += ' l8,-9 l8,9';
+    let pattern = `<path d="${path}" stroke="${g.pc}" stroke-width="4" fill="none" stroke-linejoin="round"/>`;
+    for (let xx = x + 12; xx < x + w; xx += 20) pattern += `<circle cx="${xx}" cy="${middle - 22}" r="2.6" fill="${g.pc}"/><circle cx="${xx + 10}" cy="${middle + 18}" r="2.6" fill="${g.pc}"/>`;
+    return pattern;
+  }
+  function flowerPattern(g, box) {
+    const { x, y, w, h } = box;
+    let pattern = '', row = 0;
+    for (let yy = y + 14; yy < y + h - 6; yy += 22) {
+      for (let xx = x + 18 + (row++ % 2) * 12; xx < x + w - 10; xx += 28) {
+        pattern += `<circle cx="${xx - 3.4}" cy="${yy}" r="3" fill="${g.pc}"/><circle cx="${xx + 3.4}" cy="${yy}" r="3" fill="${g.pc}"/><circle cx="${xx}" cy="${yy - 3.4}" r="3" fill="${g.pc}"/><circle cx="${xx}" cy="${yy + 3.4}" r="3" fill="${g.pc}"/><circle cx="${xx}" cy="${yy}" r="1.8" fill="#fff"/>`;
+      }
+    }
+    return pattern;
+  }
+  function pocketPattern(g, box) {
+    const { x, y, w, h } = box, px = x + w * 0.42, py = y + h * 0.5;
+    return `<rect x="${px}" y="${py}" width="24" height="18" rx="3" fill="${g.pc}"/><path d="M${px + 2},${py + 5} h20" stroke="${g.trim}" stroke-width="1.5" stroke-dasharray="3 2"/><path d="M${x + w * 0.5},${y} v${h}" stroke="${g.trim}" stroke-width="1.4" stroke-dasharray="4 3" opacity=".6"/>`;
+  }
+  const PATTERNS = { stripes: stripePattern, bands: stripePattern, knit: knitPattern, zig: zigPattern, flowers: flowerPattern, pocket: pocketPattern };
   function garment(id, pose) {
     const g = GARMENTS[id], T = TORSO[pose];
     if (!g || !T) return '';
     const cid = 'gc' + ++gid, x = T.box[0], y = T.box[1], w = T.box[2], h = T.box[3];
-    let pat = '';
-    if (g.pat === 'stripes' || g.pat === 'bands') {
-      const step = g.pat === 'bands' ? 26 : 14, th = g.pat === 'bands' ? 12 : 5;
-      if (T.along === 'x') for (let xx = x + 16; xx < x + w - 12; xx += step) pat += `<rect x="${xx}" y="${y}" width="${th}" height="${h}" fill="${g.pc}"/>`;
-      else for (let yy = y + 12; yy < y + h - 12; yy += step) pat += `<rect x="${x}" y="${yy}" width="${w}" height="${th}" fill="${g.pc}"/>`;
-    } else if (g.pat === 'knit') {
-    for (let yy = y + 10; yy < y + h; yy += 13) { let d = `M${x},${yy}`; for (let xx = x; xx < x + w; xx += 12) { d += ' l6,5 l6,-5'; } pat += `<path d="${d}" stroke="${g.pc}" stroke-width="1.8" fill="none"/>`; }
-    } else if (g.pat === 'zig') {
-      const my = y + h * 0.5;
-      let d = `M${x},${my}`;
-      for (let xx = x; xx < x + w; xx += 16) d += ' l8,-9 l8,9';
-      pat += `<path d="${d}" stroke="${g.pc}" stroke-width="4" fill="none" stroke-linejoin="round"/>`;
-      for (let xx = x + 12; xx < x + w; xx += 20) pat += `<circle cx="${xx}" cy="${my - 22}" r="2.6" fill="${g.pc}"/><circle cx="${xx + 10}" cy="${my + 18}" r="2.6" fill="${g.pc}"/>`;
-    } else if (g.pat === 'flowers') {
-      let n = 0;
-      for (let yy = y + 14; yy < y + h - 6; yy += 22) for (let xx = x + 18 + (n++ % 2) * 12; xx < x + w - 10; xx += 28) pat += `<circle cx="${xx - 3.4}" cy="${yy}" r="3" fill="${g.pc}"/><circle cx="${xx + 3.4}" cy="${yy}" r="3" fill="${g.pc}"/><circle cx="${xx}" cy="${yy - 3.4}" r="3" fill="${g.pc}"/><circle cx="${xx}" cy="${yy + 3.4}" r="3" fill="${g.pc}"/><circle cx="${xx}" cy="${yy}" r="1.8" fill="#fff"/>`;
-    } else if (g.pat === 'pocket') {
-      const px = x + w * 0.42, py = y + h * 0.5;
-      pat += `<rect x="${px}" y="${py}" width="24" height="18" rx="3" fill="${g.pc}"/><path d="M${px + 2},${py + 5} h20" stroke="${g.trim}" stroke-width="1.5" stroke-dasharray="3 2"/><path d="M${x + w * 0.5},${y} v${h}" stroke="${g.trim}" stroke-width="1.4" stroke-dasharray="4 3" opacity=".6"/>`;
-    }
+    const pat = PATTERNS[g.pat]?.(g, T, { x, y, w, h }) || '';
     const trim = T.trim.map((r) => `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" fill="${g.trim}"/>`).join('');
     const wings = g.wings ? `<ellipse cx="${T.wing[0] - 12}" cy="${T.wing[1] - 12}" rx="20" ry="12" fill="#fff" opacity=".85" transform="rotate(-24 ${T.wing[0] - 12} ${T.wing[1] - 12})"/><ellipse cx="${T.wing[0] + 14}" cy="${T.wing[1] - 12}" rx="20" ry="12" fill="#fff" opacity=".85" transform="rotate(24 ${T.wing[0] + 14} ${T.wing[1] - 12})"/>` : '';
     return `${wings}<clipPath id="${cid}"><path d="${T.d}"/></clipPath><g clip-path="url(#${cid})"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${g.base}"/>${pat}${trim}</g><path d="${T.d}" fill="none" stroke="#3A2616" stroke-opacity=".12" stroke-width="2"/>`;

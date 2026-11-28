@@ -85,12 +85,7 @@
   }
   function ballArt(x, y) { return `<g id="wkBall" transform="translate(${x},${y})"><ellipse cx="0" cy="0" rx="14" ry="4" fill="#000" opacity=".15"/><circle cx="0" cy="-15" r="15" fill="${C.dim('#E06A52')}"/><path d="M-13,-20 q13,5 26,0" stroke="#fff" stroke-width="3" fill="none"/></g>`; }
 
-  function build() {
-    palette();
-    const r = $('#world').getBoundingClientRect(), VW = (st.VW = Math.round(U.clamp((800 * r.width) / Math.max(200, r.height), 700, 1800)));
-    const svg = $('#wkSvg');
-    svg.setAttribute('viewBox', `0 0 ${VW} 800`);
-    svg.setAttribute('preserveAspectRatio', 'xMidYMax slice');
+  function buildSky(VW) {
     let stars = '';
     if (C.night) for (let i = 0; i < 40; i++) stars += `<circle cx="${(rnd(i) * VW).toFixed(0)}" cy="${(rnd(i + 50) * 320).toFixed(0)}" r="${(0.8 + rnd(i + 99) * 1.4).toFixed(1)}" fill="#fff" class="star" style="animation-delay:${(rnd(i) * 4).toFixed(1)}s"/>`;
     const h = B.time.visualHour(), dp = (h - 5.6) / 13;
@@ -102,6 +97,8 @@
       <g class="cloud c1" opacity="${C.rain ? 0.9 : 0.75}"><ellipse cx="${VW * 0.2}" cy="130" rx="80" ry="22" fill="${C.dim('#FFFFFF')}"/><ellipse cx="${VW * 0.2 + 50}" cy="116" rx="50" ry="22" fill="${C.dim('#FFFFFF')}"/></g>
       <g class="cloud c2" opacity="${C.rain ? 0.9 : 0.6}"><ellipse cx="${VW * 0.66}" cy="190" rx="70" ry="18" fill="${C.dim('#FFFFFF')}"/></g>`;
     $('#wkSkyG').innerHTML = `<stop offset="0" stop-color="${C.top}"/><stop offset=".75" stop-color="${C.bot}"/>`;
+  }
+  function buildHills(VW) {
     // Đồi xa và hàng cây giữa (trôi chậm hơn để có chiều sâu)
     const farW = (L - VW) * 0.18 + VW + 400;
     const farPoints = Array.from({ length: Math.ceil(farW / 160) + 1 }, (_, i) => `L${i * 160},${(470 - 40 * Math.sin(i * 0.9) - 30 * rnd(i)).toFixed(0)}`).join(' ');
@@ -109,16 +106,23 @@
     let hills = `<path d="M0,520 ${farPoints} L${farW},800 L0,800Z" fill="${C.hillFar}"/>`;
     hills += `<path d="M0,560 ${nearPoints} L${farW},800 L0,800Z" fill="${C.hillNear}"/>`;
     $('#wkFar').innerHTML = hills;
+  }
+  function buildMiddle(VW) {
     const midW = (L - VW) * 0.55 + VW + 300;
     let mid = '';
     for (let x = 60, i = 0; x < midW; x += 190 + rnd(i) * 160, i++) mid += tree(x, 568 + rnd(i + 3) * 10, 0.55 + rnd(i + 5) * 0.25, i);
     $('#wkMid').innerHTML = mid;
+  }
+  function groundBase() {
     // Mặt đất: cỏ, hàng rào, lối đi, các điểm dừng chân
     let g = `<rect x="0" y="560" width="${L}" height="240" fill="${C.grass}"/>`;
     for (let x = 0, i = 0; x < L; x += 70, i++) g += `<path d="M${x + rnd(i) * 40},${600 + rnd(i + 3) * 160} q4,-12 8,0 q4,-10 8,0" stroke="${C.grass2}" stroke-width="2" fill="none"/>`;
     let fence = '';
     for (let x = 0; x < L; x += 64) fence += `<rect x="${x}" y="582" width="7" height="40" rx="2" fill="${C.dim('#E9DCC3')}"/>`;
     g += fence + `<rect x="0" y="592" width="${L}" height="5" fill="${C.dim('#E9DCC3')}"/><rect x="0" y="608" width="${L}" height="5" fill="${C.dim('#E9DCC3')}"/>`;
+    return g;
+  }
+  function backgroundObjects(g) {
     // Đồ vật phía sau lối đi
     for (let x = 700; x < L; x += 700) g += lamp(x, 640);
     POIS.forEach((p, i) => {
@@ -130,12 +134,18 @@
       if (p.kind === 'fountain') g += fountain(p.x + 140, y - 60);
     });
     g += gate(START - 60, pathY(START - 60) - 30);
+    return g;
+  }
+  function pathMarkup(g) {
     // Lối mòn
     let top = '', bot = '';
     for (let x = 0; x <= L; x += 40) { top += `${x},${(pathY(x) - 32).toFixed(1)} `; bot = `${x},${(pathY(x) + 30).toFixed(1)} ` + bot; }
     g += `<polygon points="${top}${bot}" fill="${C.path}"/><polyline points="${top}" fill="none" stroke="${C.pathEdge}" stroke-width="3"/>`;
     for (let i = 0; i < L / 60; i++) { const x = i * 60 + rnd(i) * 50; g += `<ellipse cx="${x.toFixed(0)}" cy="${(pathY(x) + (rnd(i + 2) - 0.5) * 40).toFixed(0)}" rx="${(2 + rnd(i + 4) * 3).toFixed(1)}" ry="2" fill="${C.pathEdge}" opacity=".7"/>`; }
     if (C.rain) for (let i = 0; i < 8; i++) { const x = 400 + i * 600 + rnd(i) * 200; g += `<ellipse cx="${x.toFixed(0)}" cy="${(pathY(x) + 6).toFixed(0)}" rx="40" ry="8" fill="${C.water}" opacity=".7"/>`; }
+    return g;
+  }
+  function foregroundObjects(g) {
     // Đồ vật phía trước lối đi
     POIS.forEach((p, i) => {
       const y = pathY(p.x);
@@ -143,14 +153,19 @@
       if (p.kind === 'butterfly') g += flowers(p.x + 80, y + 64, 77) + `<g id="wkBfly">${butterfly(p.x + 60, y - 60)}</g>`;
       if (p.kind === 'ball') g += ballArt(p.x + 50, y + 4);
     });
-    g += '<g id="wkActors"></g>';
-    $('#wkGround').innerHTML = g;
+    return g + '<g id="wkActors"></g>';
+  }
+  function buildForeground() {
     let fg = '';
     for (let x = 0, i = 0; x < L * 1.3; x += 110, i++) fg += `<path d="M${x},800 q6,-${30 + rnd(i) * 30} 12,0 q6,-${20 + rnd(i + 1) * 30} 12,0" fill="${C.grass2}"/>`;
     $('#wkFg').innerHTML = fg;
+  }
+  function buildRain(VW) {
     let rain = '';
     if (C.rain) for (let i = 0; i < 70; i++) rain += `<path class="drop" d="M${(rnd(i) * (VW + 100)).toFixed(0)},-20 l-7,26" style="animation-delay:${(-rnd(i + 5) * 1.2).toFixed(2)}s;animation-duration:${(0.5 + rnd(i + 9) * 0.4).toFixed(2)}s"/>`;
     $('#wkRain').innerHTML = rain;
+  }
+  function buildActors() {
     // Diễn viên: các bạn đi theo sau, rồi đến Bun ở trước
     const pets = (B.S.pets || []).filter((p) => p.kind !== 'cat');
     st.pets = pets.map((p, i) => ({ pet: p, x: st.x - 120 * (i + 1), dir: 1 }));
@@ -160,6 +175,20 @@
     bun.dataset.mood = B.mood ? B.mood() : 'happy';
     bun.classList.toggle('wag', true);
     place();
+  }
+  function build() {
+    palette();
+    const r = $('#world').getBoundingClientRect(), VW = (st.VW = Math.round(U.clamp((800 * r.width) / Math.max(200, r.height), 700, 1800)));
+    const svg = $('#wkSvg');
+    svg.setAttribute('viewBox', `0 0 ${VW} 800`);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMax slice');
+    buildSky(VW);
+    buildHills(VW);
+    buildMiddle(VW);
+    $('#wkGround').innerHTML = foregroundObjects(pathMarkup(backgroundObjects(groundBase())));
+    buildForeground();
+    buildRain(VW);
+    buildActors();
   }
 
   /* ---------- Di chuyển ---------- */
@@ -347,6 +376,44 @@
       ${recentNote}${thirstNote}
       <div class="row end"><button class="btn primary" data-close data-autofocus>Vào nhà thôi</button></div>` });
   }
+  function pauseWalk(button) {
+    st.paused = !st.paused;
+    let move = st.mode;
+    if (st.paused || st.mode === 'stop') move = 'stop';
+    setMove(move);
+    setPose(st.paused ? 'sit' : 'stand');
+    button.innerHTML = st.paused ? `${ic('play')}Đi tiếp` : `${ic('pause')}Dừng ngắm cảnh`;
+    if (st.paused) say('Ngắm cảnh một chút nha.', 2400);
+  }
+  function runWalk() {
+    if (B.S.bun.stats.energy < 25) return say('Tớ hơi mệt, đi bộ thôi nha.', 2600);
+    if (B.S.bun.stats.hunger < 50) return say('Bụng đói nên tớ không chạy nổi…', 2600);
+    st.paused = false; st.mode = 'run'; st.until = pnow() + 2600; st.target = null;
+    setPose('stand'); setMove('run'); snd('bark'); say('Gâu! Chạy nè!', 1600);
+  }
+  function handleWalkAction(button) {
+    const action = button.dataset.wk;
+    if (action === 'home') { finish('home'); return true; }
+    if (action === 'pause') { pauseWalk(button); return true; }
+    if (action === 'run') { runWalk(); return true; }
+    return false;
+  }
+  function walkToPointer(e) {
+    const svg = $('#wkSvg'), matrix = svg.getScreenCTM();
+    if (!matrix) return;
+    const point = svg.createSVGPoint();
+    point.x = e.clientX; point.y = e.clientY;
+    const position = point.matrixTransform(matrix.inverse());
+    if (position.y < 560) return;
+    st.target = U.clamp(position.x + st.camX, START - 100, END);
+    st.paused = false; st.mode = 'walk'; setPose('stand'); setMove('walk');
+  }
+  function handleWalkClick(e) {
+    const button = e.target.closest('[data-wk]');
+    if (button) { handleWalkAction(button); return; }
+    // Bấm xuống lối đi: Bun đi tới chỗ đó
+    if (e.target.closest('#wkSvg')) walkToPointer(e);
+  }
   function init() {
     const w = document.createElement('div');
     w.id = 'walkScene'; w.className = 'walk-scene'; w.hidden = true;
@@ -356,40 +423,7 @@
       <div class="wk-bubble" id="wkBubble" role="status" aria-live="polite"></div>
       <div class="wk-actions"><button class="act" data-wk="run">${ic('bolt')}Chạy một đoạn</button><button class="act" id="wkPause" data-wk="pause"></button><button class="act home" data-wk="home">${ic('home')}Về nhà</button></div>`;
     $('#world').appendChild(w);
-    w.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-wk]');
-      if (b) {
-        const a = b.dataset.wk;
-        if (a === 'home') return finish('home');
-        if (a === 'pause') {
-          st.paused = !st.paused;
-          let move = st.mode;
-          if (st.paused || st.mode === 'stop') move = 'stop';
-          setMove(move);
-          setPose(st.paused ? 'sit' : 'stand');
-          const label = st.paused ? `${ic('play')}Đi tiếp` : `${ic('pause')}Dừng ngắm cảnh`;
-          b.innerHTML = label;
-          if (st.paused) say('Ngắm cảnh một chút nha.', 2400);
-          return;
-        }
-        if (a === 'run') {
-          if (B.S.bun.stats.energy < 25) return say('Tớ hơi mệt, đi bộ thôi nha.', 2600);
-          if (B.S.bun.stats.hunger < 50) return say('Bụng đói nên tớ không chạy nổi…', 2600);
-          st.paused = false; st.mode = 'run'; st.until = pnow() + 2600; st.target = null; setPose('stand'); setMove('run'); snd('bark'); say('Gâu! Chạy nè!', 1600); return;
-        }
-        return;
-      }
-      // Bấm xuống lối đi: Bun đi tới chỗ đó
-      if (e.target.closest('#wkSvg')) {
-        const svg = $('#wkSvg'), m = svg.getScreenCTM();
-        if (!m) return;
-        const pt = svg.createSVGPoint();
-        pt.x = e.clientX; pt.y = e.clientY;
-        const p = pt.matrixTransform(m.inverse());
-        if (p.y < 560) return;
-        st.target = U.clamp(p.x + st.camX, START - 100, END); st.paused = false; st.mode = 'walk'; setPose('stand'); setMove('walk');
-      }
-    });
+    w.addEventListener('click', handleWalkClick);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.on && !B.ui.state.modals.length) finish('home'); });
   }
 

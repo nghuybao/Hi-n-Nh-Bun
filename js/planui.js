@@ -90,34 +90,57 @@
     const dayActions = isToday ? a('skip', 'Bỏ qua hôm nay') + a('tomorrow', 'Dời sang mai', 'arrow') : a('totoday', 'Chuyển về hôm nay');
     return `<div class="blk-menu">${a('edit', 'Sửa', 'pencil')}${a('minus', '−15′')}${a('plus', '+15′')}${steps}${half}${a('up', 'Đưa lên')}${a('down', 'Đưa xuống')}${dayActions}${a('del', 'Xóa', 'trash')}</div>`;
   }
+  function blockStep(task, block) { return block.stepId && task.steps.find((step) => step.id === block.stepId); }
+  function blockIsRunning(task, block) {
+    return B.S.focus && B.S.focus.taskId === task.id && B.S.focus.kind !== 'break' && (!block.stepId || B.S.focus.stepId === block.stepId);
+  }
+  function blockReward(task, isToday) {
+    return isToday ? B.tasks.preview(task, true).coins : Math.round(B.PRI[task.priority].coins * B.RULES.planBonus);
+  }
+  function blockActions(taskTitle, block, isToday, running) {
+    const check = isToday ? `<button class="chk" data-act="toggle" role="checkbox" aria-checked="false" aria-label="Đánh dấu hoàn thành: ${esc(taskTitle)}">${ic('check')}</button>` : '';
+    const label = running ? 'Đang đếm giờ' : 'Bắt đầu đếm giờ cho khối này';
+    const start = isToday ? `<button data-act="start" title="${label}" aria-label="Bắt đầu đếm giờ">${ic('timer')}</button>` : '';
+    const menu = st.menu === block.key ? menuHTML(task, block, isToday) : '';
+    return { check, start, menu };
+  }
+  function blockStepMarkup(step) { return step ? `<small> · ${esc(step.title)}</small>` : ''; }
+  function blockExtraMarkup(block, task, isToday) {
+    const extra = [`<span class="t-reward">${ic('coin')}+${blockReward(task, isToday)}</span>`];
+    const doneSteps = task.steps.filter((step) => step.done).length;
+    if (task.steps.length) extra.push(`<span class="chip-c">bước ${doneSteps + 1}/${task.steps.length}</span>`);
+    return chips(task, extra);
+  }
+  function taskBlockHTML(block, task, isToday) {
+    const step = blockStep(task, block), running = blockIsRunning(task, block);
+    const actions = blockActions(step ? step.title : task.title, block, isToday, running);
+    const stepTitle = blockStepMarkup(step), outcome = step ? step.outcome || '' : task.dod || '';
+    const stepAttr = block.stepId ? 'data-step="' + block.stepId + '"' : '';
+    const innerBreak = block.inner ? ` +${block.inner} nghỉ` : '';
+    const fixedLabel = block.fixed ? ' · giờ cố định' : '';
+    const runningClass = running ? 'running' : '';
+    const rowClass = `blk p-${task.priority} ${task.load} ${runningClass}`;
+    const times = `${P().fmtMin(block.s)} đến ${P().fmtMin(block.e)}`;
+    const metadata = blockExtraMarkup(block, task, isToday);
+    const why = esc(block.reason || '') + fixedLabel;
+    return `<li class="${rowClass}" draggable="true" data-key="${block.key}" data-id="${task.id}" ${stepAttr}>
+      <div class="blk-time" title="${times}"><b>${P().fmtMin(block.s)}</b><span>${P().fmtMin(block.e)}</span><small>${dur(block.est)}${innerBreak}</small></div>
+      ${actions.check}<div class="t-main"><div class="t-title">${esc(task.title)}${stepTitle}</div>
+        <div class="t-dod">${ic('arrow')}<span>${esc(outcome)}</span></div>
+        <div class="t-meta">${metadata}</div><div class="t-why">${why}</div>${actions.menu}</div>
+      <div class="t-actions on">${actions.start}<button data-act="menu" title="Thao tác khác" aria-label="Thao tác khác" aria-expanded="${st.menu === block.key}">${ic('sliders')}</button></div>
+    </li>`;
+  }
   function blockRow(b, date, isToday) {
     const t = B.tasks.get(b.taskId);
     if (!t) return '';
     // Việc nhiều bước có nhiều khối: biểu mẫu sửa chỉ hiện ở khối đầu tiên
-    if (st.form && st.form.id === t.id) { if (st.formShown) { return ''; } st.formShown = true; return formHTML(); }
-    const step = b.stepId && t.steps.find((s) => s.id === b.stepId), running = B.S.focus && B.S.focus.taskId === t.id && B.S.focus.kind !== 'break' && (!b.stepId || B.S.focus.stepId === b.stepId);
-    const pv = isToday ? B.tasks.preview(t, true).coins : Math.round(B.PRI[t.priority].coins * B.RULES.planBonus);
-    const nSteps = t.steps.length, doneSteps = t.steps.filter((s) => s.done).length;
-    const extra = [`<span class="t-reward">${ic('coin')}+${pv}</span>`];
-    if (nSteps) extra.push(`<span class="chip-c">bước ${doneSteps + 1}/${nSteps}</span>`);
-    const stepAttr = b.stepId ? 'data-step="' + b.stepId + '"' : '';
-    const innerBreak = b.inner ? ` +${b.inner} nghỉ` : '';
-    const taskTitle = step ? step.title : t.title;
-    const checkButton = isToday ? `<button class="chk" data-act="toggle" role="checkbox" aria-checked="false" aria-label="Đánh dấu hoàn thành: ${esc(taskTitle)}">${ic('check')}</button>` : '';
-    const stepTitle = step ? `<small> · ${esc(step.title)}</small>` : '';
-    const outcome = step ? step.outcome || '' : t.dod || '';
-    const menu = st.menu === b.key ? menuHTML(t, b, isToday) : '';
-    const startLabel = running ? 'Đang đếm giờ' : 'Bắt đầu đếm giờ cho khối này';
-    const startButton = isToday ? `<button data-act="start" title="${startLabel}" aria-label="Bắt đầu đếm giờ">${ic('timer')}</button>` : '';
-    return `<li class="blk p-${t.priority} ${t.load} ${running ? 'running' : ''}" draggable="true" data-key="${b.key}" data-id="${t.id}" ${stepAttr}>
-      <div class="blk-time" title="${P().fmtMin(b.s)} đến ${P().fmtMin(b.e)}"><b>${P().fmtMin(b.s)}</b><span>${P().fmtMin(b.e)}</span><small>${dur(b.est)}${innerBreak}</small></div>
-      ${checkButton}
-      <div class="t-main"><div class="t-title">${esc(t.title)}${stepTitle}</div>
-        <div class="t-dod">${ic('arrow')}<span>${esc(outcome)}</span></div>
-        <div class="t-meta">${chips(t, extra)}</div><div class="t-why">${esc(b.reason || '')}${b.fixed ? ' · giờ cố định' : ''}</div>
-        ${menu}</div>
-      <div class="t-actions on">${startButton}<button data-act="menu" title="Thao tác khác" aria-label="Thao tác khác" aria-expanded="${st.menu === b.key}">${ic('sliders')}</button></div>
-    </li>`;
+    if (st.form && st.form.id === t.id) {
+      if (st.formShown) return '';
+      st.formShown = true;
+      return formHTML();
+    }
+    return taskBlockHTML(b, t, isToday);
   }
   function restRow(b, date) {
     const removeButton = b.type === 'busy' ? `<button class="mini" data-delbusy="${b.id}" data-date="${date}" aria-label="Xóa việc đã hẹn">${ic('x')}</button>` : '';
@@ -172,6 +195,49 @@
     return inT;
   }
 
+  function dayHeader(isToday, date, all, plan, stats, percent, rewardSlotsLeft) {
+    if (isToday) {
+      let rewardNote = '';
+      if (rewardSlotsLeft <= 0) rewardNote = ' Đã hết lượt thưởng đầy đủ.';
+      let sub = `${dur(plan.stats.work)} việc còn lại, dự kiến xong lúc ${P().fmtMin(plan.stats.end)}.${rewardNote}`;
+      if (!stats.total) sub = 'Thêm vài việc, Bun sẽ gợi ý thứ tự và giờ làm.';
+      else if (stats.done === stats.total) sub = 'Xong hết rồi. Bun đang rất vui.';
+      const taskSummary = stats.total ? `${stats.done}/${stats.total} việc hôm nay` : 'Chưa có việc nào';
+      const percentMarkup = `<span>${percent}<small>%</small></span>`;
+      return `<div class="progress-card"><div class="ring" style="--p:${percent}">${percentMarkup}</div><div class="pc-text"><strong>${taskSummary}</strong><span>${sub}</span></div></div>`;
+    }
+    const count = all.length;
+    let tip = `Đã có ${count} việc, hơi nhiều rồi. Thử bớt đi để ngày mai nhẹ hơn.`;
+    if (!count) tip = 'Chọn ba việc chính cho ngày mai. Việc lên kế hoạch trước được thưởng thêm 20%.';
+    else if (count <= 5) tip = `Đã có ${count} việc, tổng ${dur(plan.stats.work)}. Một ngày đẹp thường chỉ cần ba đến năm việc.`;
+    let meter = '';
+    for (let i = 0; i < 5; i++) meter += `<i class="${i < count ? 'on' : ''}"></i>`;
+    const extra = count > 5 ? `<b>+${count - 5}</b>` : '';
+    const warning = count > 5 ? 'warn' : '';
+    return `<div class="plan-card ${warning}"><strong>${U.fmtDate(date)}</strong><span>${tip}</span><div class="plan-meter">${meter}${extra}</div></div>`;
+  }
+
+  function shiftSection(shift, label, sub, context) {
+    const { isToday, date, plan, noon, done, rows, addAt } = context;
+    const shiftDone = isToday ? done.filter((task) => task.shift === shift).sort((a, b) => a.doneAt - b.doneAt).map(doneRow).join('') : '';
+    const taskCount = plan.blocks.filter((block) => block.type === 'task' && (block.s < noon) === (shift === 'am')).length;
+    const doneCount = done.filter((task) => task.shift === shift).length;
+    const form = addAt === shift ? `<ul class="tasks">${formHTML()}</ul>` : '';
+    const morningPassed = isToday && shift === 'am' && P().nowMin() >= noon;
+    if (!shiftDone && !rows[shift] && morningPassed && !form) return '';
+    const shiftLabel = shift === 'am' ? 'ca sáng' : 'ca chiều tối';
+    const addButton = form || morningPassed ? '' : `<button class="add-task" data-add data-date="${date}" data-shift="${shift}">${ic('plus')}Thêm việc vào ${shiftLabel}</button>`;
+    const empty = !shiftDone && !rows[shift] && !form
+      ? `<p class="empty">${shift === 'am' ? 'Chưa có khối việc nào cho buổi sáng.' : 'Chưa có khối việc nào cho buổi chiều tối.'}</p>`
+      : '';
+    let countLabel = '';
+    if (taskCount + doneCount) countLabel = `${isToday ? doneCount + '/' : ''}${taskCount + doneCount}`;
+    const countMarkup = countLabel ? `<span class="sh-count">${countLabel}</span>` : '';
+    const icon = shift === 'am' ? 'sun' : 'moon';
+    return `<section class="shift"><header><span class="sh-ic">${ic(icon)}</span><h3>${label}</h3><small>${sub}</small><span class="grow"></span>${countMarkup}</header>
+      <ul class="tasks sched" data-date="${date}">${shiftDone}${rows[shift]}</ul>${empty}${form}${addButton}</section>`;
+  }
+
   /* ---------- Vẽ cả ngày ---------- */
   function renderDay(date, el) {
     const S = B.S, today = B.time.today(), isToday = date === today, plan = P().get(date), noon = P().toMin(S.plan.noonAt);
@@ -180,33 +246,7 @@
     const adding = st.form && !st.form.id && st.form.date === date, addAt = adding ? st.form.at || 'top' : null;
     st.formShown = false;
     const moved = noticeChanges(date, plan);
-    let head;
-    if (isToday) {
-      let rewardNote = '';
-      if (left <= 0) rewardNote = ' Đã hết lượt thưởng đầy đủ.';
-      let sub = `${dur(plan.stats.work)} việc còn lại, dự kiến xong lúc ${P().fmtMin(plan.stats.end)}.${rewardNote}`;
-      if (!stt.total) {
-        sub = 'Thêm vài việc, Bun sẽ gợi ý thứ tự và giờ làm.';
-      } else if (stt.done === stt.total) {
-        sub = 'Xong hết rồi. Bun đang rất vui.';
-      }
-      const taskSummary = stt.total ? `${stt.done}/${stt.total} việc hôm nay` : 'Chưa có việc nào';
-      head = `<div class="progress-card"><div class="ring" style="--p:${pct}"><span>${pct}<small>%</small></span></div><div class="pc-text"><strong>${taskSummary}</strong><span>${sub}</span></div></div>`;
-    } else {
-      const n = all.length;
-      let tip = `Đã có ${n} việc, hơi nhiều rồi. Thử bớt đi để ngày mai nhẹ hơn.`;
-      if (!n) {
-        tip = 'Chọn ba việc chính cho ngày mai. Việc lên kế hoạch trước được thưởng thêm 20%.';
-      } else if (n <= 5) {
-        tip = `Đã có ${n} việc, tổng ${dur(plan.stats.work)}. Một ngày đẹp thường chỉ cần ba đến năm việc.`;
-      }
-      let meter = '';
-      for (let i = 0; i < 5; i++) {
-        meter += `<i class="${i < n ? 'on' : ''}"></i>`;
-      }
-      const extraCount = n > 5 ? `<b>+${n - 5}</b>` : '';
-      head = `<div class="plan-card ${n > 5 ? 'warn' : ''}"><strong>${U.fmtDate(date)}</strong><span>${tip}</span><div class="plan-meter">${meter}${extraCount}</div></div>`;
-    }
+    const head = dayHeader(isToday, date, all, plan, stt, pct, left);
     const summaryItems = plan.summary.map((s) => `<li>${esc(s)}</li>`).join('');
     const openAttr = st.whyOpen ? 'open' : '';
     const why = plan.summary.length ? `<details class="why" ${openAttr}><summary>${ic('star')}Vì sao Bun xếp như vậy?</summary><ul>${summaryItems}</ul></details>` : '';
@@ -217,25 +257,7 @@
 
     const rows = { am: '', pm: '' };
     plan.blocks.forEach((b) => { rows[b.s < noon ? 'am' : 'pm'] += b.type === 'task' ? blockRow(b, date, isToday) : restRow(b, date); });
-    const doneOf = (sh) => done.filter((t) => t.shift === sh).sort((a, b) => a.doneAt - b.doneAt).map(doneRow).join('');
-    const section = (sh, label, sub) => {
-      const d = isToday ? doneOf(sh) : '', n = plan.blocks.filter((b) => b.type === 'task' && (b.s < noon) === (sh === 'am')).length, dn = done.filter((t) => t.shift === sh).length;
-      const formHere = addAt === sh ? `<ul class="tasks">${formHTML()}</ul>` : '';
-      const amOver = isToday && sh === 'am' && P().nowMin() >= noon;
-      if (!d && !rows[sh] && amOver && !formHere) return '';
-      const shiftLabel = sh === 'am' ? 'ca sáng' : 'ca chiều tối';
-      const addBtn = formHere || amOver ? '' : `<button class="add-task" data-add data-date="${date}" data-shift="${sh}">${ic('plus')}Thêm việc vào ${shiftLabel}</button>`;
-      let emptyHtml = '';
-      if (!d && !rows[sh] && !formHere) {
-        const emptyLabel = sh === 'am' ? 'Chưa có khối việc nào cho buổi sáng.' : 'Chưa có khối việc nào cho buổi chiều tối.';
-        emptyHtml = `<p class="empty">${emptyLabel}</p>`;
-      }
-      let countLabel = '';
-      if (n + dn) countLabel = `${isToday ? dn + '/' : ''}${n + dn}`;
-      const countHtml = countLabel ? `<span class="sh-count">${countLabel}</span>` : '';
-      return `<section class="shift"><header><span class="sh-ic">${ic(sh === 'am' ? 'sun' : 'moon')}</span><h3>${label}</h3><small>${sub}</small><span class="grow"></span>${countHtml}</header>
-        <ul class="tasks sched" data-date="${date}">${d}${rows[sh]}</ul>${emptyHtml}${formHere}${addBtn}</section>`;
-    };
+    const shiftContext = { isToday, date, plan, noon, done, rows, addAt };
     const overIds = [], over = plan.overflow.filter((x) => (!overIds.includes(x.taskId) ? overIds.push(x.taskId) : false)).map((x) => B.tasks.get(x.taskId)).filter(Boolean);
     const endLabel = P().fmtMin(plan.endMin);
     // Giải thích vì sao từng việc chưa xếp vừa
@@ -248,7 +270,7 @@
     const overDate = isToday ? 'hôm nay' : 'ngày mai';
     const overSection = over.length ? `<section class="shift"><header><h3>Chưa xếp vừa ${overDate}</h3><small>ngày kết thúc lúc ${endLabel}</small></header><ul class="tasks">${over.map((t) => looseRow(t, 'over', isToday, whyOver(t))).join('')}</ul></section>` : '';
     const noonBtn = isToday && P().nowMin() >= noon ? `<button class="btn soft" data-noon>${ic('sun')}Nhìn lại buổi sáng</button>` : '';
-    el.innerHTML = head + lateBar + tools + (addAt === 'top' ? `<ul class="tasks">${formHTML()}</ul>` : '') + why + section('am', 'Ca sáng', `trước ${S.plan.noonAt}`) + section('pm', 'Ca chiều tối', `từ ${S.plan.noonAt}`)
+    el.innerHTML = head + lateBar + tools + (addAt === 'top' ? `<ul class="tasks">${formHTML()}</ul>` : '') + why + shiftSection('am', 'Ca sáng', `trước ${S.plan.noonAt}`, shiftContext) + shiftSection('pm', 'Ca chiều tối', `từ ${S.plan.noonAt}`, shiftContext)
       + overSection
       + (skipped.length ? `<section class="shift"><header><h3>Để sau</h3><small>đã bỏ qua hôm nay</small></header><ul class="tasks">${skipped.map((t) => looseRow(t, 'skip', isToday)).join('')}</ul></section>` : '')
       + (isToday ? `<div class="tab-foot">${noonBtn}<button class="btn soft" data-summary>${ic('moon')}Tổng kết ngày</button></div><p class="hint">Kéo thả để đổi thứ tự. Sáu việc đầu mỗi ngày nhận đủ thưởng; xong trong thời gian đã định được thưởng thêm.</p>` : '<p class="hint">Đây là lịch dự kiến. Sáng mai Bun sẽ tính lại theo giờ bạn thực sự bắt đầu.</p>');
@@ -270,19 +292,27 @@
     keys.splice(j, 0, key);
     P().reorder(date, keys);
   }
-  function completeBlock(row, btn) {
-    const id = row.dataset.id, stepId = row.dataset.step, t = B.tasks.get(id), r = btn.getBoundingClientRect();
-    if (!t) return;
-    if (stepId && !t.done) {
-      const res = P().stepToggle(id, stepId);
-      if (res && res.coins == null) { B.bun.sayCat('taskDone', 2600); B.ui.toast(`Xong một bước của "${esc(t.title)}". Còn ${t.steps.filter((s) => !s.done).length} bước.`, { icon: 'check', ms: 3200 }); return; }
-      if (res) afterDone(res, r);
+  function completeStep(id, stepId, task, rect) {
+    const result = P().stepToggle(id, stepId);
+    if (result && result.coins == null) {
+      B.bun.sayCat('taskDone', 2600);
+      B.ui.toast(`Xong một bước của "${esc(task.title)}". Còn ${task.steps.filter((step) => !step.done).length} bước.`, { icon: 'check', ms: 3200 });
       return;
     }
-    st.justDone = t.done ? null : id;
+    if (result) afterDone(result, rect);
+  }
+  function completeTask(id, task, rect) {
+    st.justDone = task.done ? null : id;
     const res = B.tasks.toggle(id);
     if (!res) return;
-    if (res.undone) { st.askActual = null; B.ui.toast('Đã bỏ đánh dấu, phần thưởng của việc này được thu lại.', { ms: 3200 }); B.ui.renderTabs(); } else afterDone(res, r);
+    if (res.undone) { st.askActual = null; B.ui.toast('Đã bỏ đánh dấu, phần thưởng của việc này được thu lại.', { ms: 3200 }); B.ui.renderTabs(); } else afterDone(res, rect);
+  }
+  function completeBlock(row, btn) {
+    const id = row.dataset.id, stepId = row.dataset.step, task = B.tasks.get(id);
+    if (!task) return;
+    const rect = btn.getBoundingClientRect();
+    if (stepId && !task.done) return completeStep(id, stepId, task, rect);
+    completeTask(id, task, rect);
   }
   function afterDone(res, r) {
     B.ui.floatText(`+${res.coins} xu`, r.left + r.width / 2, r.top);
