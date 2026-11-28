@@ -138,7 +138,7 @@
       if (raw) { try { S = JSON.parse(raw); } catch (e) { /* dữ liệu hỏng sẽ được khôi phục từ bản sao lưu */ S = null; } }
       if (!S || typeof S !== 'object' || !S.bun) {
         S = null;
-        try { const b = localStorage.getItem(BACKUP); if (b) { S = JSON.parse(b); B.restoredFromBackup = true; } } catch (e) { /* Ignore malformed backup and continue with defaults. */ S = null; }
+        try { const b = localStorage.getItem(BACKUP); if (b) { S = JSON.parse(b); B.restoredFromBackup = true; } } catch (error) { console.warn('Could not restore the backup; starting with fresh state.', error); S = null; }
       }
       B.isFirstRun = !S;
       B.S = merge(S || {}, defaults());

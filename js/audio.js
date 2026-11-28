@@ -157,18 +157,21 @@
     if (urls[t.id]) return Promise.resolve(urls[t.id]);
     return B.idb.get('audio', t.id).then((blob) => { if (!blob) throw new Error('missing'); urls[t.id] = URL.createObjectURL(blob); return urls[t.id]; });
   }
-  function playMusic(id) {
+  async function playMusic(id) {
     const a = cfg();
     if (id) a.trackId = id;
     const t = trackOf(a.trackId) || BUILTIN[0];
-    if (!a.enabled || level('music') === 0) return Promise.resolve(false);
-    return srcOf(t).then(async (src) => {
-      if (!st.music) { st.music = new Audio(); st.music.loop = true; st.music.preload = 'auto'; }
-      const el = st.music;
-      if (el.dataset.id !== t.id) { el.src = src; el.dataset.id = t.id; }
-      el.volume = level('music');
-      try { await el.play(); renderBtn(); startScene(); return true; } catch (e) { /* Ignore autoplay rejection; controls remain available. */ return false; }
-    }).catch(() => { B.ui.toast('Không tìm thấy tệp nhạc này trong bộ nhớ của trình duyệt.', { icon: 'x' }); return false; });
+    if (!a.enabled || level('music') === 0) return false;
+    let src;
+    try { src = await srcOf(t); } catch (error) { B.ui.toast('Không tìm thấy tệp nhạc này trong bộ nhớ của trình duyệt.', { icon: 'x' }); return false; }
+    if (!st.music) { st.music = new Audio(); st.music.loop = true; st.music.preload = 'auto'; }
+    const el = st.music;
+    if (el.dataset.id !== t.id) { el.src = src; el.dataset.id = t.id; }
+    el.volume = level('music');
+    try { await el.play(); renderBtn(); startScene(); return true; } catch (error) {
+      if (error.name !== 'NotAllowedError') B.ui.toast('Không phát được nhạc này trong trình duyệt.', { icon: 'x' });
+      return false;
+    }
   }
   function pauseMusic() { if (st.music) st.music.pause(); renderBtn(); }
   const musicPlaying = () => !!(st.music && !st.music.paused);
@@ -178,14 +181,17 @@
     const i = list.indexOf(a.trackId);
     playMusic(list[(i + 1) % list.length]);
   }
-  function importFiles(files) {
+  async function importFiles(files) {
     const a = cfg();
-    return files.reduce((p, f) => p.then(() => {
+    const tracks = files.map((f) => {
       if (!f.type.startsWith('audio/') && !/\.(mp3|m4a|aac|ogg|oga|wav|flac|webm)$/i.test(f.name)) throw new Error(`"${f.name}" không phải tệp âm thanh.`);
       if (f.size > MAX_MB * 1048576) throw new Error(`"${f.name}" lớn hơn ${MAX_MB} MB.`);
       const id = 'user:' + U.uid();
-      return B.idb.put('audio', id, f).then(() => { a.tracks.push({ id, name: f.name.replace(/\.[^.]+$/, '').slice(0, 60), size: f.size, addedAt: B.now() }); B.store.save(); });
-    }), Promise.resolve());
+      return { id, file: f, name: f.name.replace(/\.[^.]+$/, '').slice(0, 60), size: f.size, addedAt: B.now() };
+    });
+    await Promise.all(tracks.map((t) => B.idb.put('audio', t.id, t.file)));
+    a.tracks.push(...tracks.map(({ file, ...t }) => t));
+    B.store.save();
   }
   function removeTrack(id) {
     const a = cfg();

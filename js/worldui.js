@@ -62,7 +62,10 @@
 
   async function addPhotoFiles(files, replaceId, draw) {
     if (replaceId) await B.photos.replace(replaceId, files[0]);
-    else for (const file of files) st.sel = (await B.photos.add(file)).id;
+    else {
+      const added = await Promise.all(files.map((file) => B.photos.add(file)));
+      st.sel = added.at(-1)?.id || st.sel;
+    }
     if (!replaceId) B.mem.add({ key: 'first_photo', icon: 'frame', title: 'Tấm ảnh đầu tiên trên tường', text: 'Căn phòng của Bun giờ có thêm một kỷ niệm thật.' });
     draw();
   }

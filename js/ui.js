@@ -313,22 +313,21 @@
       toast(`Đã xuất tệp sao lưu vào thư mục Tải xuống${photos.length ? `, kèm ${photos.length} ảnh trên tường` : ''}.`, { icon: 'download' });
     }).catch(() => toast('Không thể tạo tệp sao lưu. Hãy thử lại.', { icon: 'x' }));
   }
-  function importFromText(text) {
+  async function importFromText(text) {
     let s, photos = [];
     try { s = B.store.parseImport(text); photos = JSON.parse(text).photos || []; } catch (err) { return toast(esc(err.message), { icon: 'x', ms: 6000 }); }
-    return confirmBox('Nhập dữ liệu từ tệp?', `Tệp này có ${s.tasks.length} việc đang mở, ${s.coins || 0} xu, Bun đời thứ ${(s.bun?.gen) || 1}${photos.length ? `, ${photos.length} ảnh` : ''}. Dữ liệu hiện tại trên máy sẽ bị thay thế.`, 'Thay thế', true).then(async (ok) => {
-      if (!ok) return;
-      if (!B.store.applyImport(s)) return toast('Không lưu được dữ liệu vừa nhập.', { icon: 'x' });
-      B.skipSave = true;
-      await B.photos.importAll(photos);
-      location.reload();
-    });
+    const ok = await confirmBox('Nhập dữ liệu từ tệp?', `Tệp này có ${s.tasks.length} việc đang mở, ${s.coins || 0} xu, Bun đời thứ ${(s.bun?.gen) || 1}${photos.length ? `, ${photos.length} ảnh` : ''}. Dữ liệu hiện tại trên máy sẽ bị thay thế.`, 'Thay thế', true);
+    if (!ok) return;
+    if (!B.store.applyImport(s)) return toast('Không lưu được dữ liệu vừa nhập.', { icon: 'x' });
+    B.skipSave = true;
+    await B.photos.importAll(photos);
+    location.reload();
   }
   function openSettings() {
     const m = modal({ title: 'Cài đặt', onClose() { /* giữ nguyên chế độ xem thử cho tới khi bấm "Về giờ thật" */ } });
     const draw = () => m.render(settingsHTML());
     draw();
-    m.body.addEventListener('click', (e) => {
+    m.body.addEventListener('click', async (e) => {
       const t = e.target, d = t.closest('[data-diff]'), rest = t.closest('[data-rest]');
       if (d) { B.S.settings.difficulty = d.dataset.diff; B.S.lastCareAt = Math.max(B.S.lastCareAt, B.now() - 24 * HOUR); B.store.save(); B.emit('change'); return draw(); }
       if (rest) {
@@ -340,11 +339,14 @@
       if (t.closest('[data-export]')) return doExport();
       if (t.closest('[data-import]')) return $('#importFile').click();
       if (t.closest('[data-realtime]')) { B.time.preview = null; B.time.weatherPreview = null; B.scene.updateLight(); renderHud(); return draw(); }
-      if (t.closest('[data-reset]')) confirmBox('Xóa toàn bộ dữ liệu?', 'Mọi thứ sẽ trở về ngày đầu tiên và không thể khôi phục, trừ khi bạn đã xuất tệp sao lưu.', 'Xóa hết', true).then(async (ok) => {
-        if (!ok) return;
-        B.skipSave = true; B.store.reset();
-        try { await B.photos.clearAll(); location.reload(); } catch (error) { toast('Không thể xóa ảnh đã lưu. Hãy thử lại.', { icon: 'x' }); }
-      }).catch(() => toast('Không thể xác nhận thao tác này.', { icon: 'x' }));
+      if (t.closest('[data-reset]')) {
+        try {
+          const ok = await confirmBox('Xóa toàn bộ dữ liệu?', 'Mọi thứ sẽ trở về ngày đầu tiên và không thể khôi phục, trừ khi bạn đã xuất tệp sao lưu.', 'Xóa hết', true);
+          if (!ok) return;
+          B.skipSave = true; B.store.reset();
+          await B.photos.clearAll(); location.reload();
+        } catch (error) { toast('Không thể xóa dữ liệu đã lưu. Hãy thử lại.', { icon: 'x' }); }
+      }
     });
     m.body.addEventListener('input', (e) => {
       if (e.target.id === 'hourPrev') { B.time.preview = +e.target.value; $('#hourLbl', m.body).textContent = hourLabel(B.time.preview); B.scene.updateLight(); renderHud(); }

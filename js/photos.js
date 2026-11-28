@@ -90,12 +90,10 @@
       B.store.save();
       return del(id).catch(() => {});
     },
-    clearAll: () => Promise.all([tx('readwrite', (s) => s.clear()), tx('readwrite', (s) => s.clear(), 'audio')]).catch(() => {}),
+    clearAll: () => Promise.all([tx('readwrite', (s) => s.clear()), tx('readwrite', (s) => s.clear(), 'audio')]),
     exportAll: async () => (await Promise.all((B.S.photos || []).map(async (p) => {
-      try {
-        const blob = await get(p.id);
-        return blob ? { id: p.id, data: await toDataURL(blob) } : null;
-      } catch (e) { return null; }
+      const blob = await get(p.id);
+      return blob ? { id: p.id, data: await toDataURL(blob) } : null;
     }))).filter(Boolean),
     importAll: (list) => Promise.all((list || []).map((x) => { const b = fromDataURL(x.data); return b ? put(x.id, b) : null; })).catch(() => {}),
     // Vị trí khung ảnh trên tường tính theo tỉ lệ, để hợp mọi kích thước màn hình
