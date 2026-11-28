@@ -149,7 +149,10 @@
   }
   function advanceActor(actor, time, dt, index) {
     if (!actor.el?.isConnected) return;
-    if (!actor.target) { if (time > actor.until) decide(actor, index); return; }
+    if (!actor.target) {
+      if (time > actor.until) { decide(actor, index); }
+      return;
+    }
     const dx = actor.target.x - actor.x, dy = actor.target.y - actor.y, distance = Math.hypot(dx, dy);
     const speed = SPEED[actor.kind] * (actor.fast ? 2.6 : 1) * (reduce() ? 5 : 1);
     if (Math.abs(dx) > 2) actor.dir = dx > 0 ? 1 : -1;

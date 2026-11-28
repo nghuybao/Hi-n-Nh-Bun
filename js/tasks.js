@@ -88,19 +88,27 @@
     B.addBond(3); B.care();
   }
 
-  function updateTaskFields(task, patch) {
+  function updateTaskTextFields(task, patch) {
     if (patch.title != null) { const title = String(patch.title).trim().slice(0, 140); if (title) task.title = title; }
     if (patch.cat != null) task.cat = String(patch.cat).slice(0, 30) || 'Khác';
-    if (patch.load && B.LOADS[patch.load]) task.load = patch.load;
-    if (patch.diff && B.DIFFS[patch.diff]) task.diff = patch.diff;
-    if (patch.deadline !== undefined) task.deadline = patch.deadline || null;
-    if (patch.prefTime !== undefined) task.prefTime = patch.prefTime || null;
-    if (patch.shiftPref !== undefined) task.shiftPref = patch.shiftPref === 'am' || patch.shiftPref === 'pm' ? patch.shiftPref : null;
     if (patch.notes != null) task.notes = String(patch.notes).trim().slice(0, 500);
     if (patch.dod != null) {
       const description = String(patch.dod).trim().slice(0, 240);
       if (description !== task.dod) { task.dod = description; task.dodAuto = !description; }
     }
+  }
+
+  function updateTaskPreferences(task, patch) {
+    if (patch.load && B.LOADS[patch.load]) task.load = patch.load;
+    if (patch.diff && B.DIFFS[patch.diff]) task.diff = patch.diff;
+    if (patch.deadline !== undefined) task.deadline = patch.deadline || null;
+    if (patch.prefTime !== undefined) task.prefTime = patch.prefTime || null;
+    if (patch.shiftPref !== undefined) task.shiftPref = patch.shiftPref === 'am' || patch.shiftPref === 'pm' ? patch.shiftPref : null;
+  }
+
+  function updateTaskFields(task, patch) {
+    updateTaskTextFields(task, patch);
+    updateTaskPreferences(task, patch);
   }
 
   function updatePriority(task, priority) {
