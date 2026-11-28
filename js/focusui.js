@@ -47,7 +47,7 @@
     });
     return st.ytLoading;
   }
-  const ERR = { 2: 'Đường dẫn không hợp lệ.', 5: 'Trình duyệt không phát được video này.', 100: 'Video không tồn tại hoặc đã bị gỡ.', 101: 'Chủ video không cho phép phát nhúng ở trang khác.', 150: 'Chủ video không cho phép phát nhúng ở trang khác.', 153: 'YouTube từ chối phát khi ứng dụng được mở trực tiếp từ tệp trên máy.' };
+  const ERR = { 2: 'Đường dẫn không hợp lệ.', 5: 'Trình duyệt không phát được video này.', 100: 'Video không tồn tại hoặc đã bị gỡ.', 101: 'Chủ video không cho phép phát nhúng ở trang khác.', 150: 'Chủ video không cho phép phát nhúng ở trang khác.' };
   function play(raw, title) {
     const c = parseYT(raw);
     if (!c) { B.ui.toast('Đường dẫn này không phải video hoặc danh sách phát YouTube hợp lệ.', { icon: 'x', ms: 5000 }); return false; }
@@ -260,7 +260,6 @@
       ${nowHTML()}
       ${st.cur ? `<div class="f-line"><span class="f-lbl">Âm lượng</span><input type="range" id="ytVol" min="0" max="100" value="${S.music.vol}" aria-label="Âm lượng nhạc" style="flex:1"></div>` : ''}
       ${favs.length ? `<ul class="favs">${favs.map((x, i) => `<li><button class="mini grow" data-favplay="${i}">${ic('music')}<span>${esc(x.title || x.url)}</span></button><button class="mini" data-favdel="${i}" aria-label="Bỏ khỏi danh sách yêu thích">${ic('x')}</button></li>`).join('')}</ul>` : '<p class="hint" style="margin:4px 0 0">Bấm "Lưu" khi đang phát để giữ lại danh sách nhạc hay dùng.</p>'}
-      ${location.protocol === 'file:' ? '<p class="hint">Bạn đang mở ứng dụng trực tiếp từ tệp, nên YouTube thường từ chối phát nhúng. Hãy mở Hiên Nhà Bun từ trang đã triển khai để nghe nhạc ngay trong ứng dụng. Lúc này vẫn có thể bấm "Mở trên YouTube" hoặc dùng âm thanh nền bên dưới.</p>' : ''}
       <h3 class="sec-title">Âm thanh nền <small>tạo ngay trên máy, không cần mạng</small></h3>
       <div class="amb">${Object.keys(AMB).map((k) => `<button class="pill ${st.amb[k] ? 'on' : ''}" data-amb="${k}" aria-pressed="${!!st.amb[k]}">${AMB[k]}</button>`).join('')}</div>
       <div class="f-line"><span class="f-lbl">Âm lượng nền</span><input type="range" id="ambVol" min="0" max="100" value="${B.audio ? B.audio.cfg().ch.ambience.vol : S.music.ambVol}" aria-label="Âm lượng âm thanh môi trường" style="flex:1"></div><p class="hint" style="margin:0">Chỉnh chung với kênh Âm thanh môi trường. Nhạc nền, tiếng thú cưng và tiếng tương tác chỉnh riêng trong nút Âm thanh.</p>
