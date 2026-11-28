@@ -181,10 +181,11 @@ function loadPlanUi({ tasks = [], blocks = [], overflow = [] } = {}) {
     util: {
       $: () => null,
       $$: () => [],
+      clamp: (value, min, max) => Math.max(min, Math.min(max, value)),
       esc: (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char])),
       fmtDate: (date) => date,
     },
-    S: { plan: { noonAt: '12:00' }, tasks, focus: null },
+    S: { plan: { noonAt: '12:00', noonOn: true, cats: [] }, tasks, focus: null, day: { noonDone: false }, bun: { away: false }, seenIntro: true },
     PRI: { i: { short: 'Quan trọng', coins: 22 } },
     RULES: { planBonus: 1.2 },
     icon: (name) => `<i>${name}</i>`,
@@ -242,6 +243,35 @@ test('day renderer builds task, appointment and overflow rows', () => {
   assert.match(element.innerHTML, /giờ cố định/);
   assert.match(element.innerHTML, /Khám thú y/);
   assert.match(element.innerHTML, /Chưa xếp vừa hôm nay/);
+});
+
+test('planning form validates and saves a new task; noon prompt obeys state', () => {
+  const B = loadPlanUi();
+  let added = null;
+  B.CATS = ['Cá nhân', 'Khác'];
+  B.DURS = [15, 30, 45, 60, 90];
+  B.PRI_ORDER = ['ui', 'i', 'u', 'n'];
+  B.PRI = { i: { short: 'Quan trọng' } };
+  B.DIFFS = { med: 'Vừa' };
+  B.LOADS = { light: 'Việc nhẹ' };
+  B.plan.nowMin = () => 13 * 60;
+  B.tasks.add = (data) => { added = data; return { task: { steps: [] }, capped: false }; };
+  B.ui = { renderTabs: () => {}, toast: () => {}, state: { modals: [] } };
+  B.planui.state.form = { id: null, date: '2026-11-28', title: '', est: 30, priority: 'i', cat: null, load: null, diff: 'med', deadline: '', prefTime: '', dod: '', notes: '', split: false, shiftPref: 'pm' };
+
+  B.planui.submitForm();
+  assert.equal(added, null);
+  assert.equal(B.planui.shouldOpenNoon(), true);
+
+  B.planui.state.form.title = '  Đọc tài liệu  ';
+  B.planui.submitForm();
+
+  assert.equal(added.title, 'Đọc tài liệu');
+  assert.equal(added.shiftPref, 'pm');
+  assert.equal(B.planui.state.form.title, '');
+  assert.equal(B.planui.state.focusForm, true);
+  B.S.seenIntro = false;
+  assert.equal(B.planui.shouldOpenNoon(), false);
 });
 
 test('YouTube parser accepts supported URL formats and rejects invalid identifiers', () => {
