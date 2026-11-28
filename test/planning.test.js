@@ -132,6 +132,28 @@ test('task updates sanitize fields, validate preferences and rescale steps', () 
   assert.ok(normalized.steps.length > 1);
 });
 
+test('task priority cap and daily summary reflect saved work', () => {
+  const B = loadTaskApp();
+  const today = B.time.today();
+  const tasks = Array.from({ length: 4 }, (_, index) => B.tasks.add({ title: `Việc ${index + 1}`, priority: 'ui', date: today }).task);
+  const summary = B.tasks.summary(today);
+
+  assert.deepEqual(tasks.map((item) => item.priority), ['ui', 'ui', 'ui', 'i']);
+  assert.equal(B.tasks.stats(today).total, 4);
+  assert.equal(B.tasks.list(today).length, 4);
+  assert.equal(summary.total, 4);
+  assert.equal(summary.pri.ui[1], 3);
+});
+
+test('backup parser rejects malformed payloads and accepts valid app exports', () => {
+  const B = loadTaskApp();
+  const exported = JSON.parse(B.store.exportText());
+
+  assert.throws(() => B.store.parseImport('{'), /JSON hợp lệ/);
+  assert.throws(() => B.store.parseImport(JSON.stringify({ app: 'other', state: {} })), /không phải tệp sao lưu/);
+  assert.deepEqual(B.store.parseImport(JSON.stringify(exported)), B.S);
+});
+
 function loadPlanUi({ tasks = [], blocks = [], overflow = [] } = {}) {
   const today = '2026-11-28';
   const plan = { summary: ['Ưu tiên việc quan trọng'], blocks, overflow, stats: { work: 30, end: 1020 }, madeAt: 1 };
