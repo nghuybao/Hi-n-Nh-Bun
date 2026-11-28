@@ -345,7 +345,7 @@
           if (!ok) return;
           B.skipSave = true; B.store.reset();
           await B.photos.clearAll(); location.reload();
-        } catch (error) { toast('Không thể xóa dữ liệu đã lưu. Hãy thử lại.', { icon: 'x' }); }
+        } catch (error) { toast(`Không thể xóa dữ liệu đã lưu: ${esc(error.message || 'Hãy thử lại.')}`, { icon: 'x' }); }
       }
     });
     m.body.addEventListener('input', (e) => {

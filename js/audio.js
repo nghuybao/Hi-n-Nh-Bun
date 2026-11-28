@@ -53,7 +53,7 @@
     if (!ensure()) return;
     if (ctx.state === 'suspended') ctx.resume().then(afterUnlock).catch(() => {}); else afterUnlock();
   }
-  function afterUnlock() { applyLevels(); startScene(); if (level('music') > 0 && !st.ytPlaying) playMusic(); renderBtn(); }
+  function afterUnlock() { applyLevels(); startScene(); if (level('music') > 0 && !st.ytPlaying) void playMusic(); renderBtn(); }
   function applyLevels() {
     // Đặt âm lượng tức thì: không phụ thuộc đồng hồ âm thanh (có thể đứng yên khi thẻ bị ẩn)
     if (ctx) Object.keys(bus).forEach((k) => { const g = bus[k].gain; g.cancelScheduledValues(0); g.value = level(k); });
@@ -179,7 +179,7 @@
     const a = cfg(), list = a.favs.filter((id) => trackOf(id));
     if (!list.length) return;
     const i = list.indexOf(a.trackId);
-    playMusic(list[(i + 1) % list.length]);
+    void playMusic(list[(i + 1) % list.length]);
   }
   async function importFiles(files) {
     const a = cfg();
@@ -198,7 +198,7 @@
     a.tracks = a.tracks.filter((t) => t.id !== id);
     a.favs = a.favs.filter((x) => x !== id);
     if (urls[id]) { URL.revokeObjectURL(urls[id]); delete urls[id]; }
-    if (a.trackId === id) { a.trackId = 'builtin:rain'; if (musicPlaying()) playMusic(); }
+    if (a.trackId === id) { a.trackId = 'builtin:rain'; if (musicPlaying()) void playMusic(); }
     B.store.save();
     return B.idb.del('audio', id).catch(() => {});
   }
@@ -268,16 +268,16 @@
       const a = cfg(), k = b.dataset.ch, id = b.dataset.id, x = b.dataset.au;
       if (x === 'enable') { a.enabled = true; B.store.save(); unlock(); setTimeout(() => { play('happy'); render(); }, 120); return; }
       if (x === 'disable') { a.enabled = false; B.store.save(); pauseMusic(); Object.keys(st.amb).forEach((n) => { st.amb[n].stop(); delete st.amb[n]; }); if (ctx) ctx.suspend(); renderBtn(); return render(); }
-      if (x === 'toggle') { a.ch[k].on = !a.ch[k].on; B.store.save(); applyLevels(); if (k === 'music') { if (a.ch[k].on) playMusic(); else pauseMusic(); } return render(); }
+      if (x === 'toggle') { a.ch[k].on = !a.ch[k].on; B.store.save(); applyLevels(); if (k === 'music') { if (a.ch[k].on) void playMusic(); else pauseMusic(); } return render(); }
       if (x === 'test') { const sample = { ambience: null, animals: 'bark', sfx: 'squeak' }[k]; if (k === 'ambience') { setScene(st.scene); B.ui.toast('Âm thanh môi trường tự đổi theo cảnh: mưa, lò sưởi, chim hót khi đi dạo.', { icon: 'speaker', ms: 4000 }); } else { st.last[sample] = 0; play(sample); } return; }
-      if (x === 'play') { playMusic().then(render); return; }
+      if (x === 'play') { void playMusic().then(render).catch(() => { B.ui.toast('Không thể phát nhạc này.', { icon: 'x' }); render(); }); return; }
       if (x === 'pause') { pauseMusic(); return render(); }
       if (x === 'next') { nextFav(); setTimeout(render, 300); return; }
       if (x === 'import') return $('#auFile', modal.body).click();
       if (x === 'fav') { const i = a.favs.indexOf(id); if (i >= 0) a.favs.splice(i, 1); else a.favs.push(id); B.store.save(); return render(); }
       if (x === 'prev') return preview(id);
       if (x === 'stopprev') { stopPreview(); return render(); }
-      if (x === 'use') { stopPreview(); a.trackId = id; B.store.save(); if (a.enabled && level('music') > 0) playMusic(id).then(render); else render(); return; }
+      if (x === 'use') { stopPreview(); a.trackId = id; B.store.save(); if (a.enabled && level('music') > 0) void playMusic(id).then(render).catch(() => { B.ui.toast('Không thể phát nhạc này.', { icon: 'x' }); render(); }); else render(); return; }
       if (x === 'del') B.ui.confirm('Xóa tệp nhạc này?', `"${esc(trackOf(id)?.name || '')}" sẽ bị xóa khỏi bộ nhớ trình duyệt. Tệp gốc trên máy bạn không bị ảnh hưởng.`, 'Xóa', true).then(async (ok) => { if (ok) { await removeTrack(id); render(); } });
     });
     modal.body.addEventListener('input', (e) => {
@@ -287,7 +287,7 @@
       const n = e.target.parentElement.querySelector('.au-num'); if (n) n.textContent = e.target.value;
     });
     modal.body.addEventListener('change', (e) => {
-      if (e.target.dataset.vol) { B.store.save(); if (e.target.dataset.vol === 'music' && cfg().enabled && !musicPlaying() && level('music') > 0) playMusic().then(render); }
+      if (e.target.dataset.vol) { B.store.save(); if (e.target.dataset.vol === 'music' && cfg().enabled && !musicPlaying() && level('music') > 0) void playMusic().then(render).catch(() => { B.ui.toast('Không thể phát nhạc này.', { icon: 'x' }); render(); }); }
       if (e.target.id === 'auIdle') { cfg().idle = e.target.checked; B.store.save(); }
       if (e.target.id === 'auFile') {
         const files = Array.from(e.target.files || []);
