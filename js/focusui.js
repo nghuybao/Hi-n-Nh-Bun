@@ -224,42 +224,7 @@
   }
   function render(el) {
     const S = B.S, f = S.focus, p = S.plan;
-    let top;
-    if (f) {
-      const t = f.taskId && B.tasks.get(f.taskId), s = t && f.stepId && t.steps.find((x) => x.id === f.stepId);
-      const isBreak = f.kind === 'break';
-      const status = isBreak ? 'Đang nghỉ giữa giờ' : 'Đang tập trung';
-      let title = 'Đứng dậy, uống nước, nhìn ra cửa sổ';
-      if (!isBreak) title = t ? esc(t.title) : 'Phiên tự do';
-      const stepTitle = s ? `<span>${esc(s.title)}</span>` : '';
-      let goal = '';
-      if (t && !isBreak) {
-        const outcome = s ? s.outcome : t.dod || '';
-        goal = `<span class="t-dod">${ic('arrow')}<span>${esc(outcome)}</span></span>`;
-      }
-      let primaryAction = '';
-      if (isBreak) primaryAction = '<button class="btn primary sm" data-fx="skipbreak">Vào việc luôn</button>';
-      else if (t) primaryAction = '<button class="btn primary sm" data-fx="done">' + ic('check') + (s ? 'Xong bước này' : 'Xong việc này') + '</button>';
-      const actionButtons = isBreak ? primaryAction : primaryAction + '<button class="btn soft sm" data-fx="plus5">+5 phút</button>';
-      top = `<div class="focus-now ${isBreak ? 'is-break' : ''}"><div class="ring big" id="fRing" style="--p:0"><span id="fClock">--:--</span></div>
-        <div class="fn-text"><small>${status}</small><strong>${title}</strong>${stepTitle}${goal}</div>
-        <div class="row">${actionButtons}<button class="btn ghost sm" data-fx="stop">Dừng</button></div></div>`;
-    } else {
-      const c = candidates(), sel = c.find((x) => x.key === st.pick) || c[0], len = st.len || Math.min(sel ? sel.est : p.focusLen, p.focusLen);
-      const options = c.map((x) => `<option value="${x.key}" ${sel && x.key === sel.key ? 'selected' : ''}>${P().fmtMin(x.at)} · ${esc(x.task.title)}${x.step ? ' · ' + esc(x.step.title) : ''}</option>`).join('');
-      let selection = '';
-      if (sel) {
-        const outcome = sel.step ? sel.step.outcome : sel.task.dod || '';
-        selection = `<p class="f-scope">Mục tiêu của phiên: <b>${esc(outcome)}</b></p>`;
-      }
-      const freeSelected = !sel ? 'selected' : '';
-      const setupTasks = c.length ? `<select id="fTask" aria-label="Chọn việc">${options}<option value="" ${freeSelected}>Phiên tự do, không gắn việc</option></select>${selection}` : '<p class="empty" style="margin:0 0 8px">Chưa có việc nào trong lịch. Bạn vẫn có thể bắt đầu một phiên tự do.</p>';
-      top = `<div class="focus-setup"><h3 class="sec-title" style="margin-top:0">Làm gì bây giờ?</h3>
-        ${setupTasks}
-        <div class="f-line"><span class="f-lbl">Thời lượng</span>${[15, 25, 30, 45, 50, 60].map((m) => `<button class="pill ${len === m ? 'on' : ''}" data-flen="${m}">${m}′</button>`).join('')}<input type="number" class="f-num ${![15, 25, 30, 45, 50, 60].includes(len) ? 'on' : ''}" id="fLen" min="5" max="180" value="${len}" aria-label="Số phút"></div>
-        <div class="f-line"><span class="f-lbl">Nhịp</span>${[[25, 5], [50, 10]].map((r) => `<button class="pill ${p.focusLen === r[0] && p.breakLen === r[1] ? 'on' : ''}" data-rhythm="${r[0]}/${r[1]}">${r[0]}/${r[1]}</button>`).join('')}<button class="pill" data-fx="settings">Tự chọn…</button><span class="hint" style="margin:0">nghỉ ${p.breakLen}′ sau mỗi phiên</span></div>
-        <div class="row" style="margin-top:6px"><button class="btn primary" data-fx="start">${ic('timer')}Bắt đầu ${len} phút</button><button class="btn soft" data-fx="break">Nghỉ ${p.breakLen}′</button></div></div>`;
-    }
+    const top = f ? focusNowHTML(f) : focusSetupHTML(p);
     const favs = S.music.favs || [];
     const volumeControl = st.cur ? `<div class="f-line"><span class="f-lbl">Âm lượng</span><input type="range" id="ytVol" min="0" max="100" value="${S.music.vol}" aria-label="Âm lượng nhạc" style="flex:1"></div>` : '';
     const favoriteItems = favs.map((x, i) => `<li><button class="mini grow" data-favplay="${i}">${ic('music')}<span>${esc(x.title || x.url)}</span></button><button class="mini" data-favdel="${i}" aria-label="Bỏ khỏi danh sách yêu thích">${ic('x')}</button></li>`).join('');
@@ -275,6 +240,36 @@
       <div class="f-line"><span class="f-lbl">Âm lượng nền</span><input type="range" id="ambVol" min="0" max="100" value="${B.audio ? B.audio.cfg().ch.ambience.vol : S.music.ambVol}" aria-label="Âm lượng âm thanh môi trường" style="flex:1"></div><p class="hint" style="margin:0">Chỉnh chung với kênh Âm thanh môi trường. Nhạc nền, tiếng thú cưng và tiếng tương tác chỉnh riêng trong nút Âm thanh.</p>
       ${historyHTML()}`;
     tickClock();
+  }
+  function focusNowHTML(f) {
+    const task = f.taskId && B.tasks.get(f.taskId), step = task && f.stepId && task.steps.find((x) => x.id === f.stepId);
+    const isBreak = f.kind === 'break', status = isBreak ? 'Đang nghỉ giữa giờ' : 'Đang tập trung';
+    let title = 'Đứng dậy, uống nước, nhìn ra cửa sổ';
+    if (!isBreak) title = task ? esc(task.title) : 'Phiên tự do';
+    const stepTitle = step ? `<span>${esc(step.title)}</span>` : '';
+    const outcome = step ? step.outcome : task?.dod || '';
+    const goal = task && !isBreak ? `<span class="t-dod">${ic('arrow')}<span>${esc(outcome)}</span></span>` : '';
+    let primary = '';
+    if (isBreak) primary = '<button class="btn primary sm" data-fx="skipbreak">Vào việc luôn</button>';
+    else if (task) primary = '<button class="btn primary sm" data-fx="done">' + ic('check') + (step ? 'Xong bước này' : 'Xong việc này') + '</button>';
+    const plusFive = isBreak ? '' : '<button class="btn soft sm" data-fx="plus5">+5 phút</button>';
+    return `<div class="focus-now ${isBreak ? 'is-break' : ''}"><div class="ring big" id="fRing" style="--p:0"><span id="fClock">--:--</span></div>
+      <div class="fn-text"><small>${status}</small><strong>${title}</strong>${stepTitle}${goal}</div>
+      <div class="row">${primary}${plusFive}<button class="btn ghost sm" data-fx="stop">Dừng</button></div></div>`;
+  }
+  function focusSetupHTML(plan) {
+    const choices = candidates(), selected = choices.find((x) => x.key === st.pick) || choices[0];
+    const length = st.len || Math.min(selected ? selected.est : plan.focusLen, plan.focusLen);
+    const options = choices.map((item) => `<option value="${item.key}" ${selected && item.key === selected.key ? 'selected' : ''}>${P().fmtMin(item.at)} · ${esc(item.task.title)}${item.step ? ' · ' + esc(item.step.title) : ''}</option>`).join('');
+    let outcome = selected ? selected.task.dod || '' : '';
+    if (selected?.step) outcome = selected.step.outcome;
+    const selection = selected ? `<p class="f-scope">Mục tiêu của phiên: <b>${esc(outcome)}</b></p>` : '';
+    const tasks = choices.length ? `<select id="fTask" aria-label="Chọn việc">${options}<option value="" ${selected ? '' : 'selected'}>Phiên tự do, không gắn việc</option></select>${selection}` : '<p class="empty" style="margin:0 0 8px">Chưa có việc nào trong lịch. Bạn vẫn có thể bắt đầu một phiên tự do.</p>';
+    return `<div class="focus-setup"><h3 class="sec-title" style="margin-top:0">Làm gì bây giờ?</h3>
+      ${tasks}
+      <div class="f-line"><span class="f-lbl">Thời lượng</span>${[15, 25, 30, 45, 50, 60].map((m) => `<button class="pill ${length === m ? 'on' : ''}" data-flen="${m}">${m}′</button>`).join('')}<input type="number" class="f-num ${![15, 25, 30, 45, 50, 60].includes(length) ? 'on' : ''}" id="fLen" min="5" max="180" value="${length}" aria-label="Số phút"></div>
+      <div class="f-line"><span class="f-lbl">Nhịp</span>${[[25, 5], [50, 10]].map((r) => `<button class="pill ${plan.focusLen === r[0] && plan.breakLen === r[1] ? 'on' : ''}" data-rhythm="${r[0]}/${r[1]}">${r[0]}/${r[1]}</button>`).join('')}<button class="pill" data-fx="settings">Tự chọn…</button><span class="hint" style="margin:0">nghỉ ${plan.breakLen}′ sau mỗi phiên</span></div>
+      <div class="row" style="margin-top:6px"><button class="btn primary" data-fx="start">${ic('timer')}Bắt đầu ${length} phút</button><button class="btn soft" data-fx="break">Nghỉ ${plan.breakLen}′</button></div></div>`;
   }
   function tickClock() {
     const f = B.S.focus, c = document.getElementById('fClock');
