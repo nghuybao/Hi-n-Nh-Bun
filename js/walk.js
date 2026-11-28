@@ -104,8 +104,10 @@
     $('#wkSkyG').innerHTML = `<stop offset="0" stop-color="${C.top}"/><stop offset=".75" stop-color="${C.bot}"/>`;
     // Đồi xa và hàng cây giữa (trôi chậm hơn để có chiều sâu)
     const farW = (L - VW) * 0.18 + VW + 400;
-    let hills = `<path d="M0,520 ${Array.from({ length: Math.ceil(farW / 160) + 1 }, (_, i) => `L${i * 160},${(470 - 40 * Math.sin(i * 0.9) - 30 * rnd(i)).toFixed(0)}`).join(' ')} L${farW},800 L0,800Z" fill="${C.hillFar}"/>`;
-    hills += `<path d="M0,560 ${Array.from({ length: Math.ceil(farW / 120) + 1 }, (_, i) => `L${i * 120},${(530 - 26 * Math.sin(i * 1.3 + 2) - 20 * rnd(i + 7)).toFixed(0)}`).join(' ')} L${farW},800 L0,800Z" fill="${C.hillNear}"/>`;
+    const farPoints = Array.from({ length: Math.ceil(farW / 160) + 1 }, (_, i) => `L${i * 160},${(470 - 40 * Math.sin(i * 0.9) - 30 * rnd(i)).toFixed(0)}`).join(' ');
+    const nearPoints = Array.from({ length: Math.ceil(farW / 120) + 1 }, (_, i) => `L${i * 120},${(530 - 26 * Math.sin(i * 1.3 + 2) - 20 * rnd(i + 7)).toFixed(0)}`).join(' ');
+    let hills = `<path d="M0,520 ${farPoints} L${farW},800 L0,800Z" fill="${C.hillFar}"/>`;
+    hills += `<path d="M0,560 ${nearPoints} L${farW},800 L0,800Z" fill="${C.hillNear}"/>`;
     $('#wkFar').innerHTML = hills;
     const midW = (L - VW) * 0.55 + VW + 300;
     let mid = '';
@@ -330,7 +332,17 @@
       if (b) {
         const a = b.dataset.wk;
         if (a === 'home') return finish('home');
-    if (a === 'pause') { st.paused = !st.paused; setMove(st.paused ? 'stop' : st.mode === 'stop' ? 'stop' : st.mode); setPose(st.paused ? 'sit' : 'stand'); b.innerHTML = st.paused ? `${ic('play')}Đi tiếp` : `${ic('pause')}Dừng ngắm cảnh`; if (st.paused) { say('Ngắm cảnh một chút nha.', 2400); } return; }
+        if (a === 'pause') {
+          st.paused = !st.paused;
+          let move = st.mode;
+          if (st.paused || st.mode === 'stop') move = 'stop';
+          setMove(move);
+          setPose(st.paused ? 'sit' : 'stand');
+          const label = st.paused ? `${ic('play')}Đi tiếp` : `${ic('pause')}Dừng ngắm cảnh`;
+          b.innerHTML = label;
+          if (st.paused) say('Ngắm cảnh một chút nha.', 2400);
+          return;
+        }
         if (a === 'run') {
           if (B.S.bun.stats.energy < 25) return say('Tớ hơi mệt, đi bộ thôi nha.', 2600);
           if (B.S.bun.stats.hunger < 50) return say('Bụng đói nên tớ không chạy nổi…', 2600);
