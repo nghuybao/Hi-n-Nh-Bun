@@ -182,16 +182,7 @@
   }
   function decide() {
     const S = B.S, s = S.bun.stats, h = B.time.hour(), sp = B.scene.spots(), t = pnow(), L = Lay(), f = L.floor;
-    if (S.focus) return companion();
-    if (isNight() && t > st.wakeUntil) return sleepAt(bedSpot());
-    if (s.energy < 22) st.napping = true; else if (s.energy > 62) st.napping = false;
-    if (st.napping && t > st.wakeUntil) return sleepAt(bedSpot());
-    if (s.hunger < 28 && cool('begFood', 100000)) return beg('food');
-    if (s.thirst < 28 && cool('begWater', 100000)) return beg('water');
-    if (!S.day.habitSaid && habitHour(h)) {
-      S.day.habitSaid = true;
-      return goTo(sp.desk.x, sp.desk.y, { onArrival() { setPose('sit'); sayCat('habit', 5000); st.until = pnow() + 14000; } });
-    }
+    if (handlePriority(S, s, h, t, sp)) return;
     const rainy = B.scene.weather() === 'rain', toys = S.house.owned.filter((id) => id.startsWith('toy_')), c = S.bun.counters;
     const low = ['sad', 'hungry', 'stressed', 'needy'].includes(B.mood());
     // Khi đói hay buồn, Bun ít nghịch hơn: nằm một chỗ và ngồi chờ ở cửa nhiều hơn
@@ -201,22 +192,58 @@
     if (pal) opts.push(['friend', 16]);
     if (L.lvl >= 4 && B.scene.light().fireOn) opts.push(['fire', 16]);
     if (s.joy < 30) opts.push(['mope', 26]);
-    let r = Math.random() * opts.reduce((a, o) => a + o[1], 0), act = 'wander';
-    for (const o of opts) { if ((r -= o[1]) <= 0) { act = o[0]; break; } }
-    const wait = (a, b) => { st.until = pnow() + U.rand(a, b); };
-    if (act === 'wander') goTo(U.rand(f.x1, f.x2), U.rand(f.y1 + 10, f.y2), { onArrival: () => wait(1500, 4500) });
-    else if (act === 'sit') { setPose('sit'); wait(6000, 12000); }
-    else if (act === 'rug') goTo(sp.rug.x, sp.rug.y, { onArrival() { setPose('lie'); wait(12000, 24000); } });
-    else if (act === 'window') goTo(sp.window.x, sp.window.y, { onArrival() { setPose('back'); if (cool('winSay', 60000) && Math.random() < 0.7) { sayCat(rainy ? 'rain' : 'window'); } wait(12000, 22000); } });
-    else if (act === 'front') goTo(sp.front.x + U.rand(-120, 120), sp.front.y, { onArrival() { setPose('sit'); wait(8000, 14000); } });
-    else if (act === 'door') goTo(sp.door.x, sp.door.y, { onArrival() { setPose('sit'); if (cool('doorSay', 240000)) { sayCat('door'); } wait(7000, 11000); } });
-    else if (act === 'fire') goTo(sp.fire.x, sp.fire.y, { onArrival() { setPose('lie'); wait(16000, 26000); } });
-    else if (act === 'mope') goTo(sp.door.x - 40, sp.door.y + 20, { onArrival() { setPose('lie'); if (cool('sadSay', 180000)) { sayCat('sad'); } wait(12000, 18000); } });
-    else if (act === 'toy') {
-      const pos = L.toys[U.pick(toys)] || sp.front;
-      goTo(pos.x - 60, pos.y - 6, { onArrival() { st.dir = 1; applyTransform(); jump(2); happy(1500); wait(3500, 6000); } });
-    } else if (act === 'trick') spin();
-    else if (act === 'friend') goTo(pal.x + (st.x < pal.x ? -100 : 100), pal.y + 4, { onArrival() { st.dir = pal.x > st.x ? 1 : -1; applyTransform(); setPose(Math.random() < 0.5 ? 'sit' : 'lie'); hearts(1); happy(1600); B.friends.greeted(pal.id); if (cool('palSay', 90000)) { say(`${pal.pet.name} ơi, chơi với tớ đi!`, 3600); } wait(9000, 16000); } });
+    const act = weightedPick(opts);
+    runActivity(act, { sp, L, f, rainy, toys, pal });
+  }
+  function handlePriority(S, stats, hour, now, spots) {
+    if (S.focus) { companion(); return true; }
+    if (isNight() && now > st.wakeUntil) { sleepAt(bedSpot()); return true; }
+    if (stats.energy < 22) st.napping = true;
+    else if (stats.energy > 62) st.napping = false;
+    if (st.napping && now > st.wakeUntil) { sleepAt(bedSpot()); return true; }
+    if (stats.hunger < 28 && cool('begFood', 100000)) { beg('food'); return true; }
+    if (stats.thirst < 28 && cool('begWater', 100000)) { beg('water'); return true; }
+    if (!S.day.habitSaid && habitHour(hour)) {
+      S.day.habitSaid = true;
+      goTo(spots.desk.x, spots.desk.y, { onArrival() { setPose('sit'); sayCat('habit', 5000); st.until = pnow() + 14000; } });
+      return true;
+    }
+    return false;
+  }
+  function weightedPick(options) {
+    let value = Math.random() * options.reduce((sum, option) => sum + option[1], 0);
+    for (const option of options) { value -= option[1]; if (value <= 0) return option[0]; }
+    return 'wander';
+  }
+  function runActivity(action, d) {
+    const wait = (min, max) => { st.until = pnow() + U.rand(min, max); };
+    const pauseAt = (spot, pose, min, max, after) => goTo(spot.x, spot.y, { onArrival() { setPose(pose); if (after) after(); wait(min, max); } });
+    const actions = {
+      wander: () => goTo(U.rand(d.f.x1, d.f.x2), U.rand(d.f.y1 + 10, d.f.y2), { onArrival: () => wait(1500, 4500) }),
+      sit: () => { setPose('sit'); wait(6000, 12000); },
+      rug: () => pauseAt(d.sp.rug, 'lie', 12000, 24000),
+      window: () => pauseAt(d.sp.window, 'back', 12000, 22000, () => { if (cool('winSay', 60000) && Math.random() < 0.7) sayCat(d.rainy ? 'rain' : 'window'); }),
+      front: () => pauseAt({ x: d.sp.front.x + U.rand(-120, 120), y: d.sp.front.y }, 'sit', 8000, 14000),
+      door: () => pauseAt(d.sp.door, 'sit', 7000, 11000, () => { if (cool('doorSay', 240000)) sayCat('door'); }),
+      fire: () => pauseAt(d.sp.fire, 'lie', 16000, 26000),
+      mope: () => pauseAt({ x: d.sp.door.x - 40, y: d.sp.door.y + 20 }, 'lie', 12000, 18000, () => { if (cool('sadSay', 180000)) sayCat('sad'); }),
+      toy: () => playWithToy(d, wait),
+      trick: () => spin(),
+      friend: () => greetFriend(d, wait),
+    };
+    if (actions[action]) actions[action]();
+  }
+  function playWithToy(d, wait) {
+    const pos = d.L.toys[U.pick(d.toys)] || d.sp.front;
+    goTo(pos.x - 60, pos.y - 6, { onArrival() { st.dir = 1; applyTransform(); jump(2); happy(1500); wait(3500, 6000); } });
+  }
+  function greetFriend(d, wait) {
+    const pal = d.pal;
+    goTo(pal.x + (st.x < pal.x ? -100 : 100), pal.y + 4, { onArrival() {
+      st.dir = pal.x > st.x ? 1 : -1; applyTransform(); setPose(Math.random() < 0.5 ? 'sit' : 'lie'); hearts(1); happy(1600); B.friends.greeted(pal.id);
+      if (cool('palSay', 90000)) say(`${pal.pet.name} ơi, chơi với tớ đi!`, 3600);
+      wait(9000, 16000);
+    } });
   }
   // Một người bạn vừa chạy tới chào
   function friendHello(pet) {
