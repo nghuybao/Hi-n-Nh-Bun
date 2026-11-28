@@ -27,7 +27,11 @@
     if (list && /^(RD|UL|LL|WL)/.test(list) && !v) list = null; // danh sách tự sinh hoặc riêng tư không nhúng được
     return v || list ? { v, list } : null;
   }
-  const watchUrl = (c) => (c.v ? `https://www.youtube.com/watch?v=${c.v}${c.list ? '&list=' + c.list : ''}` : `https://www.youtube.com/playlist?list=${c.list}`);
+  const watchUrl = (c) => {
+    if (!c.v) return `https://www.youtube.com/playlist?list=${c.list}`;
+    const list = c.list ? '&list=' + c.list : '';
+    return `https://www.youtube.com/watch?v=${c.v}${list}`;
+  };
   function loadApi() {
     if (window.YT?.Player) return Promise.resolve();
     if (st.ytLoading) return st.ytLoading;
@@ -101,8 +105,11 @@
   }
   function nowHTML() {
     if (!st.cur) return '<div class="yt-now"></div>';
-    return `<div class="yt-now ${st.err ? 'err' : ''}"><div><strong>${esc(st.cur.title || 'Đang tải…')}</strong>${st.err ? `<small>${esc(st.err)}</small>` : `<small>${st.cur.list ? 'Danh sách phát' : 'Video'} · ${st.playing ? 'đang phát' : 'tạm dừng'}</small>`}</div>
-      <div class="row">${st.cur.list ? `<button class="mini" data-mp="prev" aria-label="Bài trước">‹</button>` : ''}<button class="mini" data-mp="toggle">${ic(st.playing ? 'pause' : 'play')}${st.playing ? 'Tạm dừng' : 'Phát'}</button>${st.cur.list ? `<button class="mini" data-mp="next" aria-label="Bài sau">›</button>` : ''}<button class="mini" data-mp="mute">${ic(st.muted ? 'mute' : 'volume')}</button>
+    const status = st.err ? `<small>${esc(st.err)}</small>` : `<small>${st.cur.list ? 'Danh sách phát' : 'Video'} · ${st.playing ? 'đang phát' : 'tạm dừng'}</small>`;
+    const previous = st.cur.list ? '<button class="mini" data-mp="prev" aria-label="Bài trước">‹</button>' : '';
+    const next = st.cur.list ? '<button class="mini" data-mp="next" aria-label="Bài sau">›</button>' : '';
+    return `<div class="yt-now ${st.err ? 'err' : ''}"><div><strong>${esc(st.cur.title || 'Đang tải…')}</strong>${status}</div>
+      <div class="row">${previous}<button class="mini" data-mp="toggle">${ic(st.playing ? 'pause' : 'play')}${st.playing ? 'Tạm dừng' : 'Phát'}</button>${next}<button class="mini" data-mp="mute">${ic(st.muted ? 'mute' : 'volume')}</button>
       <button class="mini" data-fav>${ic('star')}Lưu</button><a class="mini" href="${watchUrl(st.cur)}" target="_blank" rel="noopener">Mở trên YouTube</a></div></div>`;
   }
 
@@ -189,24 +196,38 @@
     const todays = list.filter((s) => U.dateKey(new Date(s.at)) === today), week = [];
     for (let i = 6; i >= 0; i--) { const k = U.addDays(today, -i); week.push({ k, m: S.sessions.filter((s) => U.dateKey(new Date(s.at)) === k).reduce((a, s) => a + s.min, 0) }); }
     const max = Math.max(60, ...week.map((w) => w.m)), dows = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+    const sessionRows = list.slice(0, 8).map((s) => {
+      const planned = s.plan && s.min < s.plan ? ` / ${s.plan}′` : '';
+      const clock = new Date(s.at);
+      return `<li><div><strong>${esc(s.title || 'Phiên tự do')}</strong><small>${U.fmtDateTime(s.at)} · ${clock.getHours()}:${String(clock.getMinutes()).padStart(2, '0')}</small></div><span class="chip-c ${s.done ? 'ok' : ''}">${s.min}′${planned}</span></li>`;
+    }).join('');
+    const historyList = list.length ? `<ul class="hlist" style="margin-top:10px">${sessionRows}</ul>` : '<p class="empty">Chưa có phiên nào. Phiên đầu tiên luôn là phiên khó nhất.</p>';
     return `<h3 class="sec-title">Lịch sử tập trung <small>hôm nay ${todays.reduce((a, s) => a + s.min, 0)} phút · ${todays.length} phiên</small></h3>
       <div class="week">${week.map((w, i) => `<div class="col ${i === 6 ? 'today' : ''}"><div class="bar" title="${w.m} phút"><i style="--v:${Math.round(w.m / max * 100)}"></i></div>${dows[U.parseKey(w.k).getDay()]}</div>`).join('')}</div>
-      ${list.length ? `<ul class="hlist" style="margin-top:10px">${list.slice(0, 8).map((s) => `<li><div><strong>${esc(s.title || 'Phiên tự do')}</strong><small>${U.fmtDateTime(s.at)} · ${new Date(s.at).getHours()}:${String(new Date(s.at).getMinutes()).padStart(2, '0')}</small></div><span class="chip-c ${s.done ? 'ok' : ''}">${s.min}′${s.plan && s.min < s.plan ? ` / ${s.plan}′` : ''}</span></li>`).join('')}</ul>` : '<p class="empty">Chưa có phiên nào. Phiên đầu tiên luôn là phiên khó nhất.</p>'}`;
+      ${historyList}`;
   }
   function render(el) {
     const S = B.S, f = S.focus, p = S.plan;
     let top;
     if (f) {
       const t = f.taskId && B.tasks.get(f.taskId), s = t && f.stepId && t.steps.find((x) => x.id === f.stepId);
-      top = `<div class="focus-now ${f.kind === 'break' ? 'is-break' : ''}"><div class="ring big" id="fRing" style="--p:0"><span id="fClock">--:--</span></div>
-        <div class="fn-text"><small>${f.kind === 'break' ? 'Đang nghỉ giữa giờ' : 'Đang tập trung'}</small><strong>${f.kind === 'break' ? 'Đứng dậy, uống nước, nhìn ra cửa sổ' : esc(t ? t.title : 'Phiên tự do')}</strong>
-          ${s ? `<span>${esc(s.title)}</span>` : ''}${t && f.kind !== 'break' ? `<span class="t-dod">${ic('arrow')}<span>${esc(s ? s.outcome : t.dod || '')}</span></span>` : ''}</div>
-        <div class="row">${f.kind === 'break' ? '<button class="btn primary sm" data-fx="skipbreak">Vào việc luôn</button>' : `${t ? '<button class="btn primary sm" data-fx="done">' + ic('check') + (s ? 'Xong bước này' : 'Xong việc này') + '</button>' : ''}<button class="btn soft sm" data-fx="plus5">+5 phút</button>`}<button class="btn ghost sm" data-fx="stop">Dừng</button></div></div>`;
+      const isBreak = f.kind === 'break';
+      const status = isBreak ? 'Đang nghỉ giữa giờ' : 'Đang tập trung';
+      const title = isBreak ? 'Đứng dậy, uống nước, nhìn ra cửa sổ' : esc(t ? t.title : 'Phiên tự do');
+      const stepTitle = s ? `<span>${esc(s.title)}</span>` : '';
+      const goal = t && !isBreak ? `<span class="t-dod">${ic('arrow')}<span>${esc(s ? s.outcome : t.dod || '')}</span></span>` : '';
+      const primaryAction = isBreak ? '<button class="btn primary sm" data-fx="skipbreak">Vào việc luôn</button>' : t ? '<button class="btn primary sm" data-fx="done">' + ic('check') + (s ? 'Xong bước này' : 'Xong việc này') + '</button>' : '';
+      const actionButtons = isBreak ? primaryAction : primaryAction + '<button class="btn soft sm" data-fx="plus5">+5 phút</button>';
+      top = `<div class="focus-now ${isBreak ? 'is-break' : ''}"><div class="ring big" id="fRing" style="--p:0"><span id="fClock">--:--</span></div>
+        <div class="fn-text"><small>${status}</small><strong>${title}</strong>${stepTitle}${goal}</div>
+        <div class="row">${actionButtons}<button class="btn ghost sm" data-fx="stop">Dừng</button></div></div>`;
     } else {
       const c = candidates(), sel = c.find((x) => x.key === st.pick) || c[0], len = st.len || Math.min(sel ? sel.est : p.focusLen, p.focusLen);
+      const options = c.map((x) => `<option value="${x.key}" ${sel && x.key === sel.key ? 'selected' : ''}>${P().fmtMin(x.at)} · ${esc(x.task.title)}${x.step ? ' · ' + esc(x.step.title) : ''}</option>`).join('');
+      const selection = sel ? `<p class="f-scope">Mục tiêu của phiên: <b>${esc(sel.step ? sel.step.outcome : sel.task.dod || '')}</b></p>` : '';
+      const setupTasks = c.length ? `<select id="fTask" aria-label="Chọn việc">${options}<option value="" ${!sel ? 'selected' : ''}>Phiên tự do, không gắn việc</option></select>${selection}` : '<p class="empty" style="margin:0 0 8px">Chưa có việc nào trong lịch. Bạn vẫn có thể bắt đầu một phiên tự do.</p>';
       top = `<div class="focus-setup"><h3 class="sec-title" style="margin-top:0">Làm gì bây giờ?</h3>
-        ${c.length ? `<select id="fTask" aria-label="Chọn việc">${c.map((x) => `<option value="${x.key}" ${sel && x.key === sel.key ? 'selected' : ''}>${P().fmtMin(x.at)} · ${esc(x.task.title)}${x.step ? ' · ' + esc(x.step.title) : ''}</option>`).join('')}<option value="" ${!sel ? 'selected' : ''}>Phiên tự do, không gắn việc</option></select>
-          ${sel ? `<p class="f-scope">Mục tiêu của phiên: <b>${esc(sel.step ? sel.step.outcome : sel.task.dod || '')}</b></p>` : ''}` : '<p class="empty" style="margin:0 0 8px">Chưa có việc nào trong lịch. Bạn vẫn có thể bắt đầu một phiên tự do.</p>'}
+        ${setupTasks}
         <div class="f-line"><span class="f-lbl">Thời lượng</span>${[15, 25, 30, 45, 50, 60].map((m) => `<button class="pill ${len === m ? 'on' : ''}" data-flen="${m}">${m}′</button>`).join('')}<input type="number" class="f-num ${![15, 25, 30, 45, 50, 60].includes(len) ? 'on' : ''}" id="fLen" min="5" max="180" value="${len}" aria-label="Số phút"></div>
         <div class="f-line"><span class="f-lbl">Nhịp</span>${[[25, 5], [50, 10]].map((r) => `<button class="pill ${p.focusLen === r[0] && p.breakLen === r[1] ? 'on' : ''}" data-rhythm="${r[0]}/${r[1]}">${r[0]}/${r[1]}</button>`).join('')}<button class="pill" data-fx="settings">Tự chọn…</button><span class="hint" style="margin:0">nghỉ ${p.breakLen}′ sau mỗi phiên</span></div>
         <div class="row" style="margin-top:6px"><button class="btn primary" data-fx="start">${ic('timer')}Bắt đầu ${len} phút</button><button class="btn soft" data-fx="break">Nghỉ ${p.breakLen}′</button></div></div>`;
