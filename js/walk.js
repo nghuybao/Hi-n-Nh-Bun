@@ -219,52 +219,81 @@
     st.visited[p.x] = 1;
     st.spots.push(p.name);
     say(p.say, p.ms + 400);
-    let sound = 'happy';
-    if (p.act === 'look' && p.kind === 'pond') sound = 'duck';
-    else if (p.act === 'sniff') sound = 'sniff';
-    else if (p.act === 'chase') sound = 'bark';
-    snd(sound);
-    if (p.act === 'chase') { st.mode = 'run'; st.until = pnow() + p.ms; setMove('run'); const bf = $('#wkBfly'); if (bf) { bf.classList.add('fly'); } return; }
+    snd(activitySound(p));
+    if (startChase(p)) return;
     st.mode = 'stop'; st.until = pnow() + (reduce() ? 900 : p.ms); setMove('stop');
-    let pose = 'stand';
-    if (p.act === 'sniff') pose = 'eat';
-    else if (p.act === 'rest' || p.act === 'look') pose = 'sit';
-    setPose(pose);
-    if (p.act === 'play') { const bun = $('#wkBun .bun-inner'); if (bun && !reduce()) { bun.classList.remove('jump'); void bun.getBoundingClientRect(); bun.style.setProperty('--jumps', 3); bun.classList.add('jump'); } snd('squeak'); }
+    setPose(activityPose(p.act));
+    if (p.act === 'play') playAtPark();
     if (p.kind === 'fountain') st.ending = true;
+  }
+  function activitySound(point) {
+    if (point.act === 'look' && point.kind === 'pond') return 'duck';
+    if (point.act === 'sniff') return 'sniff';
+    if (point.act === 'chase') return 'bark';
+    return 'happy';
+  }
+  function startChase(point) {
+    if (point.act !== 'chase') return false;
+    st.mode = 'run'; st.until = pnow() + point.ms; setMove('run');
+    const butterflyEl = $('#wkBfly');
+    if (butterflyEl) butterflyEl.classList.add('fly');
+    return true;
+  }
+  function activityPose(action) {
+    if (action === 'sniff') return 'eat';
+    if (action === 'rest' || action === 'look') return 'sit';
+    return 'stand';
+  }
+  function playAtPark() {
+    const bun = $('#wkBun .bun-inner');
+    if (bun && !reduce()) { bun.classList.remove('jump'); void bun.getBoundingClientRect(); bun.style.setProperty('--jumps', 3); bun.classList.add('jump'); }
+    snd('squeak');
   }
   function snd(name) { if (B.audio) B.audio.play(name, { src: 'walk' }); }
   function frame(t) {
     if (!st.on) return;
     const dt = Math.min(0.1, (t - st.last) / 1000);
     st.last = t;
-    if (!st.paused) {
-      if (st.mode === 'stop') {
-        if (t > st.until) {
-          if (st.ending) { finish('end'); return; }
-          st.mode = 'walk'; setPose('stand'); setMove('walk');
-        }
-      } else {
-        if (st.mode === 'run' && t > st.until) { st.mode = 'walk'; setMove('walk'); }
-        let goal = st.target != null ? st.target : END;
-        const dx = goal - st.x, v = speed() * dt;
-        if (Math.abs(dx) <= v) {
-          st.x = goal;
-          if (st.target != null) { st.target = null; st.mode = 'stop'; st.until = t + 1600; setMove('stop'); setPose('sit'); }
-        } else { st.dir = dx > 0 ? 1 : -1; st.x += st.dir * v; st.dist += v; st.stepAcc += v; }
-        const stepLen = st.mode === 'run' ? 44 : 30;
-        if (st.stepAcc >= stepLen) { st.stepAcc = 0; snd(st.mode === 'run' ? 'run' : 'step'); }
-        const p = POIS.find((q) => !st.visited[q.x] && st.dir > 0 && st.x >= q.x - 4 && st.x <= q.x + 40);
-        if (p && st.mode !== 'run') act(p);
-      }
-      // Các bạn đi theo sau với khoảng cách vừa phải
-      st.pets.forEach((a, i) => {
-        const want = st.x - st.dir * 110 * (i + 1), d = want - a.x;
-        if (Math.abs(d) > 4) { a.dir = d > 0 ? 1 : -1; a.x += Math.sign(d) * Math.min(Math.abs(d), (Math.abs(d) > 160 ? 230 : 90) * dt); }
-      });
-    }
+    if (!st.paused && !advanceWalk(t, dt)) return;
     place();
     st.raf = requestAnimationFrame(frame);
+  }
+  function advanceWalk(t, dt) {
+    if (st.mode === 'stop') { if (!advanceStop(t)) return false; }
+    else advanceAlongPath(t, dt);
+    followPets(dt);
+    return true;
+  }
+  function advanceStop(t) {
+    if (t <= st.until) return true;
+    if (st.ending) { finish('end'); return false; }
+    st.mode = 'walk'; setPose('stand'); setMove('walk');
+    return true;
+  }
+  function advanceAlongPath(t, dt) {
+    if (st.mode === 'run' && t > st.until) { st.mode = 'walk'; setMove('walk'); }
+    const goal = st.target != null ? st.target : END, dx = goal - st.x, velocity = speed() * dt;
+    if (Math.abs(dx) <= velocity) reachWalkTarget(goal, t);
+    else { st.dir = dx > 0 ? 1 : -1; st.x += st.dir * velocity; st.dist += velocity; st.stepAcc += velocity; }
+    playWalkStep();
+    const point = POIS.find((q) => !st.visited[q.x] && st.dir > 0 && st.x >= q.x - 4 && st.x <= q.x + 40);
+    if (point && st.mode !== 'run') act(point);
+  }
+  function reachWalkTarget(goal, t) {
+    st.x = goal;
+    if (st.target == null) return;
+    st.target = null; st.mode = 'stop'; st.until = t + 1600; setMove('stop'); setPose('sit');
+  }
+  function playWalkStep() {
+    const stepLength = st.mode === 'run' ? 44 : 30;
+    if (st.stepAcc < stepLength) return;
+    st.stepAcc = 0; snd(st.mode === 'run' ? 'run' : 'step');
+  }
+  function followPets(dt) {
+    st.pets.forEach((pet, i) => {
+      const want = st.x - st.dir * 110 * (i + 1), distance = want - pet.x;
+      if (Math.abs(distance) > 4) { pet.dir = distance > 0 ? 1 : -1; pet.x += Math.sign(distance) * Math.min(Math.abs(distance), (Math.abs(distance) > 160 ? 230 : 90) * dt); }
+    });
   }
 
   /* ---------- Bắt đầu và kết thúc ---------- */
