@@ -246,7 +246,8 @@
         const outcome = sel.step ? sel.step.outcome : sel.task.dod || '';
         selection = `<p class="f-scope">Mục tiêu của phiên: <b>${esc(outcome)}</b></p>`;
       }
-      const setupTasks = c.length ? `<select id="fTask" aria-label="Chọn việc">${options}<option value="" ${!sel ? 'selected' : ''}>Phiên tự do, không gắn việc</option></select>${selection}` : '<p class="empty" style="margin:0 0 8px">Chưa có việc nào trong lịch. Bạn vẫn có thể bắt đầu một phiên tự do.</p>';
+      const freeSelected = !sel ? 'selected' : '';
+      const setupTasks = c.length ? `<select id="fTask" aria-label="Chọn việc">${options}<option value="" ${freeSelected}>Phiên tự do, không gắn việc</option></select>${selection}` : '<p class="empty" style="margin:0 0 8px">Chưa có việc nào trong lịch. Bạn vẫn có thể bắt đầu một phiên tự do.</p>';
       top = `<div class="focus-setup"><h3 class="sec-title" style="margin-top:0">Làm gì bây giờ?</h3>
         ${setupTasks}
         <div class="f-line"><span class="f-lbl">Thời lượng</span>${[15, 25, 30, 45, 50, 60].map((m) => `<button class="pill ${len === m ? 'on' : ''}" data-flen="${m}">${m}′</button>`).join('')}<input type="number" class="f-num ${![15, 25, 30, 45, 50, 60].includes(len) ? 'on' : ''}" id="fLen" min="5" max="180" value="${len}" aria-label="Số phút"></div>
@@ -254,12 +255,15 @@
         <div class="row" style="margin-top:6px"><button class="btn primary" data-fx="start">${ic('timer')}Bắt đầu ${len} phút</button><button class="btn soft" data-fx="break">Nghỉ ${p.breakLen}′</button></div></div>`;
     }
     const favs = S.music.favs || [];
+    const volumeControl = st.cur ? `<div class="f-line"><span class="f-lbl">Âm lượng</span><input type="range" id="ytVol" min="0" max="100" value="${S.music.vol}" aria-label="Âm lượng nhạc" style="flex:1"></div>` : '';
+    const favoriteItems = favs.map((x, i) => `<li><button class="mini grow" data-favplay="${i}">${ic('music')}<span>${esc(x.title || x.url)}</span></button><button class="mini" data-favdel="${i}" aria-label="Bỏ khỏi danh sách yêu thích">${ic('x')}</button></li>`).join('');
+    const favoriteList = favs.length ? `<ul class="favs">${favoriteItems}</ul>` : '<p class="hint" style="margin:4px 0 0">Bấm "Lưu" khi đang phát để giữ lại danh sách nhạc hay dùng.</p>';
     el.innerHTML = top + `
       <h3 class="sec-title">Nhạc từ YouTube</h3>
       <form class="yt-form" data-ytform><input type="url" id="ytUrl" placeholder="Dán đường dẫn video hoặc danh sách phát" value="${esc(st.cur ? st.cur.raw : S.music.last || '')}" aria-label="Đường dẫn YouTube"><button class="btn primary sm" type="submit">${ic('play')}Phát</button></form>
       ${nowHTML()}
-      ${st.cur ? `<div class="f-line"><span class="f-lbl">Âm lượng</span><input type="range" id="ytVol" min="0" max="100" value="${S.music.vol}" aria-label="Âm lượng nhạc" style="flex:1"></div>` : ''}
-      ${favs.length ? `<ul class="favs">${favs.map((x, i) => `<li><button class="mini grow" data-favplay="${i}">${ic('music')}<span>${esc(x.title || x.url)}</span></button><button class="mini" data-favdel="${i}" aria-label="Bỏ khỏi danh sách yêu thích">${ic('x')}</button></li>`).join('')}</ul>` : '<p class="hint" style="margin:4px 0 0">Bấm "Lưu" khi đang phát để giữ lại danh sách nhạc hay dùng.</p>'}
+      ${volumeControl}
+      ${favoriteList}
       <h3 class="sec-title">Âm thanh nền <small>tạo ngay trên máy, không cần mạng</small></h3>
       <div class="amb">${Object.keys(AMB).map((k) => `<button class="pill ${st.amb[k] ? 'on' : ''}" data-amb="${k}" aria-pressed="${!!st.amb[k]}">${AMB[k]}</button>`).join('')}</div>
       <div class="f-line"><span class="f-lbl">Âm lượng nền</span><input type="range" id="ambVol" min="0" max="100" value="${B.audio ? B.audio.cfg().ch.ambience.vol : S.music.ambVol}" aria-label="Âm lượng âm thanh môi trường" style="flex:1"></div><p class="hint" style="margin:0">Chỉnh chung với kênh Âm thanh môi trường. Nhạc nền, tiếng thú cưng và tiếng tương tác chỉnh riêng trong nút Âm thanh.</p>

@@ -27,6 +27,11 @@
   function formHTML() {
     const f = st.form, h = formHints(f), custom = !B.DURS.includes(+f.est);
     const pill = (attr, val, label, on, cls) => `<button type="button" class="pill ${cls || ''} ${on ? 'on' : ''}" data-${attr}="${val}" aria-pressed="${on}">${label}</button>`;
+    let splitOption = '';
+    if (!f.id && h.est > 30 && h.est <= 90) {
+      const checked = f.split ? 'checked' : '';
+      splitOption = `<label class="check"><input type="checkbox" name="split" ${checked}>Chia sẵn thành các bước nhỏ</label>`;
+    }
     return `<li class="task-form"><form data-form>
       <input type="text" name="title" maxlength="140" placeholder="Việc cần làm…" value="${esc(f.title)}" autocomplete="off" aria-label="Tên công việc">
       <div class="f-line"><span class="f-lbl">Thời lượng</span>${B.DURS.map((d) => pill('dur', d, d + '′', +f.est === d)).join('')}<input type="number" name="est" min="5" max="600" step="5" class="f-num ${custom ? 'on' : ''}" value="${custom ? f.est : ''}" placeholder="khác" aria-label="Số phút khác"></div>
@@ -41,7 +46,7 @@
         <div class="f-line"><label class="f-lbl" for="fDeadline">Hạn</label><input type="date" id="fDeadline" name="deadline" value="${esc(f.deadline)}"><label class="f-lbl" for="fPref" style="margin-left:8px">Giờ muốn làm</label><input type="time" id="fPref" name="prefTime" value="${esc(f.prefTime)}"></div>
         <label class="f-lbl" for="fDod">Kết quả mong đợi</label><textarea id="fDod" name="dod" rows="2" maxlength="240" placeholder="${esc(h.scope)}">${esc(f.dod)}</textarea>
         <label class="f-lbl" for="fNotes">Ghi chú</label><textarea id="fNotes" name="notes" rows="2" maxlength="500" placeholder="Tùy chọn">${esc(f.notes)}</textarea>
-        ${!f.id && h.est > 30 && h.est <= 90 ? `<label class="check"><input type="checkbox" name="split" ${f.split ? 'checked' : ''}>Chia sẵn thành các bước nhỏ</label>` : ''}
+        ${splitOption}
       </div>` : ''}
       <div class="form-row"><span class="grow"></span><button type="button" class="btn ghost sm" data-cancel>${f.id ? 'Hủy' : 'Xong'}</button><button type="submit" class="btn primary sm">${f.id ? 'Lưu' : 'Thêm việc'}</button></div>
     </form></li>`;
@@ -102,7 +107,8 @@
     const stepTitle = step ? `<small> · ${esc(step.title)}</small>` : '';
     const outcome = step ? step.outcome || '' : t.dod || '';
     const menu = st.menu === b.key ? menuHTML(t, b, isToday) : '';
-    const startButton = isToday ? `<button data-act="start" title="${running ? 'Đang đếm giờ' : 'Bắt đầu đếm giờ cho khối này'}" aria-label="Bắt đầu đếm giờ">${ic('timer')}</button>` : '';
+    const startLabel = running ? 'Đang đếm giờ' : 'Bắt đầu đếm giờ cho khối này';
+    const startButton = isToday ? `<button data-act="start" title="${startLabel}" aria-label="Bắt đầu đếm giờ">${ic('timer')}</button>` : '';
     return `<li class="blk p-${t.priority} ${t.load} ${running ? 'running' : ''}" draggable="true" data-key="${b.key}" data-id="${t.id}" ${stepAttr}>
       <div class="blk-time" title="${P().fmtMin(b.s)} đến ${P().fmtMin(b.e)}"><b>${P().fmtMin(b.s)}</b><span>${P().fmtMin(b.e)}</span><small>${dur(b.est)}${innerBreak}</small></div>
       ${checkButton}
@@ -200,7 +206,8 @@
       head = `<div class="plan-card ${n > 5 ? 'warn' : ''}"><strong>${U.fmtDate(date)}</strong><span>${tip}</span><div class="plan-meter">${meter}${extraCount}</div></div>`;
     }
     const summaryItems = plan.summary.map((s) => `<li>${esc(s)}</li>`).join('');
-    const why = plan.summary.length ? `<details class="why" ${st.whyOpen ? 'open' : ''}><summary>${ic('star')}Vì sao Bun xếp như vậy?</summary><ul>${summaryItems}</ul></details>` : '';
+    const openAttr = st.whyOpen ? 'open' : '';
+    const why = plan.summary.length ? `<details class="why" ${openAttr}><summary>${ic('star')}Vì sao Bun xếp như vậy?</summary><ul>${summaryItems}</ul></details>` : '';
     const lateBar = late >= 12 ? `<div class="late-bar">${ic('timer')}<span>Lịch đang chậm ${dur(late)} so với dự kiến. Không sao cả, mình sắp lại phần còn lại.</span><button class="btn primary sm" data-relate>Sắp lại từ bây giờ</button></div>` : '';
     const replanButton = isToday ? `<button class="btn soft sm" data-replan>${ic('sliders')}Điều chỉnh ngày</button>` : '';
     const autoButton = dp.order?.length ? `<button class="btn ghost sm" data-auto data-date="${date}">Để Bun sắp lại</button>` : '';
@@ -434,9 +441,13 @@
         const start = P().fmtMin(prm.s != null ? prm.s : now), end = P().fmtMin(prm.e != null ? prm.e : now + 60);
         busyForm = `<div class="f-line"><label class="f-lbl" for="bzS">Từ</label><input type="time" id="bzS" value="${start}"><label class="f-lbl" for="bzE">đến</label><input type="time" id="bzE" value="${end}"><input type="text" id="bzT" class="f-txt on" maxlength="40" placeholder="việc gì" value="${esc(prm.title || '')}"></div>`;
       }
-      if (kind === 'less') lessForm = `<div class="f-line"><span class="f-lbl">Mình chỉ còn</span>${[60, 120, 180, 240].map((x) => `<button class="pill ${prm.minutes === x ? 'on' : ''}" data-less="${x}">${x / 60} giờ</button>`).join('')}</div>`;
+      if (kind === 'less') {
+        const durations = [60, 120, 180, 240].map((x) => `<button class="pill ${prm.minutes === x ? 'on' : ''}" data-less="${x}">${x / 60} giờ</button>`).join('');
+        lessForm = `<div class="f-line"><span class="f-lbl">Mình chỉ còn</span>${durations}</div>`;
+      }
       if (kind === 'tired') tiredNote = '<p class="hint" style="margin:0 0 8px">Khi mệt, các phiên tập trung được rút còn tối đa 30 phút và việc sâu chưa gấp sẽ được thu nhỏ.</p>';
-      const changeList = pr.changes.length ? `<ul class="tips">${pr.changes.map((c) => `<li>${ic('arrow')}<span>${changeText(c)}</span></li>`).join('')}</ul>` : '<p class="empty">Không cần bỏ bớt việc nào, chỉ dời giờ cho hợp lý.</p>';
+      const changeItems = pr.changes.map((c) => `<li>${ic('arrow')}<span>${changeText(c)}</span></li>`).join('');
+      const changeList = pr.changes.length ? `<ul class="tips">${changeItems}</ul>` : '<p class="empty">Không cần bỏ bớt việc nào, chỉ dời giờ cho hợp lý.</p>';
       m.render(`<p>Chuyện gì đang xảy ra? Bun sẽ sắp lại phần còn lại cho vừa sức.</p>
         <div class="seg">${[['late', 'Bắt đầu trễ'], ['tired', 'Đang mệt'], ['busy', 'Có việc đột xuất'], ['less', 'Còn ít thời gian']].map((k) => `<button data-kind="${k[0]}" class="${kind === k[0] ? 'on' : ''}">${k[1]}</button>`).join('')}</div>
         ${busyForm}${lessForm}${tiredNote}
@@ -515,6 +526,8 @@
       const remainingSection = d.left.length ? `<h3 class="sec-title">Còn dang dở</h3><ul class="plain-list">${remainingRows}${moreRemaining}</ul>` : '';
       const insightRows = d.insights.map((x) => `<li>${ic('star')}<span>${esc(x)}</span></li>`).join('');
       const insightsSection = d.insights.length ? `<h3 class="sec-title">Điều rút ra</h3><ul class="tips">${insightRows}</ul>` : '';
+      const changeRows = pr.changes.map((c) => `<li>${ic('arrow')}<span>${changeText(c)}</span></li>`).join('');
+      const changesSection = pr.changes.length ? `<ul class="tips" style="margin-top:8px">${changeRows}</ul>` : '';
       m.render(`<div class="noon-grid"><div>
           <div class="sum-top"><div class="ring" style="--p:${pct}"><span>${d.doneAm.length}<small> việc</small></span></div><div><strong style="font:700 17px var(--font-h);color:var(--brown-d)">${morningTitle}</strong>
             <p style="margin:2px 0 0">${morningPlan} ${recordedTime}</p></div></div>
@@ -524,7 +537,7 @@
           <span class="f-lbl">Năng lượng của bạn lúc này</span><div class="seg" style="margin-top:4px">${[['high', 'Còn khỏe'], ['normal', 'Bình thường'], ['low', 'Hơi đuối']].map((k) => `<button data-en="${k[0]}" class="${energy === k[0] ? 'on' : ''}">${k[1]}</button>`).join('')}</div>
           ${mit ? `<div class="mit"><small>Việc quan trọng nhất của nửa ngày còn lại</small><strong>${esc(mit.task.title)}</strong><span>${P().fmtMin(mit.block.s)} – ${P().fmtMin(mit.block.e)} · ${esc(mit.task.dod || '')}</span></div>` : '<p class="empty">Không còn việc nào đang chờ. Bạn có thể thêm một việc nhỏ có ý nghĩa cho buổi chiều.</p>'}
           ${others.length ? `<h3 class="sec-title">Kế hoạch chiều và tối</h3>${planPreview(pr.plan)}` : ''}
-          ${pr.changes.length ? `<ul class="tips" style="margin-top:8px">${pr.changes.map((c) => `<li>${ic('arrow')}<span>${changeText(c)}</span></li>`).join('')}</ul>` : ''}
+          ${changesSection}
           <p class="hint">Còn khoảng ${dur(endFree)} đến hết ngày, đã trừ giờ ăn và các quãng nghỉ.</p>
         </div></div>
         <div class="row end"><button class="btn ghost" data-skip>Mình tự sắp</button><button class="btn primary" data-use data-autofocus>${ic('sun')}Bắt đầu nửa ngày mới${S.day.noonDone ? '' : ' (+5 xu)'}</button></div>`);
