@@ -3,7 +3,11 @@
   'use strict';
   const B = window.B, U = B.util, $ = U.$, $$ = U.$$, esc = U.esc, ic = B.icon, P = () => B.plan;
   const st = { form: null, menu: null, askActual: null, drag: null, doneOpen: {}, focusForm: false, justDone: null };
-  const dur = (m) => (m >= 60 ? `${Math.floor(m / 60)} giờ${m % 60 ? ' ' + (m % 60) + '′' : ''}` : m + '′');
+  const dur = (m) => {
+    if (m < 60) return m + '′';
+    const remainder = m % 60 ? ' ' + (m % 60) + '′' : '';
+    return `${Math.floor(m / 60)} giờ${remainder}`;
+  };
   const cats = () => B.CATS.slice(0, -1).concat(B.S.plan.cats || [], ['Khác']).filter((c, i, a) => a.indexOf(c) === i);
 
   /* ---------- Biểu mẫu nhập việc ---------- */
@@ -63,14 +67,23 @@
   /* ---------- Hàng trong lịch ---------- */
   function chips(t, extra) {
     const m = [`<span class="chip-p p-${t.priority}">${B.PRI[t.priority].short}</span>`, `<span class="chip-c">${esc(t.cat)}</span>`, `<span class="chip-c ${t.load}">${t.load === 'deep' ? 'Sâu' : 'Nhẹ'}${t.diff === 'hard' ? ' · khó' : ''}</span>`];
-    if (t.deadline) { const g = Math.round((U.parseKey(t.deadline) - U.parseKey(B.time.today())) / 86400000); m.push(`<span class="chip-c ${g <= 0 ? 'due' : ''}">hạn ${g < 0 ? 'đã qua' : g === 0 ? 'hôm nay' : U.fmtDate(t.deadline, true)}</span>`); }
+    if (t.deadline) {
+      const g = Math.round((U.parseKey(t.deadline) - U.parseKey(B.time.today())) / 86400000);
+      let deadlineLabel = U.fmtDate(t.deadline, true);
+      if (g < 0) deadlineLabel = 'đã qua';
+      else if (g === 0) deadlineLabel = 'hôm nay';
+      m.push(`<span class="chip-c ${g <= 0 ? 'due' : ''}">hạn ${deadlineLabel}</span>`);
+    }
     if (t.carried) m.push(`<span class="t-carried">đã dời ${t.carried} lần</span>`);
     if (t.spent >= 1 && !t.done) m.push(`<span class="t-carried">đã làm ${Math.round(t.spent)}′</span>`);
     return m.concat(extra || []).join('');
   }
   function menuHTML(t, b, isToday) {
     const a = (act, label, icn) => `<button class="mini" data-act="${act}">${icn ? ic(icn) : ''}${label}</button>`;
-    return `<div class="blk-menu">${a('edit', 'Sửa', 'pencil')}${a('minus', '−15′')}${a('plus', '+15′')}${!b.stepId ? a('steps', 'Chia thành bước nhỏ', 'list') : ''}${isToday && !b.stepId && b.est > 30 ? a('half', 'Chỉ làm 30′ hôm nay') : ''}${a('up', 'Đưa lên')}${a('down', 'Đưa xuống')}${isToday ? a('skip', 'Bỏ qua hôm nay') + a('tomorrow', 'Dời sang mai', 'arrow') : a('totoday', 'Chuyển về hôm nay')}${a('del', 'Xóa', 'trash')}</div>`;
+    const steps = b.stepId ? '' : a('steps', 'Chia thành bước nhỏ', 'list');
+    const half = isToday && !b.stepId && b.est > 30 ? a('half', 'Chỉ làm 30′ hôm nay') : '';
+    const dayActions = isToday ? a('skip', 'Bỏ qua hôm nay') + a('tomorrow', 'Dời sang mai', 'arrow') : a('totoday', 'Chuyển về hôm nay');
+    return `<div class="blk-menu">${a('edit', 'Sửa', 'pencil')}${a('minus', '−15′')}${a('plus', '+15′')}${steps}${half}${a('up', 'Đưa lên')}${a('down', 'Đưa xuống')}${dayActions}${a('del', 'Xóa', 'trash')}</div>`;
   }
   function blockRow(b, date, isToday) {
     const t = B.tasks.get(b.taskId);
@@ -82,18 +95,27 @@
     const nSteps = t.steps.length, doneSteps = t.steps.filter((s) => s.done).length;
     const extra = [`<span class="t-reward">${ic('coin')}+${pv}</span>`];
     if (nSteps) extra.push(`<span class="chip-c">bước ${doneSteps + 1}/${nSteps}</span>`);
-    return `<li class="blk p-${t.priority} ${t.load} ${running ? 'running' : ''}" draggable="true" data-key="${b.key}" data-id="${t.id}" ${b.stepId ? `data-step="${b.stepId}"` : ''}>
-      <div class="blk-time" title="${P().fmtMin(b.s)} đến ${P().fmtMin(b.e)}"><b>${P().fmtMin(b.s)}</b><span>${P().fmtMin(b.e)}</span><small>${dur(b.est)}${b.inner ? ` +${b.inner} nghỉ` : ''}</small></div>
-      ${isToday ? `<button class="chk" data-act="toggle" role="checkbox" aria-checked="false" aria-label="Đánh dấu hoàn thành: ${esc(step ? step.title : t.title)}">${ic('check')}</button>` : ''}
-      <div class="t-main"><div class="t-title">${esc(t.title)}${step ? `<small> · ${esc(step.title)}</small>` : ''}</div>
-        <div class="t-dod">${ic('arrow')}<span>${esc(step ? step.outcome || '' : t.dod || '')}</span></div>
+    const stepAttr = b.stepId ? 'data-step="' + b.stepId + '"' : '';
+    const innerBreak = b.inner ? ` +${b.inner} nghỉ` : '';
+    const taskTitle = step ? step.title : t.title;
+    const checkButton = isToday ? `<button class="chk" data-act="toggle" role="checkbox" aria-checked="false" aria-label="Đánh dấu hoàn thành: ${esc(taskTitle)}">${ic('check')}</button>` : '';
+    const stepTitle = step ? `<small> · ${esc(step.title)}</small>` : '';
+    const outcome = step ? step.outcome || '' : t.dod || '';
+    const menu = st.menu === b.key ? menuHTML(t, b, isToday) : '';
+    const startButton = isToday ? `<button data-act="start" title="${running ? 'Đang đếm giờ' : 'Bắt đầu đếm giờ cho khối này'}" aria-label="Bắt đầu đếm giờ">${ic('timer')}</button>` : '';
+    return `<li class="blk p-${t.priority} ${t.load} ${running ? 'running' : ''}" draggable="true" data-key="${b.key}" data-id="${t.id}" ${stepAttr}>
+      <div class="blk-time" title="${P().fmtMin(b.s)} đến ${P().fmtMin(b.e)}"><b>${P().fmtMin(b.s)}</b><span>${P().fmtMin(b.e)}</span><small>${dur(b.est)}${innerBreak}</small></div>
+      ${checkButton}
+      <div class="t-main"><div class="t-title">${esc(t.title)}${stepTitle}</div>
+        <div class="t-dod">${ic('arrow')}<span>${esc(outcome)}</span></div>
         <div class="t-meta">${chips(t, extra)}</div><div class="t-why">${esc(b.reason || '')}${b.fixed ? ' · giờ cố định' : ''}</div>
-        ${st.menu === b.key ? menuHTML(t, b, isToday) : ''}</div>
-      <div class="t-actions on">${isToday ? `<button data-act="start" title="${running ? 'Đang đếm giờ' : 'Bắt đầu đếm giờ cho khối này'}" aria-label="Bắt đầu đếm giờ">${ic('timer')}</button>` : ''}<button data-act="menu" title="Thao tác khác" aria-label="Thao tác khác" aria-expanded="${st.menu === b.key}">${ic('sliders')}</button></div>
+        ${menu}</div>
+      <div class="t-actions on">${startButton}<button data-act="menu" title="Thao tác khác" aria-label="Thao tác khác" aria-expanded="${st.menu === b.key}">${ic('sliders')}</button></div>
     </li>`;
   }
   function restRow(b, date) {
-    return `<li class="blk-rest ${b.type}"><span>${P().fmtMin(b.s)} – ${P().fmtMin(b.e)}</span><b>${esc(b.title)}</b>${b.type === 'busy' ? `<button class="mini" data-delbusy="${b.id}" data-date="${date}" aria-label="Xóa việc đã hẹn">${ic('x')}</button>` : ''}</li>`;
+    const removeButton = b.type === 'busy' ? `<button class="mini" data-delbusy="${b.id}" data-date="${date}" aria-label="Xóa việc đã hẹn">${ic('x')}</button>` : '';
+    return `<li class="blk-rest ${b.type}"><span>${P().fmtMin(b.s)} – ${P().fmtMin(b.e)}</span><b>${esc(b.title)}</b>${removeButton}</li>`;
   }
   function doneRow(t) {
     const ask = st.askActual === t.id && !t.actual, est = t.est || 30;
@@ -123,7 +145,7 @@
     const inT = Object.keys(placed).filter((id) => prev.over[id]), outT = Object.keys(over).filter((id) => prev.placed[id] != null);
     const name = (id) => { const t = B.tasks.get(id); return t ? `"${esc(t.title)}"` : ''; };
     const parts = [];
-    if (inT.length) parts.push(`${inT.map((id) => `${name(id)} vào ${P().fmtMin(placed[id])}`).join(', ')}`);
+    if (inT.length) parts.push(inT.map((id) => name(id) + ' vào ' + P().fmtMin(placed[id])).join(', '));
     if (outT.length) parts.push(`${outT.map(name).join(', ')} chuyển sang Chưa xếp vừa`);
     if (parts.length) B.ui.toast(`<b>Bun đã xếp lại lịch:</b> ${parts.join('; ')}.`, { icon: 'list', ms: 6500 });
     return inT;
@@ -139,17 +161,27 @@
     const moved = noticeChanges(date, plan);
     let head;
     if (isToday) {
-      const sub = !stt.total ? 'Thêm vài việc, Bun sẽ gợi ý thứ tự và giờ làm.' : stt.done === stt.total ? 'Xong hết rồi. Bun đang rất vui.' : `${dur(plan.stats.work)} việc còn lại, dự kiến xong lúc ${P().fmtMin(plan.stats.end)}.${left > 0 ? '' : ' Đã hết lượt thưởng đầy đủ.'}`;
-      head = `<div class="progress-card"><div class="ring" style="--p:${pct}"><span>${pct}<small>%</small></span></div><div class="pc-text"><strong>${stt.total ? `${stt.done}/${stt.total} việc hôm nay` : 'Chưa có việc nào'}</strong><span>${sub}</span></div></div>`;
+    let sub = `${dur(plan.stats.work)} việc còn lại, dự kiến xong lúc ${P().fmtMin(plan.stats.end)}.${left > 0 ? '' : ' Đã hết lượt thưởng đầy đủ.'}`;
+    if (!stt.total) sub = 'Thêm vài việc, Bun sẽ gợi ý thứ tự và giờ làm.';
+    else if (stt.done === stt.total) sub = 'Xong hết rồi. Bun đang rất vui.';
+      const taskSummary = stt.total ? `${stt.done}/${stt.total} việc hôm nay` : 'Chưa có việc nào';
+      head = `<div class="progress-card"><div class="ring" style="--p:${pct}"><span>${pct}<small>%</small></span></div><div class="pc-text"><strong>${taskSummary}</strong><span>${sub}</span></div></div>`;
     } else {
-      const n = all.length, tip = !n ? 'Chọn ba việc chính cho ngày mai. Việc lên kế hoạch trước được thưởng thêm 20%.' : n <= 5 ? `Đã có ${n} việc, tổng ${dur(plan.stats.work)}. Một ngày đẹp thường chỉ cần ba đến năm việc.` : `Đã có ${n} việc, hơi nhiều rồi. Thử bớt đi để ngày mai nhẹ hơn.`;
+    const n = all.length;
+    let tip = `Đã có ${n} việc, hơi nhiều rồi. Thử bớt đi để ngày mai nhẹ hơn.`;
+    if (!n) tip = 'Chọn ba việc chính cho ngày mai. Việc lên kế hoạch trước được thưởng thêm 20%.';
+    else if (n <= 5) tip = `Đã có ${n} việc, tổng ${dur(plan.stats.work)}. Một ngày đẹp thường chỉ cần ba đến năm việc.`;
       let meter = '';
       for (let i = 0; i < 5; i++) meter += `<i class="${i < n ? 'on' : ''}"></i>`;
-      head = `<div class="plan-card ${n > 5 ? 'warn' : ''}"><strong>${U.fmtDate(date)}</strong><span>${tip}</span><div class="plan-meter">${meter}${n > 5 ? `<b>+${n - 5}</b>` : ''}</div></div>`;
+      const extraCount = n > 5 ? `<b>+${n - 5}</b>` : '';
+      head = `<div class="plan-card ${n > 5 ? 'warn' : ''}"><strong>${U.fmtDate(date)}</strong><span>${tip}</span><div class="plan-meter">${meter}${extraCount}</div></div>`;
     }
-    const why = plan.summary.length ? `<details class="why" ${st.whyOpen ? 'open' : ''}><summary>${ic('star')}Vì sao Bun xếp như vậy?</summary><ul>${plan.summary.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></details>` : '';
+    const summaryItems = plan.summary.map((s) => `<li>${esc(s)}</li>`).join('');
+    const why = plan.summary.length ? `<details class="why" ${st.whyOpen ? 'open' : ''}><summary>${ic('star')}Vì sao Bun xếp như vậy?</summary><ul>${summaryItems}</ul></details>` : '';
     const lateBar = late >= 12 ? `<div class="late-bar">${ic('timer')}<span>Lịch đang chậm ${dur(late)} so với dự kiến. Không sao cả, mình sắp lại phần còn lại.</span><button class="btn primary sm" data-relate>Sắp lại từ bây giờ</button></div>` : '';
-    const tools = `<div class="plan-tools"><button class="btn primary sm" data-add data-date="${date}">${ic('plus')}Thêm việc</button>${isToday ? `<button class="btn soft sm" data-replan>${ic('sliders')}Điều chỉnh ngày</button>` : ''}<button class="btn soft sm" data-addbusy data-date="${date}">Có hẹn</button>${dp.order?.length ? `<button class="btn ghost sm" data-auto data-date="${date}">Để Bun sắp lại</button>` : ''}<button class="btn ghost sm" data-plansettings title="Giờ làm việc và nhịp nghỉ" aria-label="Thiết lập lịch">${ic('timer')}</button></div>`;
+    const replanButton = isToday ? `<button class="btn soft sm" data-replan>${ic('sliders')}Điều chỉnh ngày</button>` : '';
+    const autoButton = dp.order?.length ? `<button class="btn ghost sm" data-auto data-date="${date}">Để Bun sắp lại</button>` : '';
+    const tools = `<div class="plan-tools"><button class="btn primary sm" data-add data-date="${date}">${ic('plus')}Thêm việc</button>${replanButton}<button class="btn soft sm" data-addbusy data-date="${date}">Có hẹn</button>${autoButton}<button class="btn ghost sm" data-plansettings title="Giờ làm việc và nhịp nghỉ" aria-label="Thiết lập lịch">${ic('timer')}</button></div>`;
 
     const rows = { am: '', pm: '' };
     plan.blocks.forEach((b) => { rows[b.s < noon ? 'am' : 'pm'] += b.type === 'task' ? blockRow(b, date, isToday) : restRow(b, date); });
@@ -159,9 +191,18 @@
       const formHere = addAt === sh ? `<ul class="tasks">${formHTML()}</ul>` : '';
       const amOver = isToday && sh === 'am' && P().nowMin() >= noon;
       if (!d && !rows[sh] && amOver && !formHere) return '';
-      const addBtn = formHere || amOver ? '' : `<button class="add-task" data-add data-date="${date}" data-shift="${sh}">${ic('plus')}Thêm việc vào ${sh === 'am' ? 'ca sáng' : 'ca chiều tối'}</button>`;
-      return `<section class="shift"><header><span class="sh-ic">${ic(sh === 'am' ? 'sun' : 'moon')}</span><h3>${label}</h3><small>${sub}</small><span class="grow"></span>${n + dn ? `<span class="sh-count">${isToday ? dn + '/' : ''}${n + dn}</span>` : ''}</header>
-        <ul class="tasks sched" data-date="${date}">${d}${rows[sh]}</ul>${!d && !rows[sh] && !formHere ? `<p class="empty">${sh === 'am' ? 'Chưa có khối việc nào cho buổi sáng.' : 'Chưa có khối việc nào cho buổi chiều tối.'}</p>` : ''}${formHere}${addBtn}</section>`;
+      const shiftLabel = sh === 'am' ? 'ca sáng' : 'ca chiều tối';
+      const addBtn = formHere || amOver ? '' : `<button class="add-task" data-add data-date="${date}" data-shift="${sh}">${ic('plus')}Thêm việc vào ${shiftLabel}</button>`;
+      let emptyHtml = '';
+      if (!d && !rows[sh] && !formHere) {
+        const emptyLabel = sh === 'am' ? 'Chưa có khối việc nào cho buổi sáng.' : 'Chưa có khối việc nào cho buổi chiều tối.';
+        emptyHtml = `<p class="empty">${emptyLabel}</p>`;
+      }
+      let countLabel = '';
+      if (n + dn) countLabel = `${isToday ? dn + '/' : ''}${n + dn}`;
+      const countHtml = countLabel ? `<span class="sh-count">${countLabel}</span>` : '';
+      return `<section class="shift"><header><span class="sh-ic">${ic(sh === 'am' ? 'sun' : 'moon')}</span><h3>${label}</h3><small>${sub}</small><span class="grow"></span>${countHtml}</header>
+        <ul class="tasks sched" data-date="${date}">${d}${rows[sh]}</ul>${emptyHtml}${formHere}${addBtn}</section>`;
     };
     const overIds = [], over = plan.overflow.filter((x) => (!overIds.includes(x.taskId) ? overIds.push(x.taskId) : false)).map((x) => B.tasks.get(x.taskId)).filter(Boolean);
     const endLabel = P().fmtMin(plan.endMin);
@@ -172,9 +213,11 @@
       return `Cần ${dur(need)}, nhưng sau các việc ưu tiên hơn chỉ còn ${dur(free)} trước ${endLabel}.`;
     };
     const skipped = all.filter((t) => !t.done && t.skipped === date);
+    const overDate = isToday ? 'hôm nay' : 'ngày mai';
+    const overSection = over.length ? `<section class="shift"><header><h3>Chưa xếp vừa ${overDate}</h3><small>ngày kết thúc lúc ${endLabel}</small></header><ul class="tasks">${over.map((t) => looseRow(t, 'over', isToday, whyOver(t))).join('')}</ul></section>` : '';
     const noonBtn = isToday && P().nowMin() >= noon ? `<button class="btn soft" data-noon>${ic('sun')}Nhìn lại buổi sáng</button>` : '';
     el.innerHTML = head + lateBar + tools + (addAt === 'top' ? `<ul class="tasks">${formHTML()}</ul>` : '') + why + section('am', 'Ca sáng', `trước ${S.plan.noonAt}`) + section('pm', 'Ca chiều tối', `từ ${S.plan.noonAt}`)
-      + (over.length ? `<section class="shift"><header><h3>Chưa xếp vừa ${isToday ? 'hôm nay' : 'ngày mai'}</h3><small>ngày kết thúc lúc ${endLabel}</small></header><ul class="tasks">${over.map((t) => looseRow(t, 'over', isToday, whyOver(t))).join('')}</ul></section>` : '')
+      + overSection
       + (skipped.length ? `<section class="shift"><header><h3>Để sau</h3><small>đã bỏ qua hôm nay</small></header><ul class="tasks">${skipped.map((t) => looseRow(t, 'skip', isToday)).join('')}</ul></section>` : '')
       + (isToday ? `<div class="tab-foot">${noonBtn}<button class="btn soft" data-summary>${ic('moon')}Tổng kết ngày</button></div><p class="hint">Kéo thả để đổi thứ tự. Sáu việc đầu mỗi ngày nhận đủ thưởng; xong trong thời gian đã định được thưởng thêm.</p>` : '<p class="hint">Đây là lịch dự kiến. Sáng mai Bun sẽ tính lại theo giờ bạn thực sự bắt đầu.</p>');
     st.justDone = null;
