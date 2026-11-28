@@ -57,37 +57,51 @@
 
   /* ---------- Cho ăn, cho uống, vận động ---------- */
   const basePlay = B.careActions.play;
+  function feedError(food, stats) {
+    if (!food) return { ok: false };
+    if (food.kind === 'drink' && stats.thirst > 92) return { ok: false, reason: 'notThirsty' };
+    if (food.kind !== 'drink' && stats.hunger >= 118) return { ok: false, reason: 'full' };
+    return null;
+  }
+  function payForFood(id, food, drink) {
+    const S = B.S;
+    if ((S.pantry[id] || 0) > 0) { S.pantry[id]--; return { free: false, fromStock: true }; }
+    if (S.coins >= food.price) { B.spend(food.price); B.ledgerAdd(drink ? 'drink' : 'food', food.name, food.price); return { free: false, fromStock: false }; }
+    if (id === 'kibble' && !S.day.freeMeal) { S.day.freeMeal = true; return { free: true, fromStock: false }; }
+    if (id === 'water' && !S.day.freeWater) { S.day.freeWater = true; return { free: true, fromStock: false }; }
+    return { ok: false, reason: 'coins', need: food.price - S.coins };
+  }
+  function applyFood(food, stats, drink) {
+    if (food.hunger) stats.hunger = U.clamp(stats.hunger + food.hunger, 0, 125);
+    if (food.thirst) stats.thirst = U.clamp(stats.thirst + food.thirst, 0, 100);
+    const wasHungry = stats.hunger - (food.hunger || 0) < 60;
+    stats.joy = U.clamp(stats.joy + (food.joy || 0), 0, 100);
+    B.calm(drink ? 1 : wasHungry ? 4 : 0);
+  }
+  function updateFoodCounters(S, food, drink) {
+    if (drink) { S.bun.counters.water++; return; }
+    S.bun.counters.feed++;
+    S.bun.diet = (S.bun.diet || 1) * 0.85 + food.q * 0.15;
+    if (food.treat) {
+      S.bun.counters.treat++; S.day.treats++;
+      if (S.day.treats > 3) S.bun.bcs = U.clamp(S.bun.bcs + 0.06, 1.5, 8.5);
+    }
+    B.mem.add({ key: 'first_feed', icon: 'food', title: 'Bữa ăn đầu tiên', text: `Bạn đổ ${food.name.toLowerCase()} vào bát, Bun ăn không ngẩng đầu lên.` });
+  }
   Object.assign(B.careActions, {
     feed(id) {
       const S = B.S, st = S.bun.stats, f = B.food(id);
-      if (!f) return { ok: false };
+      const error = feedError(f, st);
+      if (error) return error;
       const drink = f.kind === 'drink';
-      if (drink && st.thirst > 92) return { ok: false, reason: 'notThirsty' };
-      if (!drink && st.hunger >= 118) return { ok: false, reason: 'full' };
-      let free = false, fromStock = false;
-      if ((S.pantry[id] || 0) > 0) { S.pantry[id]--; fromStock = true; }
-      else if (S.coins >= f.price) { B.spend(f.price); B.ledgerAdd(drink ? 'drink' : 'food', f.name, f.price); }
-      // Cứu trợ: mỗi ngày một suất hạt thường và một bát nước miễn phí khi ví trống, để trò chơi không bao giờ kẹt
-      else if (id === 'kibble' && !S.day.freeMeal) { S.day.freeMeal = true; free = true; }
-      else if (id === 'water' && !S.day.freeWater) { S.day.freeWater = true; free = true; }
-      else return { ok: false, reason: 'coins', need: f.price - S.coins };
-      if (f.hunger) st.hunger = U.clamp(st.hunger + f.hunger, 0, 125);
-      if (f.thirst) st.thirst = U.clamp(st.thirst + f.thirst, 0, 100);
-      const wasHungry = st.hunger - (f.hunger || 0) < 60;
-      st.joy = U.clamp(st.joy + (f.joy || 0), 0, 100);
-      let calm = wasHungry ? 4 : 0;
-      if (drink) calm = 1;
-      B.calm(calm);
-      if (drink) S.bun.counters.water++;
-      else {
-        S.bun.counters.feed++;
-        S.bun.diet = (S.bun.diet || 1) * 0.85 + f.q * 0.15;
-        if (f.treat) { S.bun.counters.treat++; S.day.treats++; if (S.day.treats > 3) S.bun.bcs = U.clamp(S.bun.bcs + 0.06, 1.5, 8.5); }
-        B.mem.add({ key: 'first_feed', icon: 'food', title: 'Bữa ăn đầu tiên', text: `Bạn đổ ${f.name.toLowerCase()} vào bát, Bun ăn không ngẩng đầu lên.` });
-      }
+      // Cứu trợ: mỗi ngày một suất hạt thường và một bát nước miễn phí khi ví trống.
+      const payment = payForFood(id, f, drink);
+      if (payment.ok === false) return payment;
+      applyFood(f, st, drink);
+      updateFoodCounters(S, f, drink);
       B.addBond(drink ? 1 : 2, true); B.care();
       B.store.save(); B.emit('change');
-      return { ok: true, food: f, free, fromStock, drink, overfed: !drink && st.hunger > 104, treatsOver: !!f.treat && S.day.treats > 3 };
+      return { ok: true, food: f, ...payment, drink, overfed: !drink && st.hunger > 104, treatsOver: !!f.treat && S.day.treats > 3 };
     },
     water() { return B.careActions.feed('water'); },
     play() {
