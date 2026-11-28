@@ -61,19 +61,24 @@
   }
   function renderBar() {
     const n = stored().length;
+    const count = n ? ` (${n})` : '';
     $('#roomEdit').innerHTML = `<div class="re-bar"><div class="re-text"><strong>Sắp xếp phòng</strong><span>Kéo để đổi chỗ · chọn một món để xem tùy chọn</span></div>
-      <button class="btn soft sm" data-re="inv">${ic('shop')}Kho đồ${n ? ` (${n})` : ''}</button><button class="btn primary sm" data-re="done">${ic('check')}Xong</button></div>`;
+      <button class="btn soft sm" data-re="inv">${ic('shop')}Kho đồ${count}</button><button class="btn primary sm" data-re="done">${ic('check')}Xong</button></div>`;
   }
   function select(key) {
     st.sel = key;
     const i = key && info(key), sel = $('#reSel'), tools = $('#reTools');
     if (!i) { sel.hidden = true; tools.hidden = true; return; }
     const o = cur(key);
+    const swapButton = i.type !== 'bowl' ? '<button class="mini" data-re="swap">Đổi món</button>' : '';
+    const storeButton = i.store ? `<button class="mini" data-re="store">${ic('shop')}Cất vào kho</button>` : '';
+    const deleteButton = i.del ? `<button class="mini danger" data-re="del">${ic('trash')}Xóa hẳn</button>` : '';
+    const note = i.type === 'bowl' || i.role === 'food' || i.role === 'water' ? 'Bát ăn và bát nước là đồ thiết yếu nên chỉ đổi chỗ được, không cất hay xóa.' : '';
+    const noteHtml = i.store ? '' : `<p class="re-note">${note}</p>`;
     tools.innerHTML = `<div class="re-name"><strong>${esc(i.name)}</strong><small>của ${esc(i.owner)}</small></div>
       <div class="re-btns"><button class="mini" data-re="flip" title="Lật ngang">${ic('arrow')}Lật</button><button class="mini" data-re="smaller" ${o.s <= 0.71 ? 'disabled' : ''} aria-label="Nhỏ hơn">−</button><span class="re-scale">${Math.round(o.s * 100)}%</span><button class="mini" data-re="bigger" ${o.s >= 1.29 ? 'disabled' : ''} aria-label="To hơn">+</button>
-        <button class="mini" data-re="reset">Về chỗ cũ</button>${i.type !== 'bowl' ? '<button class="mini" data-re="swap">Đổi món</button>' : ''}
-        ${i.store ? `<button class="mini" data-re="store">${ic('shop')}Cất vào kho</button>` : ''}${i.del ? `<button class="mini danger" data-re="del">${ic('trash')}Xóa hẳn</button>` : ''}</div>
-      ${!i.store ? `<p class="re-note">${i.type === 'bowl' || i.role === 'food' || i.role === 'water' ? 'Bát ăn và bát nước là đồ thiết yếu nên chỉ đổi chỗ được, không cất hay xóa.' : ''}</p>` : ''}`;
+        <button class="mini" data-re="reset">Về chỗ cũ</button>${swapButton}${storeButton}${deleteButton}</div>
+      ${noteHtml}`;
     sel.hidden = false; tools.hidden = false;
     frame();
   }
@@ -134,7 +139,14 @@
     if (a === 'flip') { savePos(key, { f: o.f ? 0 : 1 }); B.scene.build(); return select(key); }
     if (a === 'smaller' || a === 'bigger') { savePos(key, { s: +U.clamp(o.s + (a === 'bigger' ? 0.1 : -0.1), 0.7, 1.3).toFixed(2) }); B.scene.build(); return select(key); }
     if (a === 'reset') { delete S.house.pos?.[key]; B.store.save(); B.scene.build(); return select(key); }
-    if (a === 'swap') { if (i.type === 'pet') { B.ui.state.shopPet = i.petId; } exit(); return B.ui.openShop(i.type === 'pet' ? 'friends' : i.type === 'toy' ? 'toy' : 'furn'); }
+    if (a === 'swap') {
+      if (i.type === 'pet') B.ui.state.shopPet = i.petId;
+      let tab = 'furn';
+      if (i.type === 'pet') tab = 'friends';
+      else if (i.type === 'toy') tab = 'toy';
+      exit();
+      return B.ui.openShop(tab);
+    }
     if (a === 'store') { storeIt(i); B.ui.toast(`Đã cất ${esc(i.name.toLowerCase())} vào kho. Mở Kho đồ để đặt lại vào phòng.`, { icon: 'shop', ms: 4500 }); return; }
     if (a === 'del') {
       B.ui.confirm(`Xóa vĩnh viễn ${esc(i.name.toLowerCase())}?`, `Món này của ${esc(i.owner)} sẽ biến mất khỏi phòng và khỏi kho, không được hoàn lại xu và không thể hoàn tác. Nếu chỉ muốn dọn khỏi phòng, hãy chọn "Cất vào kho".`, 'Xóa vĩnh viễn', true)
@@ -162,9 +174,13 @@
     const m = B.ui.modal({ title: 'Kho đồ', cls: 'wide' });
     const draw = () => {
       const list = stored();
-      m.render(list.length ? `<p class="hint" style="margin:0 0 10px">Đồ đã cất khỏi phòng. Đồ của ai vẫn thuộc về người đó.</p><div class="shop-grid">${list.map((x) => `<div class="item"><div class="thumb">${x.thumb}</div><span class="tag">Của ${esc(x.owner)}</span><strong>${esc(x.name)}</strong>
-          <button class="btn primary sm" data-inv="put" data-ref="${x.ref}">Đặt vào phòng</button><button class="btn ghost sm" data-inv="del" data-ref="${x.ref}" style="color:#C0483E">${ic('trash')}Xóa hẳn</button></div>`).join('')}</div>`
-        : '<p class="empty">Kho đang trống. Món nào được cất khỏi phòng sẽ nằm ở đây.</p>');
+      if (!list.length) {
+        m.render('<p class="empty">Kho đang trống. Món nào được cất khỏi phòng sẽ nằm ở đây.</p>');
+        return;
+      }
+      const items = list.map((x) => `<div class="item"><div class="thumb">${x.thumb}</div><span class="tag">Của ${esc(x.owner)}</span><strong>${esc(x.name)}</strong>
+          <button class="btn primary sm" data-inv="put" data-ref="${x.ref}">Đặt vào phòng</button><button class="btn ghost sm" data-inv="del" data-ref="${x.ref}" style="color:#C0483E">${ic('trash')}Xóa hẳn</button></div>`).join('');
+      m.render(`<p class="hint" style="margin:0 0 10px">Đồ đã cất khỏi phòng. Đồ của ai vẫn thuộc về người đó.</p><div class="shop-grid">${items}</div>`);
     };
     draw();
     m.body.addEventListener('click', (e) => {
