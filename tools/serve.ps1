@@ -18,7 +18,7 @@ while ($true) {
     $stream = $client.GetStream(); $stream.ReadTimeout = 3000
     $reader = New-Object System.IO.StreamReader($stream)
     $line = $reader.ReadLine()
-    while (($h = $reader.ReadLine()) -ne $null -and $h -ne '') { }
+    while ($null -ne ($h = $reader.ReadLine()) -and $h -ne '') { }
     if ($line -match '^GET\s+(\S+)') {
       $path = [System.Uri]::UnescapeDataString(($matches[1] -split '\?')[0])
       if ($path -eq '/') { $path = '/index.html' }

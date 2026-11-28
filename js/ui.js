@@ -46,7 +46,7 @@
         setTimeout(() => wrap.remove(), 170);
         ui.modals = ui.modals.filter((x) => x !== m);
         if (opts.onClose) opts.onClose();
-        if (prev && prev.focus && document.contains(prev)) prev.focus();
+        if (prev?.focus && document.contains(prev)) prev.focus();
       },
     };
     wrap.addEventListener('click', (e) => {
@@ -105,14 +105,14 @@
     const dayInfo = (k) => (k === today ? B.tasks.summary() : S.history[k] || null);
     let wt = 0, wd = 0, week = '';
     for (let i = 6; i >= 0; i--) {
-      const k = U.addDays(today, -i), s = dayInfo(k), rate = s && s.total ? s.done / s.total : 0;
+      const k = U.addDays(today, -i), s = dayInfo(k), rate = s?.total ? s.done / s.total : 0;
       if (s) { wt += s.total; wd += s.done; }
       week += `<div class="col ${i === 0 ? 'today' : ''}"><div class="bar ${S.restDays[k] ? 'rest' : ''}" title="${U.fmtDate(k)}: ${s ? `${s.done}/${s.total} việc` : 'không có dữ liệu'}"><i style="--v:${Math.round(rate * 100)}"></i></div>${dows[U.parseKey(k).getDay()]}</div>`;
     }
     let heat = '';
     for (let i = 0; i < 35; i++) {
-      const k = U.addDays(today, -34 + i), s = dayInfo(k), rate = s && s.total ? s.done / s.total : 0;
-      const cls = S.restDays[k] ? 'rest' : !s || !s.done ? '' : rate >= 1 ? 'l3' : rate >= 0.5 ? 'l2' : 'l1';
+      const k = U.addDays(today, -34 + i), s = dayInfo(k), rate = s?.total ? s.done / s.total : 0;
+      const cls = S.restDays[k] ? 'rest' : !s?.done ? '' : rate >= 1 ? 'l3' : rate >= 0.5 ? 'l2' : 'l1';
       heat += `<i class="${cls} ${k === today ? 'now' : ''}" title="${U.fmtDate(k)}${s ? `: ${s.done}/${s.total} việc` : ''}"></i>`;
     }
     const fm = S.totals.focusMin, got = B.ACH.filter((a) => S.achievements[a.id]), locked = B.ACH.filter((a) => !S.achievements[a.id]);
@@ -149,7 +149,7 @@
     if (t.closest('[data-summary]')) return openSummary();
     const hist = t.closest('[data-hist]');
     if (hist) { ui.histOpen = ui.histOpen === hist.dataset.hist ? null : hist.dataset.hist; return renderJourney(); }
-    if (ui.tab === 'focus' && B.focusui && B.focusui.onClick(e)) return;
+    if (ui.tab === 'focus' && B.focusui?.onClick(e)) return;
     B.planui.onClick(e);
   }
 
@@ -254,7 +254,7 @@
       html += `<div class="gen-card">${A.avatar(S.bun.outfit)}<div><strong>${esc(S.bun.name)} đời thứ ${S.bun.gen}</strong><p>Đang ở cùng bạn, ngày thứ ${B.gen.daysTogether()}.</p><div class="tags">${B.traits().map((t) => `<span>${t.name}</span>`).join('')}</div></div></div>`;
       html += S.generations.slice().reverse().map((g) => `<div class="gen-card">${A.avatar(g.outfit)}<div><strong>${esc(g.name)} đời thứ ${g.gen}</strong>
         <p>${U.fmtDateTime(g.bornAt)} đến ${U.fmtDateTime(g.endedAt)} · ${g.days} ngày bên nhau</p><p>${g.tasks} việc đã cùng hoàn thành · mức thân thiết: ${esc(g.bond)}</p>
-        <div class="tags">${(g.traits || []).map((t) => `<span>${esc(t)}</span>`).join('')}</div>${g.highlights && g.highlights.length ? `<ul>${g.highlights.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div></div>`).join('');
+        <div class="tags">${(g.traits || []).map((t) => `<span>${esc(t)}</span>`).join('')}</div>${g.highlights?.length ? `<ul>${g.highlights.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div></div>`).join('');
       if (!S.generations.length) html += '<p class="hint">Những thế hệ trước sẽ được lưu giữ ở đây cùng kỷ niệm của mình.</p>';
     }
     return html;
@@ -316,7 +316,7 @@
   function importFromText(text) {
     let s, photos = [];
     try { s = B.store.parseImport(text); photos = JSON.parse(text).photos || []; } catch (err) { return toast(esc(err.message), { icon: 'x', ms: 6000 }); }
-    return confirmBox('Nhập dữ liệu từ tệp?', `Tệp này có ${s.tasks.length} việc đang mở, ${s.coins || 0} xu, Bun đời thứ ${(s.bun && s.bun.gen) || 1}${photos.length ? `, ${photos.length} ảnh` : ''}. Dữ liệu hiện tại trên máy sẽ bị thay thế.`, 'Thay thế', true).then((ok) => {
+    return confirmBox('Nhập dữ liệu từ tệp?', `Tệp này có ${s.tasks.length} việc đang mở, ${s.coins || 0} xu, Bun đời thứ ${(s.bun?.gen) || 1}${photos.length ? `, ${photos.length} ảnh` : ''}. Dữ liệu hiện tại trên máy sẽ bị thay thế.`, 'Thay thế', true).then((ok) => {
       if (!ok) return;
       if (!B.store.applyImport(s)) return toast('Không lưu được dữ liệu vừa nhập.', { icon: 'x' });
       B.skipSave = true;
@@ -378,7 +378,7 @@
     if (S.day.morningDone || ui.morningShown || ui.modals.length) return;
     ui.morningShown = true;
     const y = S.history[U.addDays(B.time.today(), -1)], list = B.tasks.list(B.time.today());
-    const m = modal({ title: 'Chào buổi sáng', html: `<div class="hello">${A.avatar(S.bun.outfit)}<div><p>${y && y.total ? `Hôm qua bạn xong ${y.done}/${y.total} việc.` : 'Một ngày mới bắt đầu.'} ${list.length ? `Hôm nay có ${list.length} việc đang chờ:` : 'Hôm nay chưa có kế hoạch. Thử chọn ba việc chính nhé.'}</p>
+    const m = modal({ title: 'Chào buổi sáng', html: `<div class="hello">${A.avatar(S.bun.outfit)}<div><p>${y?.total ? `Hôm qua bạn xong ${y.done}/${y.total} việc.` : 'Một ngày mới bắt đầu.'} ${list.length ? `Hôm nay có ${list.length} việc đang chờ:` : 'Hôm nay chưa có kế hoạch. Thử chọn ba việc chính nhé.'}</p>
         ${list.length ? `<ol class="plain-list">${list.slice(0, 4).map((t) => `<li>${esc(t.title)}</li>`).join('')}${list.length > 4 ? `<li>và ${list.length - 4} việc nữa</li>` : ''}</ol>` : ''}</div></div>
       <div class="row end"><button class="btn ghost" data-close>Để sau</button><button class="btn primary" data-open data-autofocus>${ic('sun')}Kéo rèm đón ngày mới (+5 xu)</button></div>` });
     m.body.addEventListener('click', (e) => { if (e.target.closest('[data-open]')) { m.close(); doMorning(); } });
@@ -423,7 +423,7 @@
   /* ---------- Quà bất ngờ ---------- */
   function surprise() {
     const S = B.S, now = B.now(), bs = B.bun.state;
-    if (S.bun.away || S.focus || (B.walk && B.walk.state.on) || ui.modals.length || now - S.lastSurprise < 4 * HOUR || bs.pose === 'sleep' || bs.busy) return false;
+    if (S.bun.away || S.focus || (B.walk?.state.on) || ui.modals.length || now - S.lastSurprise < 4 * HOUR || bs.pose === 'sleep' || bs.busy) return false;
     S.lastSurprise = now;
     const pool = B.TREASURES.filter((t) => S.treasures.indexOf(t.id) < 0);
     if (pool.length && Math.random() < 0.55) {

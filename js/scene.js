@@ -45,15 +45,14 @@
       floor: { x1: 80, x2: W - 80, y1: 592, y2: 768 },
     };
     // Vị trí người dùng đã kéo thả (lưu trong house.pos) đè lên vị trí mặc định
-    const ov = B.S.house.pos || {}, at = (k) => ov[k] && isFinite(ov[k].x) && isFinite(ov[k].y) ? { x: U.clamp(ov[k].x, 40, W - 40), y: U.clamp(ov[k].y, 560, 790) } : null;
-    let o;
-    if ((o = at('bed'))) { lay.bed.cx = o.x; lay.bed.cy = o.y; }
-    if ((o = at('rug'))) { lay.rug.cx = o.x; lay.rug.cy = o.y; }
-    if ((o = at('plant'))) { lay.plant.x = o.x; lay.plant.y = o.y; }
-    if ((o = at('lamp'))) { lay.lamp.x = o.x; lay.lamp.y = o.y; }
-    if ((o = at('bowlFood'))) { lay.bowls.fx = o.x; lay.bowls.fy = o.y; }
-    if ((o = at('bowlWater'))) { lay.bowls.wx = o.x; lay.bowls.wy = o.y; }
-    Object.keys(lay.toys).forEach((k) => { if ((o = at(k))) lay.toys[k] = { x: o.x, y: o.y }; });
+    const ov = B.S.house.pos || {}, at = (k) => ov[k] && Number.isFinite(+ov[k].x) && Number.isFinite(+ov[k].y) ? { x: U.clamp(ov[k].x, 40, W - 40), y: U.clamp(ov[k].y, 560, 790) } : null;
+    const bed = at('bed'); if (bed) { lay.bed.cx = bed.x; lay.bed.cy = bed.y; }
+    const rug = at('rug'); if (rug) { lay.rug.cx = rug.x; lay.rug.cy = rug.y; }
+    const plant = at('plant'); if (plant) { lay.plant.x = plant.x; lay.plant.y = plant.y; }
+    const lamp = at('lamp'); if (lamp) { lay.lamp.x = lamp.x; lay.lamp.y = lamp.y; }
+    const foodBowl = at('bowlFood'); if (foodBowl) { lay.bowls.fx = foodBowl.x; lay.bowls.fy = foodBowl.y; }
+    const waterBowl = at('bowlWater'); if (waterBowl) { lay.bowls.wx = waterBowl.x; lay.bowls.wy = waterBowl.y; }
+    Object.keys(lay.toys).forEach((k) => { const toy = at(k); if (toy) lay.toys[k] = { x: toy.x, y: toy.y }; });
     return lay;
   }
 

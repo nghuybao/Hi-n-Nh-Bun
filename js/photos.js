@@ -23,7 +23,7 @@
   function tx(mode, fn, store) {
     return db().then((d) => new Promise((res, rej) => {
       const t = d.transaction(store || STORE, mode), r = fn(t.objectStore(store || STORE));
-      t.oncomplete = () => res(r && r.result);
+      t.oncomplete = () => res(r?.result);
       t.onerror = t.onabort = () => rej(t.error);
     }));
   }

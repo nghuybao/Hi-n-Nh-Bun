@@ -229,7 +229,7 @@
     const o = opts || {};
     return `<g class="bun ${o.cls || ''}" ${o.id ? `id="${o.id}"` : ''} data-pose="${o.pose || 'stand'}" data-eyes="${o.eyes || 'open'}" data-mouth="${o.mouth || 'open'}" data-mood="${o.mood || 'happy'}">
       <ellipse class="bun-shadow" cx="0" cy="0" rx="84" ry="11"/>
-      <g class="bun-flip"><g class="bun-inner">${poses(o.outfit && o.outfit.body)}<g class="head-anchor">${head(o.outfit)}</g></g></g>
+      <g class="bun-flip"><g class="bun-inner">${poses(o.outfit?.body)}<g class="head-anchor">${head(o.outfit)}</g></g></g>
       <g class="bun-fx"></g>
     </g>`;
   }

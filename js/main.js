@@ -40,7 +40,7 @@
   function boot() {
     B.store.load();
     const S = B.S, now = B.now();
-    const away = Math.max(0, now - (S.lastSeen || now)), before = Object.assign({}, S.bun.stats);
+    const away = Math.max(0, now - (S.lastSeen || now)), before = { ...S.bun.stats };
     if (B.isFirstRun) S.lastSurprise = now;
     B.applyMotion();
     B.sim.advance(now);
@@ -66,7 +66,7 @@
     B.on('house', (d) => {
       B.scene.build();
       if (!d.bought && !d.level) return;
-      const sp = B.scene.spots(), slot = d.item && d.item.slot;
+      const sp = B.scene.spots(), slot = d.item?.slot;
       if (d.level) B.bun.cheer('newHome');
       else if (B.WEAR_SLOTS.indexOf(slot) >= 0) B.bun.cheer('newWear');
       else B.bun.cheer('newItem', slot === 'bed' ? { x: sp.bed.x - 150, y: sp.bed.y + 30 } : slot === 'rug' ? sp.rug : sp.front);
@@ -116,7 +116,7 @@
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { hiddenAt = B.now(); B.S.lastSeen = hiddenAt; if (!B.skipSave) B.store.saveNow(); return; }
-      const gone = hiddenAt ? B.now() - hiddenAt : 0, prev = Object.assign({}, B.S.bun.stats);
+      const gone = hiddenAt ? B.now() - hiddenAt : 0, prev = { ...B.S.bun.stats };
       if (gone > 10 * 60000 && !B.S.focus) B.plan.rebuild();
       tick();
       B.ui.renderTabs(); B.ui.renderFocus();

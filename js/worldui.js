@@ -58,7 +58,7 @@
     if (ad) { const d = B.friendDef(ad.dataset.adopt), r = B.pets.adopt(d.kind); if (r.ok) { B.ui.toast(`<b>${d.name}</b> đã về sống cùng Bun.`, { icon: 'paw', ms: 6000 }); draw(); } else B.ui.toast(need(r.need), { icon: 'coin' }); return true; }
     return false;
   }
-  function shopChange(e) { if (e.target.dataset && e.target.dataset.petname) { B.pets.rename(e.target.dataset.petname, e.target.value); return true; } return false; }
+  function shopChange(e) { if (e.target.dataset?.petname) { B.pets.rename(e.target.dataset.petname, e.target.value); return true; } return false; }
 
   /* ---------- Sổ sức khỏe ---------- */
   function spark() {
@@ -119,8 +119,9 @@
       if (!e.target.matches('[data-hform]')) return;
       e.preventDefault();
       const f = new FormData(e.target);
-      if (!String(f.get('name') || '').trim() && f.get('kind') === 'vaccine') { e.target.querySelector('[name=name]').focus(); return; }
-      B.healthcare.add({ kind: f.get('kind'), name: f.get('name'), date: f.get('date'), repeat: f.get('repeat'), cost: f.get('cost'), note: f.get('note') });
+      const name = f.get('name');
+      if (f.get('kind') === 'vaccine' && (typeof name !== 'string' || !name.trim())) { e.target.querySelector('[name=name]').focus(); return; }
+      B.healthcare.add({ kind: f.get('kind'), name: typeof name === 'string' ? name : '', date: f.get('date'), repeat: f.get('repeat'), cost: f.get('cost'), note: f.get('note') });
       st.form = false; badge(); draw();
     });
   }

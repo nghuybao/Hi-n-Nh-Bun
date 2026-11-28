@@ -10,8 +10,8 @@
     const S = B.S, p = S.house.placed;
     if (SLOTS.indexOf(key) >= 0) { const it = B.item(p[key]); return it ? { key, name: it.name, owner: 'Bun', type: 'slot', slot: key, id: it.id, store: true, del: true } : null; }
     if (key === 'bowlFood' || key === 'bowlWater') return { key, name: key === 'bowlFood' ? 'Bát ăn của Bun' : 'Bát nước của Bun', owner: 'Bun', type: 'bowl', store: false, del: false };
-    if (/^toy_/.test(key)) { const it = B.item(key); return it ? { key, name: it.name, owner: 'Bun', type: 'toy', id: key, store: true, del: true } : null; }
-    if (/^pi:/.test(key)) {
+    if (key.startsWith('toy_')) { const it = B.item(key); return it ? { key, name: it.name, owner: 'Bun', type: 'toy', id: key, store: true, del: true } : null; }
+    if (key.startsWith('pi:')) {
       const uid = key.slice(3);
       for (const pet of B.pets.list()) {
         const x = pet.items.find((y) => y.uid === uid);
@@ -22,17 +22,17 @@
   }
   const els = (key) => $$(`#svgActors [data-obj="${key}"]`);
   const posOf = (key) => { const m = /translate\(([-\d.]+),([-\d.]+)\)/.exec((els(key)[0] || { getAttribute: () => '' }).getAttribute('transform') || ''); return m ? { x: +m[1], y: +m[2] } : null; };
-  const cur = (key) => Object.assign({ s: 1, f: 0 }, (B.S.house.pos || {})[key] || {});
+  const cur = (key) => ({ s: 1, f: 0, ...(B.S.house.pos?.[key] || {}) });
   function savePos(key, patch) {
     const S = B.S, pos = (S.house.pos = S.house.pos || {}), p = posOf(key) || { x: 0, y: 0 };
-    pos[key] = Object.assign({ x: p.x, y: p.y }, pos[key] || {}, patch);
+    pos[key] = { x: p.x, y: p.y, ...(pos[key] || {}), ...patch };
     B.store.save();
   }
 
   /* ---------- Giao diện chỉnh sửa ---------- */
   function enter() {
     if (st.on) return;
-    if (B.walk && B.walk.state.on) return;
+    if (B.walk?.state.on) return;
     st.on = true; st.sel = null;
     document.body.classList.add('room-edit');
     B.ui.closePopover();
@@ -130,7 +130,7 @@
     const o = cur(key);
     if (a === 'flip') { savePos(key, { f: o.f ? 0 : 1 }); B.scene.build(); return select(key); }
     if (a === 'smaller' || a === 'bigger') { savePos(key, { s: +U.clamp(o.s + (a === 'bigger' ? 0.1 : -0.1), 0.7, 1.3).toFixed(2) }); B.scene.build(); return select(key); }
-    if (a === 'reset') { delete (S.house.pos || {})[key]; B.store.save(); B.scene.build(); return select(key); }
+    if (a === 'reset') { delete S.house.pos?.[key]; B.store.save(); B.scene.build(); return select(key); }
     if (a === 'swap') { if (i.type === 'pet') B.ui.state.shopPet = i.petId; exit(); return B.ui.openShop(i.type === 'pet' ? 'friends' : i.type === 'toy' ? 'toy' : 'furn'); }
     if (a === 'store') { storeIt(i); B.ui.toast(`Đã cất ${esc(i.name.toLowerCase())} vào kho. Mở Kho đồ để đặt lại vào phòng.`, { icon: 'shop', ms: 4500 }); return; }
     if (a === 'del') {
@@ -150,7 +150,7 @@
     if (i.type === 'slot') { S.house.owned = S.house.owned.filter((x) => x !== i.id); if (S.house.placed[i.slot] === i.id) S.house.placed[i.slot] = null; }
     else if (i.type === 'toy') { S.house.owned = S.house.owned.filter((x) => x !== i.id); S.house.stored = (S.house.stored || []).filter((x) => x !== i.id); }
     else if (i.type === 'pet') B.pets.removeItem(i.petId, i.uid);
-    delete (S.house.pos || {})[i.key];
+    delete S.house.pos?.[i.key];
     B.store.save(); B.scene.build(); select(null); renderBar();
   }
 

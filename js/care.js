@@ -2,7 +2,7 @@
    Lưu ý: cân nặng 1–3 kg là thang đo riêng của trò chơi, không phải cân nặng khỏe mạnh của một chú Corgi thật. */
 (function () {
   'use strict';
-  const B = window.B, U = B.util, DAY = 86400000;
+  const B = window.B, U = B.util;
 
   B.ledgerAdd = (type, label, amount) => {
     const L = B.S.ledger;
@@ -141,7 +141,7 @@
   B.healthcare = {
     list() {
       const today = B.time.today();
-      return (B.S.health.items || []).map((x) => Object.assign({ overdue: x.status === 'planned' && x.date < today, soon: x.status === 'planned' && x.date >= today && x.date <= U.addDays(today, 3) }, x));
+      return (B.S.health.items || []).map((x) => ({ overdue: x.status === 'planned' && x.date < today, soon: x.status === 'planned' && x.date >= today && x.date <= U.addDays(today, 3), ...x }));
     },
     add(d) {
       const kind = B.HEALTH_KINDS[d.kind] ? d.kind : 'vaccine';
@@ -167,7 +167,7 @@
       B.mem.add({ key: 'health_' + it.kind, icon: 'heart', title: `${B.HEALTH_KINDS[it.kind].label}: ${it.name}`, text: it.kind === 'vaccine' ? 'Bun hơi run một chút, rồi được thưởng một cái xoa đầu.' : 'Bun được chăm sóc cẩn thận và ra về với cái đuôi vẫy.' });
       let next = null;
       if (it.repeat > 0) {
-        const d = U.parseKey(it.date < B.time.today() ? B.time.today() : it.date);
+        const d = U.parseKey([it.date, B.time.today()].sort()[1]);
         d.setMonth(d.getMonth() + it.repeat);
         next = B.healthcare.add({ kind: it.kind, name: it.name, date: U.dateKey(d), cost: it.cost, note: it.note, repeat: it.repeat });
       }
@@ -208,5 +208,4 @@
     },
     bondName: (v) => (v >= 60 ? 'Bạn thân' : v >= 20 ? 'Thân quen' : v >= 5 ? 'Đang làm quen' : 'Mới gặp'),
   };
-  void DAY;
 })();

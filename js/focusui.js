@@ -29,7 +29,7 @@
   }
   const watchUrl = (c) => (c.v ? `https://www.youtube.com/watch?v=${c.v}${c.list ? '&list=' + c.list : ''}` : `https://www.youtube.com/playlist?list=${c.list}`);
   function loadApi() {
-    if (window.YT && window.YT.Player) return Promise.resolve();
+    if (window.YT?.Player) return Promise.resolve();
     if (st.ytLoading) return st.ytLoading;
     st.ytLoading = new Promise((res, rej) => {
       const prev = window.onYouTubeIframeAPIReady;
@@ -46,7 +46,7 @@
   function play(raw, title) {
     const c = parseYT(raw);
     if (!c) { B.ui.toast('Đường dẫn này không phải video hoặc danh sách phát YouTube hợp lệ.', { icon: 'x', ms: 5000 }); return false; }
-    st.cur = Object.assign({ raw, title: title || '' }, c); st.err = null;
+    st.cur = { raw, title: title || '', ...c }; st.err = null;
     B.S.music.last = raw; B.store.save();
     // Dọn trình phát cũ trước khi tạo trình phát mới
     if (st.yt) { try { st.yt.destroy(); } catch (e) { /* bỏ qua */ } st.yt = null; }
@@ -56,7 +56,7 @@
     mp.innerHTML = `<div class="mp-video"><div id="ytHost"></div></div><div class="mp-bar"><span class="mp-title">Đang tải…</span><button class="mini" data-mp="toggle" aria-label="Phát hoặc tạm dừng">${ic('play')}</button><button class="mini" data-mp="mute" aria-label="Tắt tiếng">${ic('volume')}</button><button class="mini" data-mp="close" aria-label="Đóng trình phát">${ic('x')}</button></div>`;
     loadApi().then(() => {
       const pv = { playsinline: 1, rel: 0, modestbranding: 1 };
-      if (location.protocol.indexOf('http') === 0) pv.origin = location.origin;
+      if (location.protocol.startsWith('http')) pv.origin = location.origin;
       if (c.list) { pv.list = c.list; if (!c.v) pv.listType = 'playlist'; }
       st.ytReady = false;
       st.yt = new window.YT.Player('ytHost', {
@@ -67,11 +67,11 @@
           onError: (e) => { st.errCode = e.data; st.err = ERR[e.data] || 'Không phát được nội dung này.'; st.playing = false; sync(); },
         },
       });
-    }).catch((e) => { const m = (e && e.message) || ''; st.err = /offline|timeout/.test(m) ? 'Không tải được trình phát YouTube. Hãy kiểm tra kết nối mạng.' : 'Không khởi tạo được trình phát YouTube.'; st.errDetail = m; sync(); });
+    }).catch((e) => { const m = (e?.message) || ''; st.err = /offline|timeout/.test(m) ? 'Không tải được trình phát YouTube. Hãy kiểm tra kết nối mạng.' : 'Không khởi tạo được trình phát YouTube.'; st.errDetail = m; sync(); });
     if (B.ui.state.tab === 'focus') B.ui.renderTabs();
     return true;
   }
-  function call(fn) { if (st.yt && st.ytReady && st.yt[fn]) try { return st.yt[fn].apply(st.yt, [].slice.call(arguments, 1)); } catch (e) { /* bỏ qua */ } return null; }
+  function call(fn, ...args) { if (st.yt && st.ytReady && st.yt[fn]) try { return Reflect.apply(st.yt[fn], st.yt, args); } catch (e) { /* bỏ qua */ } return null; }
   function control(a) {
     if (a === 'toggle') { st.playing ? call('pauseVideo') : call('playVideo'); }
     else if (a === 'mute') { st.muted = !st.muted; call(st.muted ? 'mute' : 'unMute'); sync(); }
@@ -84,7 +84,7 @@
     if (!mp || mp.hidden || !st.cur) return;
     let title = st.cur.title;
     const d = call('getVideoData');
-    if (d && d.title) { title = d.title; st.cur.title = title; }
+    if (d?.title) { title = d.title; st.cur.title = title; }
     const t = mp.querySelector('.mp-title');
     if (t) t.innerHTML = st.err ? `<a href="${watchUrl(st.cur)}" target="_blank" rel="noopener">Mở trên YouTube</a>` : esc(title || 'YouTube');
     const tg = mp.querySelector('[data-mp=toggle]'), mu = mp.querySelector('[data-mp=mute]');
@@ -237,27 +237,27 @@
   function onClick(e) {
     const t = e.target, q = (s) => t.closest(s), S = B.S;
     let m;
-    if ((m = q('[data-mp]'))) { control(m.dataset.mp); return true; }
+    m = q('[data-mp]'); if (m) { control(m.dataset.mp); return true; }
     if (q('[data-fav]') && st.cur) {
       const favs = S.music.favs || (S.music.favs = []);
       if (!favs.some((x) => x.url === st.cur.raw)) favs.unshift({ url: st.cur.raw, title: st.cur.title || '' });
       S.music.favs = favs.slice(0, 12); B.store.save(); B.ui.toast('Đã lưu vào danh sách nhạc yêu thích.', { icon: 'music', ms: 2500 }); B.ui.renderTabs(); return true;
     }
-    if ((m = q('[data-favplay]'))) { const x = S.music.favs[+m.dataset.favplay]; if (x) play(x.url, x.title); return true; }
-    if ((m = q('[data-favdel]'))) { S.music.favs.splice(+m.dataset.favdel, 1); B.store.save(); B.ui.renderTabs(); return true; }
-    if ((m = q('[data-amb]'))) { const k = m.dataset.amb; st.amb[k] ? stopAmb(k) : startAmb(k); B.ui.renderTabs(); return true; }
-    if ((m = q('[data-flen]'))) { st.len = +m.dataset.flen; B.ui.renderTabs(); return true; }
-    if ((m = q('[data-rhythm]'))) { const v = m.dataset.rhythm.split('/'); S.plan.focusLen = +v[0]; S.plan.breakLen = +v[1]; st.len = null; B.store.save(); B.emit('tasks'); return true; }
+    m = q('[data-favplay]'); if (m) { const x = S.music.favs[+m.dataset.favplay]; if (x) play(x.url, x.title); return true; }
+    m = q('[data-favdel]'); if (m) { S.music.favs.splice(+m.dataset.favdel, 1); B.store.save(); B.ui.renderTabs(); return true; }
+    m = q('[data-amb]'); if (m) { const k = m.dataset.amb; st.amb[k] ? stopAmb(k) : startAmb(k); B.ui.renderTabs(); return true; }
+    m = q('[data-flen]'); if (m) { st.len = +m.dataset.flen; B.ui.renderTabs(); return true; }
+    m = q('[data-rhythm]'); if (m) { const v = m.dataset.rhythm.split('/'); S.plan.focusLen = +v[0]; S.plan.breakLen = +v[1]; st.len = null; B.store.save(); B.emit('tasks'); return true; }
     const fx = q('[data-fx]');
     if (!fx) return false;
     const a = fx.dataset.fx, f = S.focus;
     if (a === 'settings') B.planui.openPlanSettings();
     else if (a === 'start') {
       const sel = $('#fTask'), key = sel ? sel.value : '', ids = key.split(':'), lenEl = $('#fLen');
-      const len = U.clamp(Math.round(+(lenEl && lenEl.value) || st.len || S.plan.focusLen), 5, 180);
+      const len = U.clamp(Math.round(+(lenEl?.value) || st.len || S.plan.focusLen), 5, 180);
       B.focus.start(len, ids[0] || null, ids[1] || null); st.len = null;
     } else if (a === 'break') B.focus.start(S.plan.breakLen, null, null, 'break');
-    else if (a === 'skipbreak') { const tid = f && f.taskId, sid = f && f.stepId; B.focus.cancel(); const tk = tid && B.tasks.get(tid); if (tk && !tk.done) B.planui.startBlock(tk, sid); }
+    else if (a === 'skipbreak') { const tid = f?.taskId, sid = f?.stepId; B.focus.cancel(); const tk = tid && B.tasks.get(tid); if (tk && !tk.done) B.planui.startBlock(tk, sid); }
     else if (a === 'plus5' && f) { f.endAt += 5 * 60000; f.minutes += 5; B.store.saveNow(); tickClock(); }
     else if (a === 'stop') B.ui.confirm('Dừng phiên này?', 'Thời gian đã làm vẫn được cộng vào việc, chỉ là không nhận thưởng phiên.', 'Dừng', false).then((ok) => ok && B.focus.cancel());
     else if (a === 'done' && f) {

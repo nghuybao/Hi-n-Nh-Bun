@@ -99,7 +99,7 @@
     if (isToday && dp.endMin != null && dp.endMin < from + 30) dp.endMin = null;
     const endMin = o.endMin != null ? o.endMin : isToday && dp.endMin != null ? dp.endMin : toMin(P.dayEnd);
     let cursor = from;
-    const order = dp.order, manual = !!(order && order.length) && !o.auto;
+    const order = dp.order, manual = !!(order?.length) && !o.auto;
 
     const obs = [];
     if (P.lunchMin > 0) obs.push({ type: 'meal', title: 'Ăn trưa và nghỉ', s: toMin(P.lunchAt), e: toMin(P.lunchAt) + P.lunchMin });

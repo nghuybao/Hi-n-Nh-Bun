@@ -46,14 +46,14 @@
     const f = st.form;
     if (!f) return;
     const title = f.title.trim(), inp = $('#panel .task-form input[name=title]');
-    if (!title) { if (inp) { inp.classList.remove('shake'); void inp.offsetWidth; inp.classList.add('shake'); inp.focus(); } return; }
+    if (!title) { if (inp) { inp.classList.remove('shake'); inp.getBoundingClientRect(); inp.classList.add('shake'); inp.focus(); } return; }
     const est = U.clamp(Math.round(+f.est || 30), 5, 600);
     const data = { title, est, priority: f.priority, cat: f.cat || undefined, load: f.load || undefined, diff: f.diff, deadline: f.deadline || null, prefTime: f.prefTime || null, dod: f.dod, notes: f.notes, date: f.date, shiftPref: f.shiftPref || 'auto' };
     st.watch = true; // báo cho người dùng nếu lịch phải xếp lại vì thay đổi này
     if (f.cat && B.CATS.indexOf(f.cat) < 0 && (B.S.plan.cats || []).indexOf(f.cat) < 0) B.S.plan.cats = (B.S.plan.cats || []).concat([f.cat]).slice(-8);
     if (!f.id && f.split && est <= 90) data.steps = P().makeSteps(title, est, est >= 60 ? 30 : 15);
     const res = f.id ? B.tasks.update(f.id, data) : B.tasks.add(data);
-    if (res && res.capped) B.ui.toast('Mỗi ngày chỉ nên có ba việc Gấp & Quan trọng. Việc này được xếp vào mức Quan trọng.', { icon: 'star', ms: 5500 });
+    if (res?.capped) B.ui.toast('Mỗi ngày chỉ nên có ba việc Gấp & Quan trọng. Việc này được xếp vào mức Quan trọng.', { icon: 'star', ms: 5500 });
     if (res && !f.id && res.task.steps.length) B.ui.toast(`Đã chia "${esc(res.task.title)}" thành ${res.task.steps.length} bước nhỏ. Bạn chỉ cần làm từng bước một.`, { icon: 'list', ms: 5500 });
     st.form = f.id ? null : newForm(f.date, null, f.shiftPref);
     st.focusForm = !f.id;
@@ -149,7 +149,7 @@
     }
     const why = plan.summary.length ? `<details class="why" ${st.whyOpen ? 'open' : ''}><summary>${ic('star')}Vì sao Bun xếp như vậy?</summary><ul>${plan.summary.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></details>` : '';
     const lateBar = late >= 12 ? `<div class="late-bar">${ic('timer')}<span>Lịch đang chậm ${dur(late)} so với dự kiến. Không sao cả, mình sắp lại phần còn lại.</span><button class="btn primary sm" data-relate>Sắp lại từ bây giờ</button></div>` : '';
-    const tools = `<div class="plan-tools"><button class="btn primary sm" data-add data-date="${date}">${ic('plus')}Thêm việc</button>${isToday ? `<button class="btn soft sm" data-replan>${ic('sliders')}Điều chỉnh ngày</button>` : ''}<button class="btn soft sm" data-addbusy data-date="${date}">Có hẹn</button>${dp.order && dp.order.length ? `<button class="btn ghost sm" data-auto data-date="${date}">Để Bun sắp lại</button>` : ''}<button class="btn ghost sm" data-plansettings title="Giờ làm việc và nhịp nghỉ" aria-label="Thiết lập lịch">${ic('timer')}</button></div>`;
+    const tools = `<div class="plan-tools"><button class="btn primary sm" data-add data-date="${date}">${ic('plus')}Thêm việc</button>${isToday ? `<button class="btn soft sm" data-replan>${ic('sliders')}Điều chỉnh ngày</button>` : ''}<button class="btn soft sm" data-addbusy data-date="${date}">Có hẹn</button>${dp.order?.length ? `<button class="btn ghost sm" data-auto data-date="${date}">Để Bun sắp lại</button>` : ''}<button class="btn ghost sm" data-plansettings title="Giờ làm việc và nhịp nghỉ" aria-label="Thiết lập lịch">${ic('timer')}</button></div>`;
 
     const rows = { am: '', pm: '' };
     plan.blocks.forEach((b) => { rows[b.s < noon ? 'am' : 'pm'] += b.type === 'task' ? blockRow(b, date, isToday) : restRow(b, date); });
@@ -221,26 +221,27 @@
   function onClick(e) {
     const t = e.target, q = (s) => t.closest(s);
     let m;
-    if ((m = q('[data-add]')) && m.dataset.date) { const sh = m.dataset.shift || null; st.form = newForm(m.dataset.date, null, sh || 'auto'); st.form.at = sh || 'top'; st.focusForm = true; st.menu = null; return done(); }
+    m = q('[data-add]');
+    if (m && m.dataset.date) { const sh = m.dataset.shift || null; st.form = newForm(m.dataset.date, null, sh || 'auto'); st.form.at = sh || 'top'; st.focusForm = true; st.menu = null; return done(); }
     if (q('[data-cancel]')) { st.form = null; return done(); }
     if (st.form) {
       const f = st.form;
-      if ((m = q('[data-shiftp]'))) { f.shiftPref = m.dataset.shiftp; return done(true); }
-      if ((m = q('[data-pri]'))) { f.priority = m.dataset.pri; return done(true); }
-      if ((m = q('[data-dur]'))) { f.est = +m.dataset.dur; return done(true); }
+      m = q('[data-shiftp]'); if (m) { f.shiftPref = m.dataset.shiftp; return done(true); }
+      m = q('[data-pri]'); if (m) { f.priority = m.dataset.pri; return done(true); }
+      m = q('[data-dur]'); if (m) { f.est = +m.dataset.dur; return done(true); }
       if (q('[data-more]')) { f.more = !f.more; return done(true); }
-      if ((m = q('[data-cat]'))) { f.cat = m.dataset.cat; return done(true); }
-      if ((m = q('[data-load]'))) { f.load = m.dataset.load; return done(true); }
-      if ((m = q('[data-diff]'))) { f.diff = m.dataset.diff; return done(true); }
+      m = q('[data-cat]'); if (m) { f.cat = m.dataset.cat; return done(true); }
+      m = q('[data-load]'); if (m) { f.load = m.dataset.load; return done(true); }
+      m = q('[data-diff]'); if (m) { f.diff = m.dataset.diff; return done(true); }
     }
     if (q('[data-replan]')) { openAdjust(); return true; }
     if (q('[data-relate]')) { P().apply(P().propose('late')); B.ui.toast('Đã sắp lại phần còn lại của ngày, bắt đầu từ bây giờ.', { icon: 'timer' }); return true; }
-    if ((m = q('[data-auto]'))) { P().autoOrder(m.dataset.date); return true; }
-    if ((m = q('[data-addbusy]'))) { openBusy(m.dataset.date); return true; }
-    if ((m = q('[data-delbusy]'))) { st.watch = true; P().removeBusy(m.dataset.date, m.dataset.delbusy); return true; }
+    m = q('[data-auto]'); if (m) { P().autoOrder(m.dataset.date); return true; }
+    m = q('[data-addbusy]'); if (m) { openBusy(m.dataset.date); return true; }
+    m = q('[data-delbusy]'); if (m) { st.watch = true; P().removeBusy(m.dataset.date, m.dataset.delbusy); return true; }
     if (q('[data-plansettings]')) { openPlanSettings(); return true; }
     if (q('[data-noon]')) { openNoon(true); return true; }
-    if ((m = q('[data-actual]'))) { const row = q('.task'); recordActual(row.dataset.id, +m.dataset.actual); return true; }
+    m = q('[data-actual]'); if (m) { const row = q('.task'); recordActual(row.dataset.id, +m.dataset.actual); return true; }
     const act = q('[data-act]'), row = q('.blk, .task');
     if (!act || !row) return false;
     const id = row.dataset.id, key = row.dataset.key || id, task = B.tasks.get(id), date = task ? task.date : B.time.today(), a = act.dataset.act;
@@ -269,7 +270,7 @@
   }
   function recordActual(id, minutes) {
     const t = B.tasks.get(id);
-    if (!t || !(minutes > 0)) return;
+    if (!t || !Number.isFinite(minutes) || minutes <= 0) return;
     const r = B.tasks.setActual(t, minutes, 'user');
     st.askActual = null;
     if (r && r.coins) B.ui.toast(`<b>${r.early ? 'Xong sớm hơn dự kiến' : 'Xong trong thời gian đã định'}</b>: thưởng thêm ${r.coins} xu`, { icon: 'gift' });

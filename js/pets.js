@@ -107,7 +107,7 @@
         if (!it) return;
         let o = OFF[it.role];
         if (it.role === 'toy') { o = [o[0] + toyN.n * 52, o[1] + (toyN.n % 2) * 18]; toyN.n++; }
-        const key = 'pi:' + x.uid, pos = (B.S.house.pos || {})[key];
+        const key = 'pi:' + x.uid, pos = B.S.house.pos?.[key];
         const lv = it.role === 'food' ? p.bowlFood : it.role === 'water' ? p.bowlWater : null;
         out.push({ key, pet: p, it, x: pos ? pos.x : z.x + o[0], y: pos ? pos.y : z.y + o[1], html: art(x.id, lv) });
       });
@@ -174,7 +174,7 @@
     const p = pets().find((x) => x.id === petId);
     if (!p) return;
     p.items = p.items.filter((x) => x.uid !== uid);
-    delete (B.S.house.pos || {})['pi:' + uid];
+    delete B.S.house.pos?.['pi:' + uid];
     B.store.save(); B.scene.build();
   }
 

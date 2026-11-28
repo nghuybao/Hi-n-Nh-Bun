@@ -97,7 +97,7 @@
       };
       if (!t.dod) { t.dod = B.plan.scope(title, Math.min(est, 90)); t.dodAuto = true; }
       // Việc lớn hơn một phiên dài được chia thành các bước nhỏ, làm từng bước một
-      if (data.steps && data.steps.length) t.steps = data.steps;
+      if (data.steps?.length) t.steps = data.steps;
       else if (est > 90) t.steps = B.plan.makeSteps(title, est);
       B.S.tasks.push(t);
       B.store.save(); B.emit('tasks');
@@ -187,7 +187,7 @@
     // Ghi nhận thời gian thực tế của một việc đã xong; trao thưởng đúng giờ nếu chưa trao
     setActual(t, minutes, src, bonuses) {
       const S = B.S;
-      if (!t || !t.done) return null;
+      if (!t?.done) return null;
       t.actual = Math.max(1, Math.round(minutes)); t.actualSrc = src || 'user';
       const est = t.est || 30, onTime = t.actual <= est * 1.1 + 1, early = t.actual <= est * 0.8;
       B.plan.learn(t, t.actual);
@@ -208,7 +208,7 @@
       if (t.reward) B.refund(t.reward + (t.timeBonus || 0));
       if (t.timeBonus) S.day.onTime = Math.max(0, S.day.onTime - 1);
       t.reward = 0; t.timeBonus = 0; t.actual = null; t.onTime = false;
-      if (t.steps && t.steps.length) { const last = t.steps[t.steps.length - 1]; last.done = false; last.doneAt = null; }
+      if (t.steps?.length) { const last = t.steps[t.steps.length - 1]; last.done = false; last.doneAt = null; }
       S.day.rewardCount = Math.max(0, S.day.rewardCount - 1);
       S.totals.tasksDone = Math.max(0, S.totals.tasksDone - 1);
       S.bun.counters.tasks = Math.max(0, S.bun.counters.tasks - 1);
@@ -256,7 +256,7 @@
           stuck: l.filter((t) => !t.done && t.carried >= 2), items: l.map((t) => ({ t: t.title, d: t.done ? 1 : 0, p: t.priority, e: t.est || 0, a: t.actual || 0, c: t.cat || '' })) };
       }
       const h = S.history[date];
-      return h ? Object.assign({ date, rate: h.total ? h.done / h.total : 0, stuck: [] }, h) : null;
+      return h ? { date, rate: h.total ? h.done / h.total : 0, stuck: [], ...h } : null;
     },
     suggestions(sum) {
       const out = [], tmr = B.tasks.list(B.tasks.tomorrow()).length;
@@ -271,7 +271,7 @@
         const am = r(sum.am), pm = r(sum.pm);
         if (am != null && pm != null && am < pm - 0.3) out.push('Ca sáng hụt hơn ca chiều. Thử bắt đầu buổi sáng bằng một việc chỉ mất 10 phút để lấy đà.');
         if (am != null && pm != null && pm < am - 0.3) out.push('Ca chiều tối đuối hơn ca sáng. Thử dồn việc quan trọng lên buổi sáng.');
-        if (sum.stuck && sum.stuck.length) out.push(`Việc "${sum.stuck[0].title}" đã dời ${sum.stuck[0].carried} lần. Thử chia nhỏ nó ra, hoặc mạnh dạn bỏ đi.`);
+        if (sum.stuck?.length) out.push(`Việc "${sum.stuck[0].title}" đã dời ${sum.stuck[0].carried} lần. Thử chia nhỏ nó ra, hoặc mạnh dạn bỏ đi.`);
         if (!sum.focusMin && sum.rate < 0.8) out.push('Thử một phiên "Ngồi cùng Bun" 25 phút cho việc khó nhất của ngày mai.');
       }
       if (!tmr) out.push('Ngày mai chưa có kế hoạch. Dành hai phút chọn ba việc chính nhé.');

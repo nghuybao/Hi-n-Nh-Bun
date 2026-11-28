@@ -80,7 +80,7 @@
   function frame(t) {
     const dt = Math.min(0.12, (t - last) / 1000);
     last = t;
-    if (el && el.isConnected && !B.S.bun.away) {
+    if (el?.isConnected && !B.S.bun.away) {
       if (st.target) {
         const dx = st.target.x - st.x, dy = st.target.y - st.y, d = Math.hypot(dx, dy), sp = (st.run ? 340 : 100) * moodSpeed() * (reduce() ? 5 : 1);
         if (Math.abs(dx) > 2) st.dir = dx > 0 ? 1 : -1;
@@ -129,7 +129,7 @@
     if (!fxG) return;
     fxG.insertAdjacentHTML('beforeend', html);
     const node = fxG.lastElementChild;
-    setTimeout(() => node && node.remove(), life || 1400);
+    setTimeout(() => node?.remove(), life || 1400);
   }
   function hearts(n) {
     const top = st.pose === 'sleep' || st.pose === 'lie' ? -110 : -200;
@@ -188,7 +188,7 @@
     // Khi đói hay buồn, Bun ít nghịch hơn: nằm một chỗ và ngồi chờ ở cửa nhiều hơn
     const opts = low ? [['wander', 12], ['sit', 16], ['rug', 26], ['window', 14], ['mope', 22], ['door', 10]] : [['wander', 30], ['sit', 13], ['rug', 14], ['window', rainy ? 24 : 10], ['front', c.pet >= 30 ? 20 : 10], ['door', h >= 16 && h < 19 ? 8 : 3], ['trick', 4]];
     if (toys.length && !low) opts.push(['toy', c.play >= 10 ? 18 : 9]);
-    const pal = B.friends && B.friends.nearest();
+    const pal = B.friends?.nearest();
     if (pal) opts.push(['friend', 16]);
     if (L.lvl >= 4 && B.scene.light().fireOn) opts.push(['fire', 16]);
     if (s.joy < 30) opts.push(['mope', 26]);
@@ -412,10 +412,10 @@
 
   /* ---------- Khởi động ---------- */
   function onSceneClick(e) {
-    if (!el || (B.room && B.room.state.on)) return; // đang sắp xếp phòng thì bấm không làm Bun đi lại
-    const fr = e.target.closest && e.target.closest('.friend');
+    if (!el || (B.room?.state.on)) return; // đang sắp xếp phòng thì bấm không làm Bun đi lại
+    const fr = e.target.closest?.('.friend');
     if (fr && B.friends) { B.friends.pet(fr.dataset.id); return B.pets.openMenu(fr.dataset.id); }
-    if (e.target.closest && e.target.closest('#bun')) return pet();
+    if (e.target.closest?.('#bun')) return pet();
     const p = B.scene.fromScreen(e.clientX, e.clientY), L = Lay(), w = L.win, d = L.door;
     if (p.x > w.x1 - 30 && p.x < w.x2 + 30 && p.y > w.top - 30 && p.y < w.bot + 30) {
       B.emit('windowTap');

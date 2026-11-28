@@ -87,12 +87,12 @@
     const g = a.el.querySelector('.f-fx');
     g.insertAdjacentHTML('beforeend', text ? `<g transform="translate(0,-92)"><text class="fx-say" text-anchor="middle">${U.esc(text)}</text></g>` : `<g transform="translate(${U.rand(-14, 14).toFixed(0)},-80)"><path class="fx-heart" d="M0,7 C-12,-3 -7,-12 0,-6 C7,-12 12,-3 0,7Z"/></g>`);
     const n = g.lastElementChild;
-    setTimeout(() => n && n.remove(), 1700);
+    setTimeout(() => n?.remove(), 1700);
   }
   function restSpot(a, i) {
     const sp = B.scene.spots(), L = Lay();
     // Mỗi bạn ngủ ở giường riêng của mình; mèo thỉnh thoảng thích bệ cửa sổ hơn
-    const own = B.pets && B.pets.spotOf ? B.pets.spotOf(a.pet, 'bed') : null;
+    const own = B.pets?.spotOf ? B.pets.spotOf(a.pet, 'bed') : null;
     if (a.kind === 'cat' && Math.random() < (own ? 0.35 : 0.6)) return { sill: true, x: L.win.cx - L.win.w * 0.2, y: L.win.bot + 14 };
     if (own) return { x: own.x, y: own.y + 4 };
     if (a.kind === 'hedgehog') return L.lvl >= 4 && B.scene.light().fireOn ? { x: sp.fire.x + 90, y: sp.fire.y + 8 } : { x: sp.bed.x - 170, y: sp.bed.y + 40 };
@@ -133,7 +133,7 @@
     last = t;
     Object.keys(actors).forEach((id, i) => {
       const a = actors[id];
-      if (!a.el || !a.el.isConnected) return;
+      if (!a.el?.isConnected) return;
       if (a.target) {
         const dx = a.target.x - a.x, dy = a.target.y - a.y, d = Math.hypot(dx, dy), sp = SPEED[a.kind] * (a.fast ? 2.6 : 1) * (reduce() ? 5 : 1);
         if (Math.abs(dx) > 2) a.dir = dx > 0 ? 1 : -1;

@@ -138,7 +138,7 @@
       if (raw) { try { S = JSON.parse(raw); } catch (e) { /* dữ liệu hỏng sẽ được khôi phục từ bản sao lưu */ S = null; } }
       if (!S || typeof S !== 'object' || !S.bun) {
         S = null;
-        try { const b = localStorage.getItem(BACKUP); if (b) { S = JSON.parse(b); B.restoredFromBackup = true; } } catch (e) { S = null; }
+        try { const b = localStorage.getItem(BACKUP); if (b) { S = JSON.parse(b); B.restoredFromBackup = true; } } catch (e) { /* bỏ bản sao lưu hỏng và khởi tạo trạng thái mới */ S = null; }
       }
       B.isFirstRun = !S;
       B.S = merge(S || {}, defaults());
@@ -160,15 +160,15 @@
     },
     // photos: ảnh trên tường (dạng data URL) để tệp sao lưu mang theo được cả ảnh
     exportText(photos) {
-      return JSON.stringify({ app: 'hien-nha-bun', v: 2, exportedAt: new Date().toISOString(), state: B.S, photos: photos || [] }, null, photos && photos.length ? 0 : 2);
+      return JSON.stringify({ app: 'hien-nha-bun', v: 2, exportedAt: new Date().toISOString(), state: B.S, photos: photos || [] }, null, photos?.length ? 0 : 2);
     },
     // Trả về trạng thái đã kiểm tra; ném lỗi tiếng Việt nếu tệp không hợp lệ
     parseImport(text) {
       let obj;
       try { obj = JSON.parse(text); } catch (e) { throw new Error('Tệp không phải là JSON hợp lệ.'); }
-      if (!obj || obj.app !== 'hien-nha-bun' || !obj.state) throw new Error('Đây không phải tệp sao lưu của Hiên Nhà Bun.');
+      if (obj?.app !== 'hien-nha-bun' || !obj.state) throw new Error('Đây không phải tệp sao lưu của Hiên Nhà Bun.');
       const s = obj.state;
-      if (typeof s !== 'object' || !s.bun || !s.bun.stats || !Array.isArray(s.tasks) || !s.house || !Array.isArray(s.house.owned)) throw new Error('Tệp sao lưu bị thiếu dữ liệu.');
+      if (typeof s !== 'object' || !s.bun?.stats || !Array.isArray(s.tasks) || !s.house || !Array.isArray(s.house.owned)) throw new Error('Tệp sao lưu bị thiếu dữ liệu.');
       return s;
     },
     applyImport(s) {
@@ -297,7 +297,7 @@
       ['hunger', 'thirst', 'joy', 'energy'].forEach((n) => (st[n] += (72 - st[n]) * k));
       S.bun.stress = (S.bun.stress || 0) + (10 - (S.bun.stress || 0)) * k;
       if (B.nutri) B.nutri.simStep(dt / HOUR, true);
-      if (B.pets && B.pets.sim) B.pets.sim(dt / HOUR, true);
+      if (B.pets?.sim) B.pets.sim(dt / HOUR, true);
       return;
     }
     const h = dt / HOUR, k = B.DIFF[S.settings.difficulty].decay;
@@ -328,7 +328,7 @@
     ['thirst', 'joy', 'energy'].forEach((n) => (st[n] = U.clamp(st[n], 0, 100)));
     st.hunger = U.clamp(st.hunger, 0, 125); // trên 100 là "quá no", dùng cho thể trạng
     if (B.nutri) B.nutri.simStep(h, false);
-    if (B.pets && B.pets.sim) B.pets.sim(h, false);
+    if (B.pets?.sim) B.pets.sim(h, false);
   }
   B.sim = {
     // Tiến đồng hồ tới "now". Trả về số mili giây đã trôi qua.
@@ -518,9 +518,9 @@
       const S = B.S, old = S.bun, now = B.now();
       const mems = S.memories.filter((m) => m.gen === old.gen);
       S.generations.push({
-        gen: old.gen, name: old.name, bornAt: old.bornAt, endedAt: (old.away && old.away.at) || now, days: B.gen.daysTogether(),
+        gen: old.gen, name: old.name, bornAt: old.bornAt, endedAt: (old.away?.at) || now, days: B.gen.daysTogether(),
         tasks: old.counters.tasks, focusMin: old.counters.focusMin, bond: B.bond(old.bondXp).name, traits: B.traits().map((t) => t.name),
-        outfit: Object.assign({}, old.outfit), weight: old.weight, highlights: mems.slice(-60).filter((m) => !/^Nhật ký/.test(m.title)).slice(-6).map((m) => m.title),
+        outfit: { ...old.outfit }, weight: old.weight, highlights: mems.slice(-60).filter((m) => !m.title.startsWith('Nhật ký')).slice(-6).map((m) => m.title),
       });
       const fresh = defaults().bun;
       fresh.gen = old.gen + 1; fresh.bornAt = now; fresh.name = old.name;
