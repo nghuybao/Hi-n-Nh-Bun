@@ -106,10 +106,12 @@
         const url = urls[p.id];
         if (!url) return '';
         const g = B.photos.place(p, L.W), fr = i % 2 ? '#F7EEDC' : '#96693F';
+        let caption = '';
+        if (p.caption && p.size !== 's') caption = `<text x="0" y="${g.h / 2 + 22}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6B4A32" font-family="Quicksand, sans-serif">${U.esc(p.caption.slice(0, 26))}</text>`;
         return `<g transform="translate(${g.cx.toFixed(1)},${g.cy.toFixed(1)}) rotate(${p.rot || 0})"><rect x="${-g.w / 2 - 6}" y="${-g.h / 2 - 6}" width="${g.w + 16}" height="${g.h + 16}" rx="4" fill="#000" opacity=".07"/>
           <rect x="${-g.w / 2 - 8}" y="${-g.h / 2 - 8}" width="${g.w + 16}" height="${g.h + 16}" rx="4" fill="${fr}"/><rect x="${-g.w / 2 - 3}" y="${-g.h / 2 - 3}" width="${g.w + 6}" height="${g.h + 6}" fill="#FFFBF2"/>
           <image href="${url}" x="${-g.w / 2}" y="${-g.h / 2}" width="${g.w}" height="${g.h}" preserveAspectRatio="xMidYMid slice"/>
-          ${p.caption && p.size !== 's' ? `<text x="0" y="${g.h / 2 + 22}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6B4A32" font-family="Quicksand, sans-serif">${U.esc(p.caption.slice(0, 26))}</text>` : ''}</g>`;
+          ${caption}</g>`;
       }).join('');
     },
   };

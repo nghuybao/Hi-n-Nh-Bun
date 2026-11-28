@@ -81,10 +81,16 @@
     const S = B.S, b = S.bun, c = B.nutri.condition(), hs = B.nutri.health(), today = B.time.today();
     let h = `<div class="seg">${[['body', 'Thể trạng'], ['care', 'Tiêm phòng và khám'], ['spend', 'Chi tiêu']].map((t) => `<button data-htab="${t[0]}" class="${st.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>`;
     if (st.tab === 'body') {
-      const pos = U.clamp(((b.bcs || 4.5) - 1) / 8 * 100, 2, 98), dq = (b.diet || 1) >= 1.08 ? 'rất tốt' : (b.diet || 1) >= 0.9 ? 'đủ chất' : 'còn nghèo dinh dưỡng';
+      const pos = U.clamp(((b.bcs || 4.5) - 1) / 8 * 100, 2, 98);
+      let dq = 'còn nghèo dinh dưỡng';
+      if ((b.diet || 1) >= 1.08) dq = 'rất tốt';
+      else if ((b.diet || 1) >= 0.9) dq = 'đủ chất';
+      let stressText = 'Bun đang thư thái.';
+      if ((b.stress || 0) > 65) stressText = 'Bun đang căng thẳng kéo dài. Nếu kéo dài, Bun sẽ gầy đi từ từ. Cho ăn đủ, vuốt ve, chơi và dắt đi dạo sẽ giúp Bun bình tĩnh lại.';
+      else if ((b.stress || 0) > 35) stressText = 'Bun hơi căng thẳng vì ít được vui. Một buổi chơi hoặc đi dạo sẽ giúp ích.';
       h += `<div class="cards three"><div class="card"><b>${kg(b.weight)}</b><span>Cân nặng trong trò chơi</span></div><div class="card"><b>${c.label}</b><span>Thể trạng ${(b.bcs || 4.5).toFixed(1).replace('.', ',')}/9</span></div><div class="card"><b>${hs}/100</b><span>Sức khỏe tổng quát</span></div></div>
         <div class="stress-row"><span class="f-lbl">Mức căng thẳng</span><div class="meter stress-meter" style="--v:${Math.round(b.stress || 0)}"><i></i></div><b>${Math.round(b.stress || 0)}/100</b></div>
-        <p class="hint" style="margin:0 0 10px">${(b.stress || 0) > 65 ? "Bun đang căng thẳng kéo dài. Nếu kéo dài, Bun sẽ gầy đi từ từ. Cho ăn đủ, vuốt ve, chơi và dắt đi dạo sẽ giúp Bun bình tĩnh lại." : (b.stress || 0) > 35 ? "Bun hơi căng thẳng vì ít được vui. Một buổi chơi hoặc đi dạo sẽ giúp ích." : "Bun đang thư thái."}</p>
+        <p class="hint" style="margin:0 0 10px">${stressText}</p>
         <div class="bcs" aria-hidden="true"><i style="left:${pos}%"></i><span>Gầy</span><span>Cân đối</span><span>Thừa cân</span></div>
         <ul class="tips"><li>${ic('scale')}<span>${c.tip}</span></li><li>${ic('food')}<span>Chất lượng bữa ăn gần đây: ${dq}. Thức ăn dinh dưỡng giúp Bun lớn đều hơn, còn số lần cho ăn thì không làm Bun lớn nhanh hơn.</span></li>
           <li>${ic('paw')}<span>Hôm nay Bun đã đi dạo ${S.day.walks} lần và ăn ${S.day.treats} bánh thưởng.</span></li></ul>

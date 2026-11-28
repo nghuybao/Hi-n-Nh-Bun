@@ -108,7 +108,9 @@
         let o = OFF[it.role];
         if (it.role === 'toy') { o = [o[0] + toyN.n * 52, o[1] + (toyN.n % 2) * 18]; toyN.n++; }
         const key = 'pi:' + x.uid, pos = B.S.house.pos?.[key];
-        const lv = it.role === 'food' ? p.bowlFood : it.role === 'water' ? p.bowlWater : null;
+        let lv = null;
+        if (it.role === 'food') lv = p.bowlFood;
+        else if (it.role === 'water') lv = p.bowlWater;
         out.push({ key, pet: p, it, x: pos ? pos.x : z.x + o[0], y: pos ? pos.y : z.y + o[1], html: art(x.id, lv) });
       });
     });
@@ -234,8 +236,10 @@
           <p class="hint" style="margin:4px 0 0">Đồ của ${esc(p.name)} chỉ dành cho ${esc(p.name)}, không dùng chung với Bun hay bạn khác.</p></div></div>
         <div class="shop-grid">${list.map((it) => {
           const have = p.items.filter((x) => x.id === it.id), using = have.some((x) => x.placed);
-          const btn = !have.length ? `<button class="btn primary sm price-btn" data-pbuy="${p.id}|${it.id}">${ic('coin')}${it.price}</button>`
-            : using ? '<button class="btn soft sm" disabled>Đang ở trong phòng</button>' : `<button class="btn soft sm" data-pplace="${p.id}|${have[0].uid}">Đặt vào phòng</button>`;
+          let btn;
+          if (!have.length) btn = `<button class="btn primary sm price-btn" data-pbuy="${p.id}|${it.id}">${ic('coin')}${it.price}</button>`;
+          else if (using) btn = '<button class="btn soft sm" disabled>Đang ở trong phòng</button>';
+          else btn = `<button class="btn soft sm" data-pplace="${p.id}|${have[0].uid}">Đặt vào phòng</button>`;
           return `<div class="item ${using ? 'using' : ''}"><div class="thumb">${thumb(it.id)}</div><span class="tag">${ROLE[it.role]}</span><strong>${it.name}</strong><small>${it.desc}</small>${btn}</div>`;
         }).join('')}</div></div>`;
     });
