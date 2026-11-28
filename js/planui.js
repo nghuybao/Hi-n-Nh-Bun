@@ -500,12 +500,25 @@
       pr = P().propose(energy === 'low' ? 'tired' : 'late', { energy });
       const mit = P().mit(pr.plan), pct = Math.round(d.rate * 100), others = pr.plan.blocks.filter((b) => b.type === 'task' && (!mit || b.key !== mit.block.key));
       const endFree = Math.max(0, pr.plan.endMin - P().nowMin());
+      const morningTitle = d.doneAm.length ? `Sáng nay bạn đã xong ${d.doneAm.length} việc` : 'Buổi sáng đã qua';
+      const morningPlan = d.planned.length ? `Kế hoạch buổi sáng có ${d.planned.length} việc, bạn hoàn thành ${d.doneAm.filter((t) => d.planned.includes(t)).length}.` : 'Sáng nay chưa có kế hoạch cụ thể.';
+      const recordedTime = d.minutes ? `Thời gian đã ghi nhận: ${dur(Math.round(d.minutes))}.` : '';
+      const completedRows = d.doneAm.map((t) => {
+        const actual = t.actual ? ` <small>(${t.actual}′ / ${t.est}′)</small>` : '';
+        let priority = '';
+        if (t.priority === 'ui' || t.priority === 'i') priority = ' <small class="chip-p p-' + t.priority + '">' + B.PRI[t.priority].short + '</small>';
+        return `<li>${esc(t.title)}${actual}${priority}</li>`;
+      }).join('');
+      const completedSection = d.doneAm.length ? `<h3 class="sec-title" style="margin-top:4px">Điều bạn đã làm được</h3><ul class="plain-list good">${completedRows}</ul>` : '';
+      const remainingRows = d.left.slice(0, 6).map((t) => `<li>${esc(t.title)} <small>(${dur(P().remainingOf(t))})</small></li>`).join('');
+      const moreRemaining = d.left.length > 6 ? `<li>và ${d.left.length - 6} việc nữa</li>` : '';
+      const remainingSection = d.left.length ? `<h3 class="sec-title">Còn dang dở</h3><ul class="plain-list">${remainingRows}${moreRemaining}</ul>` : '';
+      const insightRows = d.insights.map((x) => `<li>${ic('star')}<span>${esc(x)}</span></li>`).join('');
+      const insightsSection = d.insights.length ? `<h3 class="sec-title">Điều rút ra</h3><ul class="tips">${insightRows}</ul>` : '';
       m.render(`<div class="noon-grid"><div>
-          <div class="sum-top"><div class="ring" style="--p:${pct}"><span>${d.doneAm.length}<small> việc</small></span></div><div><strong style="font:700 17px var(--font-h);color:var(--brown-d)">${d.doneAm.length ? `Sáng nay bạn đã xong ${d.doneAm.length} việc` : 'Buổi sáng đã qua'}</strong>
-            <p style="margin:2px 0 0">${d.planned.length ? `Kế hoạch buổi sáng có ${d.planned.length} việc, bạn hoàn thành ${d.doneAm.filter((t) => d.planned.includes(t)).length}.` : 'Sáng nay chưa có kế hoạch cụ thể.'} ${d.minutes ? `Thời gian đã ghi nhận: ${dur(Math.round(d.minutes))}.` : ''}</p></div></div>
-          ${d.doneAm.length ? `<h3 class="sec-title" style="margin-top:4px">Điều bạn đã làm được</h3><ul class="plain-list good">${d.doneAm.map((t) => `<li>${esc(t.title)}${t.actual ? ` <small>(${t.actual}′ / ${t.est}′)</small>` : ''}${t.priority === 'ui' || t.priority === 'i' ? ' <small class="chip-p p-' + t.priority + '">' + B.PRI[t.priority].short + '</small>' : ''}</li>`).join('')}</ul>` : ''}
-          ${d.left.length ? `<h3 class="sec-title">Còn dang dở</h3><ul class="plain-list">${d.left.slice(0, 6).map((t) => `<li>${esc(t.title)} <small>(${dur(P().remainingOf(t))})</small></li>`).join('')}${d.left.length > 6 ? `<li>và ${d.left.length - 6} việc nữa</li>` : ''}</ul>` : ''}
-          ${d.insights.length ? `<h3 class="sec-title">Điều rút ra</h3><ul class="tips">${d.insights.map((x) => `<li>${ic('star')}<span>${esc(x)}</span></li>`).join('')}</ul>` : ''}
+          <div class="sum-top"><div class="ring" style="--p:${pct}"><span>${d.doneAm.length}<small> việc</small></span></div><div><strong style="font:700 17px var(--font-h);color:var(--brown-d)">${morningTitle}</strong>
+            <p style="margin:2px 0 0">${morningPlan} ${recordedTime}</p></div></div>
+          ${completedSection}${remainingSection}${insightsSection}
         </div><div>
           <div class="noon-msg">${B.art.avatar(S.bun.outfit)}<p>Bạn vẫn còn cả buổi chiều và buổi tối. Một buổi sáng chưa hoàn hảo không quyết định cả ngày hôm nay. Bạn vẫn còn cơ hội để làm điều gì đó có ý nghĩa.</p></div>
           <span class="f-lbl">Năng lượng của bạn lúc này</span><div class="seg" style="margin-top:4px">${[['high', 'Còn khỏe'], ['normal', 'Bình thường'], ['low', 'Hơi đuối']].map((k) => `<button data-en="${k[0]}" class="${energy === k[0] ? 'on' : ''}">${k[1]}</button>`).join('')}</div>
