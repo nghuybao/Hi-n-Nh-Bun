@@ -128,7 +128,7 @@
     obs.sort((a, b) => a.s - b.s);
 
     const blocks = [], overflow = [];
-    let prev = null, deepStreak = 0, workRun = 0, guard = 0;
+    let prev = null, deepStreak = 0, workRun = 0;
     const withBreaks = (est) => (est > focusLen + 10 ? est + (Math.ceil(est / focusLen) - 1) * breakLen : est);
     const nextObs = () => obs.find((x) => !x.used && x.e > cursor);
     const free = () => { let f = Math.max(0, endMin - cursor); obs.forEach((x) => { const s = Math.max(x.s, cursor), e = Math.min(x.e, endMin); if (e > s) f -= e - s; }); return Math.max(0, f); };
@@ -212,35 +212,45 @@
       cursor = Math.max(cursor, ob.e);
       workRun = 0; deepStreak = 0;
     }
-    while ((remaining.length || obs.some((x) => !x.used && x.type === 'task')) && guard++ < 300) {
+    function hasScheduledWork() { return remaining.length || obs.some((x) => !x.used && x.type === 'task'); }
+    function scheduleNext() {
       const ob = nextObs();
-      if (ob && cursor >= ob.s) { useObs(ob); continue; }
-      if (!remaining.length) { if (ob) { cursor = ob.s; useObs(ob); continue; } break; }
+      if (ob && cursor >= ob.s) { useObs(ob); return true; }
+      if (!remaining.length) { if (ob) { cursor = ob.s; useObs(ob); return true; } return false; }
       const gap = ob ? ob.s - cursor : Infinity;
       let p = pick();
       if (!p) {
         // Chỉ còn việc của ca chiều tối: nhảy tới giờ trưa rồi xếp tiếp
-        if (cursor < NOON && remaining.some((u) => u.task.shiftPref === 'pm')) { cursor = NOON; prev = null; deepStreak = 0; continue; }
-        break;
+        if (cursor < NOON && remaining.some((u) => u.task.shiftPref === 'pm')) { cursor = NOON; prev = null; deepStreak = 0; return true; }
+        return false;
       }
-      if (withBreaks(p.u.est) > gap) {
-        const filler = gap >= 15 ? pick(gap) : null;
-      if (filler) {
-        let reason = filler.reason;
-        if (!manual) {
-          const context = ob.type === 'meal' ? 'giờ ăn' : 'việc đã hẹn';
-          reason = `Vừa khít khoảng trống trước ${context}`;
-        }
-        p = { u: filler.u, reason };
-      }
-        else { cursor = ob.s; useObs(ob); continue; }
-      }
-      if (cursor + withBreaks(p.u.est) > endMin) {
-        const small = pick(endMin - cursor);
-        if (small && endMin - cursor >= 10) p = small; else break;
-      }
+      p = fitBeforeObservation(p, gap, ob);
+      if (!p) return true;
+      p = fitBeforeEnd(p);
+      if (!p) return false;
       put(p.u, p.reason);
+      return true;
     }
+    function fitBeforeObservation(candidate, gap, ob) {
+      if (withBreaks(candidate.u.est) <= gap) return candidate;
+      const filler = gap >= 15 ? pick(gap) : null;
+      if (!filler) { cursor = ob.s; useObs(ob); return null; }
+      if (manual) return filler;
+      const context = ob.type === 'meal' ? 'giờ ăn' : 'việc đã hẹn';
+      return { u: filler.u, reason: `Vừa khít khoảng trống trước ${context}` };
+    }
+    function fitBeforeEnd(candidate) {
+      if (cursor + withBreaks(candidate.u.est) <= endMin) return candidate;
+      const remainingTime = endMin - cursor, smaller = pick(remainingTime);
+      return smaller && remainingTime >= 10 ? smaller : null;
+    }
+    function fillSchedule() {
+      let guard = 0;
+      while (hasScheduledWork() && guard++ < 300) {
+        if (!scheduleNext()) break;
+      }
+    }
+    fillSchedule();
     remaining.forEach((u) => overflow.push({ key: u.key, taskId: u.task.id, stepId: u.step ? u.step.id : null, est: u.est }));
     const lastEnd = blocks.reduce((a, b) => (b.type === 'task' ? Math.max(a, b.e) : a), from);
     obs.forEach((ob) => { if (!ob.used && ob.type !== 'task' && ob.e > from && ob.s < lastEnd) blocks.push({ type: ob.type, id: ob.id, s: Math.max(ob.s, from), e: ob.e, title: ob.title }); });
