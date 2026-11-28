@@ -119,17 +119,30 @@
   }
   function doneRow(t) {
     const ask = st.askActual === t.id && !t.actual, est = t.est || 30;
-    const time = t.actual ? `<span class="chip-c ${t.onTime ? 'ok' : ''}">${t.actual}′ / dự kiến ${est}′${t.onTime ? ' · đúng giờ' : ''}</span>` : `<button class="mini" data-act="ask">Ghi thời gian thực tế</button>`;
+    let time;
+    if (t.actual) {
+      const status = t.onTime ? ' · đúng giờ' : '';
+      const state = t.onTime ? 'ok' : '';
+      time = `<span class="chip-c ${state}">${t.actual}′ / dự kiến ${est}′${status}</span>`;
+    } else {
+      time = '<button class="mini" data-act="ask">Ghi thời gian thực tế</button>';
+    }
+    const actualForm = ask ? `<div class="blk-menu"><span class="f-lbl">Mất bao lâu?</span><button class="mini" data-actual="${Math.max(5, Math.round(est * 0.75))}">Nhanh hơn</button><button class="mini" data-actual="${est}">Khoảng ${est}′</button><button class="mini" data-actual="${Math.round(est * 1.5)}">Lâu hơn</button><input type="number" class="f-num on" min="1" max="600" placeholder="phút" aria-label="Số phút thực tế" data-actualinput></div>` : '';
     return `<li class="task done p-${t.priority} ${st.justDone === t.id ? 'just-done' : ''}" data-id="${t.id}">
       <button class="chk" data-act="toggle" role="checkbox" aria-checked="true" aria-label="Bỏ đánh dấu: ${esc(t.title)}">${ic('check')}</button>
       <div class="t-main"><div class="t-title">${esc(t.title)}</div><div class="t-meta"><span class="t-reward got">${ic('coin')}+${(t.reward || 0) + (t.timeBonus || 0)}</span>${time}</div>
-        ${ask ? `<div class="blk-menu"><span class="f-lbl">Mất bao lâu?</span><button class="mini" data-actual="${Math.max(5, Math.round(est * 0.75))}">Nhanh hơn</button><button class="mini" data-actual="${est}">Khoảng ${est}′</button><button class="mini" data-actual="${Math.round(est * 1.5)}">Lâu hơn</button><input type="number" class="f-num on" min="1" max="600" placeholder="phút" aria-label="Số phút thực tế" data-actualinput></div>` : ''}</div>
+        ${actualForm}</div>
       <div class="t-actions"><button data-act="del" title="Xóa" aria-label="Xóa">${ic('trash')}</button></div></li>`;
   }
   function looseRow(t, kind, isToday, why) {
     if (st.form && st.form.id === t.id) { if (st.formShown) { return ''; } st.formShown = true; return formHTML(); }
-    return `<li class="task loose p-${t.priority}" data-id="${t.id}"><span class="dot"></span><div class="t-main"><div class="t-title">${esc(t.title)}</div><div class="t-meta">${chips(t, [`<span class="chip-c">${dur(P().remainingOf(t))}</span>`])}</div>${why ? `<div class="t-why">${esc(why)}</div>` : ''}
-      <div class="blk-menu">${kind === 'skip' ? '<button class="mini" data-act="unskip">Làm lại hôm nay</button>' : '<button class="mini" data-act="half">Chỉ làm 30′</button><button class="mini" data-act="minus">−15′</button>'}${isToday ? '<button class="mini" data-act="tomorrow">Dời sang mai</button>' : ''}<button class="mini" data-act="edit">Sửa</button><button class="mini" data-act="del">Xóa</button></div></div></li>`;
+    const whyHtml = why ? `<div class="t-why">${esc(why)}</div>` : '';
+    let actions = '<button class="mini" data-act="half">Chỉ làm 30′</button><button class="mini" data-act="minus">−15′</button>';
+    if (kind === 'skip') actions = '<button class="mini" data-act="unskip">Làm lại hôm nay</button>';
+    if (isToday) actions += '<button class="mini" data-act="tomorrow">Dời sang mai</button>';
+    actions += '<button class="mini" data-act="edit">Sửa</button><button class="mini" data-act="del">Xóa</button>';
+    const actionMenu = `<div class="blk-menu">${actions}</div>`;
+    return `<li class="task loose p-${t.priority}" data-id="${t.id}"><span class="dot"></span><div class="t-main"><div class="t-title">${esc(t.title)}</div><div class="t-meta">${chips(t, [`<span class="chip-c">${dur(P().remainingOf(t))}</span>`])}</div>${whyHtml}${actionMenu}</div></li>`;
   }
 
   /* ---------- Báo cho người dùng khi lịch tự xếp lại ---------- */
