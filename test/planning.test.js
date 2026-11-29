@@ -304,6 +304,22 @@ test('state recovery restores backup and migrates legacy pet data', () => {
   assert.equal(imported.lastCareAt, imported.lastTick - 4000);
 });
 
+test('coin rewards repay debt and refunds cannot create coins', () => {
+  const B = loadTaskApp();
+  B.S.coins = 2;
+  B.S.debt = 5;
+  assert.equal(B.earn(7), 7);
+  assert.equal(B.S.debt, 0);
+  assert.equal(B.S.coins, 4);
+  assert.equal(B.spend(5), false);
+  assert.equal(B.spend(3), true);
+  B.refund(7);
+  assert.equal(B.S.coins, 0);
+  assert.equal(B.S.debt, 6);
+  assert.equal(B.S.day.coinsEarned, 0);
+  assert.equal(B.S.totals.coinsEarned, 0);
+});
+
 function loadPlanUi({ tasks = [], blocks = [], overflow = [], elements = {} } = {}) {
   const today = '2026-11-28';
   const plan = { summary: ['Ưu tiên việc quan trọng'], blocks, overflow, stats: { work: 30, end: 1020 }, madeAt: 1 };
