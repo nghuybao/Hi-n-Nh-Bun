@@ -702,25 +702,33 @@ test('park walk gates unsafe starts and summarizes the walk on return', () => {
   const body = { classList: { add() {}, remove() {} } };
   let permission = { ok: false, reason: 'tired' }, hour = 23, walkResult;
   const spoken = [], modals = [];
-  const nodes = { walkScene: overlay, wkGround: ground };
+  const nodes = Object.fromEntries(['walkScene', 'world', 'wkGround', 'wkSky', 'wkSkyG', 'wkFar', 'wkMid', 'wkFg', 'wkRain', 'wkActors', 'wkSvg', 'wkBun', 'wkInfo', 'wkProg', 'wkBubble', 'wkPause'].map((id) => [id, {
+    hidden: false, innerHTML: '', textContent: '', style: {}, dataset: {},
+    classList: { add() {}, remove() {}, toggle() {} },
+    setAttribute() {}, querySelector: () => ({ style: {} }),
+    getBoundingClientRect: () => ({ width: 1200, height: 800, left: 0, top: 0 }),
+  }]));
+  Object.assign(nodes.walkScene, overlay);
+  Object.assign(nodes.wkGround, ground);
   const B = loadPureModule('js/walk.js', {
     util: { clamp: (v, min, max) => Math.max(min, Math.min(max, v)), esc: (s) => String(s).replaceAll('<', '&lt;').replaceAll('>', '&gt;'), $: (selector) => nodes[selector.slice(1)] },
-    art: { avatar: () => '<svg/>' }, icon: () => '',
+    art: { avatar: () => '<svg/>', bun: () => '<g id="wkBun"/>' }, icon: () => '',
     S: { bun: { stats: { hunger: 70, energy: 70 }, outfit: {} } },
     careActions: {
       canWalk: () => permission,
       walk: (result) => { walkResult = result; return { delta: { joy: 8, energy: -4, stress: -3, thirst: -6 }, recent: false }; },
     },
     bun: { say: (text) => spoken.push(text), state: { pose: 'sleep' }, welcome() {} },
-    time: { hour: () => hour }, now: () => 120000,
+    time: { hour: () => hour, visualHour: () => hour }, now: () => 120000,
     scene: { sky: () => ({ top: '#fff', bot: '#eee', dark: 0 }), weather: () => 'clear', season: () => 'summer', mix: (_a, b) => b },
     ui: { closePopover() {}, modal: (modal) => modals.push(modal), state: { modals: [] } },
   }, {
     document: {
       documentElement: { classList: { contains: () => false } }, body,
-      getElementById: (id) => ({ walkScene: overlay, wkGround: ground }[id]),
+      getElementById: (id) => nodes[id], querySelectorAll: () => [],
     },
-    cancelAnimationFrame() {}, setTimeout: (fn) => { timers.push(fn); },
+    window: {}, performance: { now: () => 1000 }, cancelAnimationFrame() {}, requestAnimationFrame: () => 1,
+    setTimeout: (fn) => { timers.push(fn); },
   });
 
   B.walk.start();
@@ -729,16 +737,22 @@ test('park walk gates unsafe starts and summarizes the walk on return', () => {
   B.walk.start();
   assert.match(spoken.pop(), /Khuya rồi/);
 
+  hour = 12; B.bun.state.pose = 'stand';
+  B.walk.start();
+  assert.equal(B.walk.state.on, true);
+  assert.equal(overlay.hidden, false);
+  assert.match(nodes.wkActors.innerHTML, /wkBun/);
+
   Object.assign(B.walk.state, { on: true, x: 2500, dist: 2200, startAt: 60000, spots: ['Khóm <hoa>'] });
   B.walk.finish('home');
   assert.equal(B.walk.state.on, false);
   assert.deepEqual({ ...walkResult }, { frac: (2500 - 300) / (5200 - 420 - 300), spots: 1 });
   assert.match(modals[0].html, /Khóm &lt;hoa&gt;/);
   assert.match(modals[0].html, /Bun hơi khát/);
-  assert.equal(timers.length, 1);
-  timers[0]();
-  assert.equal(overlay.hidden, true);
-  assert.equal(ground.innerHTML, '');
+  assert.equal(timers.length, 2);
+  timers[1]();
+  assert.equal(nodes.walkScene.hidden, true);
+  assert.equal(nodes.wkGround.innerHTML, '');
 });
 
 test('room scene builds responsive layout and updates weather lighting', () => {
