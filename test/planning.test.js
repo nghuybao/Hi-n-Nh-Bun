@@ -722,11 +722,12 @@ test('YouTube parser accepts supported URL formats and rejects invalid identifie
   assert.equal(B.focusui.parseYT('https://youtube.com/watch?v=short'), null);
 });
 
-test('focus panel renders setup, session history and break states', () => {
+test('focus panel renders setup, session history and break states', async () => {
   const B = loadTaskApp();
   B.util.$ = () => null;
   loadPureModule('js/art.js', B);
-  loadPureModule('js/focusui.js', B, { document: { getElementById: () => null } });
+  const clock = { textContent: '' }, ring = { style: { setProperty(name, value) { this[name] = value; } } };
+  loadPureModule('js/focusui.js', B, { document: { getElementById: (id) => id === 'fClock' ? clock : id === 'fRing' ? ring : null } });
   let renders = 0;
   B.ui = { renderTabs: () => { renders++; }, toast() {}, state: { tab: 'focus' } };
   B.plan.get = () => ({ blocks: [] });
@@ -739,10 +740,26 @@ test('focus panel renders setup, session history and break states', () => {
   assert.match(panel.innerHTML, /bắt đầu một phiên tự do/);
   assert.match(panel.innerHTML, /Lịch sử tập trung/);
 
-  B.S.focus = { kind: 'break', minutes: 25, startAt: Date.now(), endAt: Date.now() + 60000 };
+  const focusTask = B.tasks.add({
+    title: 'Hoàn thiện báo cáo', dod: 'Bản nháp hoàn chỉnh',
+    steps: [{ id: 'report-step', title: 'Viết phần mở đầu', outcome: 'Mở đầu hoàn chỉnh', est: 25, done: false }],
+  }).task;
+  const focusStep = focusTask.steps[0];
+  B.plan.get = () => ({ blocks: [{ type: 'task', key: `${focusTask.id}:${focusStep.id}`, taskId: focusTask.id, stepId: focusStep.id, est: 25, s: 9 * 60 }] });
+  B.focusui.render(panel);
+  assert.match(panel.innerHTML, /Hoàn thiện báo cáo/);
+  assert.match(panel.innerHTML, /Mục tiêu của phiên/);
+  B.S.focus = { kind: 'work', minutes: 25, startAt: B.now(), endAt: B.now() + 60000, taskId: focusTask.id, stepId: focusStep.id };
+  B.focusui.render(panel);
+  assert.match(panel.innerHTML, /Xong bước này/);
+  assert.match(panel.innerHTML, /Mở đầu hoàn chỉnh/);
+
+  B.S.focus = { kind: 'break', minutes: 25, startAt: B.now(), endAt: B.now() + 60000 };
   B.focusui.render(panel);
   assert.match(panel.innerHTML, /Đang nghỉ giữa giờ/);
   assert.match(panel.innerHTML, /data-fx="skipbreak"/);
+  assert.equal(clock.textContent, '01:00');
+  assert.equal(ring.style['--p'], '96.0');
 
   const click = (selector, dataset = {}) => B.focusui.onClick({ target: { closest: (match) => match === selector ? { dataset } : null } });
   assert.equal(click('[data-flen]', { flen: '45' }), true);
@@ -774,6 +791,23 @@ test('focus panel renders setup, session history and break states', () => {
   click('[data-fx]', { fx: 'skipbreak' });
   assert.equal(B.cancelled, true);
   assert.deepEqual(resumed[0], [{ id: 'task-1', done: false }, 'step-1']);
+
+  let openedSettings = 0, canceled = 0, celebrated = 0;
+  B.planui.openPlanSettings = () => { openedSettings++; };
+  B.ui.confirm = async () => true;
+  B.focus.cancel = () => { canceled++; };
+  B.bun = { celebrate: () => { celebrated++; } };
+  click('[data-fx]', { fx: 'settings' });
+  click('[data-fx]', { fx: 'stop' });
+  await Promise.resolve();
+  assert.equal(openedSettings, 1);
+  assert.equal(canceled, 1);
+
+  B.tasks.get = (id) => id === focusTask.id ? focusTask : null;
+  B.tasks.complete = () => ({ coins: 4, bonuses: [] });
+  B.S.focus = { taskId: focusTask.id };
+  click('[data-fx]', { fx: 'done' });
+  assert.equal(celebrated, 1);
 });
 
 test('photo placement clamps stored positions and derives frame dimensions', () => {
