@@ -2,7 +2,7 @@
   "name": "hien-nha-bun",
   "private": true,
   "scripts": {
-    "test": "c8 --include=js/data.js --include=js/plan.js --include=js/planui.js --include=js/tasks.js --include=js/state.js --include=js/art.js --include=js/focusui.js --include=js/photos.js --include=js/care.js --include=js/pets.js --include=js/scene.js --include=js/walk.js --include=js/friends.js --include=js/room.js --include=js/audio.js --include=js/worldui.js --reporter=lcov --reporter=text node --test"
+    "test": "c8 --include=js/data.js --include=js/plan.js --include=js/planui.js --include=js/tasks.js --include=js/state.js --include=js/art.js --include=js/focusui.js --include=js/photos.js --include=js/care.js --include=js/pets.js --include=js/scene.js --include=js/walk.js --include=js/friends.js --include=js/room.js --include=js/audio.js --include=js/worldui.js --include=js/ui.js --reporter=lcov --reporter=text node --test"
   },
   "devDependencies": {
     "c8": "9.1.0"

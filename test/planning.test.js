@@ -670,3 +670,22 @@ test('health journal renders body, care, form and spending tabs', () => {
   handlers.click({ target: { closest: (selector) => selector === '[data-htab]' ? { dataset: { htab: 'spend' } } : null } });
   assert.match(modal.html, /Chưa có khoản chi nào/);
 });
+
+test('HUD and action buttons reflect Bun stats and active focus state', () => {
+  const nodes = Object.fromEntries(['#btnProfile', '#stats', '#chipCoins', '#chipStreak', '#skyChip', '#actions', '#btnShop', '#btnJournal', '#btnSettings'].map((id) => [id, { innerHTML: '', classList: { add() {}, remove() {} }, getBoundingClientRect() {} }]));
+  const B = loadPureModule('js/ui.js', {
+    util: { $: (selector) => nodes[selector], $$: () => [], esc: String }, art: { avatar: () => '<svg/>' },
+    S: { bun: { name: 'Bun', gen: 2, outfit: {}, bondXp: 10, stats: { hunger: 20, thirst: 80, joy: 75, energy: 60 } }, coins: 42, focus: { kind: 'work' } },
+    bond: () => ({ name: 'Thân quen' }), tasks: { liveStreak: () => 3 }, icon: (name) => `<i>${name}</i>`,
+    now: () => Date.now(), time: { visualHour: () => 8, weatherPreview: null, preview: null }, scene: { weather: () => 'clear' }, rest: { activeAt: () => false },
+  });
+
+  B.ui.renderHud();
+  B.ui.renderActions();
+  assert.match(nodes['#btnProfile'].innerHTML, /Bun/);
+  assert.match(nodes['#stats'].innerHTML, /low/);
+  assert.match(nodes['#chipCoins'].innerHTML, /42/);
+  assert.match(nodes['#skyChip'].innerHTML, /Buổi sáng/);
+  assert.match(nodes['#actions'].innerHTML, /data-act="focus"/);
+  assert.match(nodes['#actions'].innerHTML, /act on/);
+});
