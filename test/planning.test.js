@@ -464,6 +464,50 @@ test('planning form controls, inputs and actual-time shortcut update state', () 
   assert.equal(renders, 2);
 });
 
+test('planning task actions update dates, estimates and schedule state', async () => {
+  const item = task({ date: '2026-11-28', spent: 5 });
+  const B = loadPlanUi({ tasks: [item] });
+  const calls = [], renders = { count: 0 };
+  B.ui = {
+    renderTabs: () => { renders.count++; }, toast: (message) => calls.push(message),
+    confirm: async () => false,
+  };
+  B.store = { save: () => calls.push('save') };
+  B.emit = (name) => calls.push(name);
+  B.plan = {
+    ...B.plan, remainingOf: () => 20, setEst: (...args) => calls.push(['estimate', ...args]),
+    skipToday: (...args) => calls.push(['skip', ...args]), moveTomorrow: (id) => calls.push(['tomorrow', id]),
+    toSteps: (id) => calls.push(['steps', id]), splitTask: () => null,
+  };
+  const click = (action) => B.planui.onClick({ target: { closest: (selector) => {
+    if (selector === '[data-act]') return { dataset: { act: action } };
+    if (selector === '.blk, .task') return { dataset: { id: item.id, key: item.id } };
+    return null;
+  } } });
+
+  click('menu');
+  assert.equal(B.planui.state.menu, item.id);
+  click('ask');
+  assert.equal(B.planui.state.askActual, item.id);
+  click('plus');
+  click('minus');
+  assert.deepEqual(calls.filter(Array.isArray), [['estimate', item.id, 40], ['estimate', item.id, 10]]);
+  click('steps');
+  click('half');
+  click('skip');
+  click('unskip');
+  click('tomorrow');
+  click('totoday');
+  click('edit');
+  assert.equal(B.planui.state.form.id, item.id);
+  click('del');
+  await Promise.resolve();
+  assert.ok(calls.some((call) => Array.isArray(call) && call[0] === 'skip' && call[1] === item.id));
+  assert.ok(calls.some((call) => Array.isArray(call) && call[0] === 'tomorrow'));
+  assert.ok(calls.includes('save') && calls.includes('tasks'));
+  assert.ok(renders.count >= 4);
+});
+
 test('planner settings clamp values and keep a valid work window', () => {
   const handlers = {};
   const fields = Object.fromEntries(['psS', 'psE', 'psL', 'psLm', 'psD', 'psDm', 'psN', 'psF', 'psB', 'psNo'].map((id) => [id, { value: '', checked: true }]));
