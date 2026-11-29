@@ -131,6 +131,35 @@ test('planner learns estimate accuracy and suggests meaningful adjustments', () 
   ]) }, { n: 2, est: 60, act: 60, ratio: 1, onTime: 1 });
 });
 
+test('plan keeps day state, reservations and scaled work in sync', () => {
+  const B = loadTaskApp(), today = B.time.today();
+  const { task: deep } = B.tasks.add({ title: 'Đọc tài liệu', date: today, est: 60, priority: 'u', load: 'deep' });
+  const { task: light } = B.tasks.add({ title: 'Trả lời email', date: today, est: 30, priority: 'i', load: 'light' });
+
+  const day = B.plan.dayState(today);
+  assert.equal(B.plan.dayState(today), day);
+  assert.deepEqual(Array.from(B.plan.units(today), (unit) => unit.key), [deep.id, light.id]);
+  B.plan.addBusy(today, { title: 'Hẹn', s: 12 * 60, e: 11 * 60 });
+  assert.equal(B.plan.dayState(today).busy[0].e, 12 * 60 + 10);
+  B.plan.reorder(today, [light.id, deep.id]);
+  assert.equal(B.plan.get(today).manual, true);
+  B.plan.autoOrder(today);
+  B.plan.removeBusy(today, B.plan.dayState(today).busy[0].id);
+  assert.equal(B.plan.dayState(today).busy.length, 0);
+
+  const tired = B.plan.propose('tired');
+  assert.equal(tired.o.shrink[deep.id], 30);
+  assert.ok(tired.changes.some((change) => change.taskId === deep.id && change.action === 'shrink'));
+  B.plan.apply(tired);
+  assert.ok(B.S.tasks.some((item) => item.parentId === deep.id));
+  B.plan.setEst(light.id, 17);
+  assert.equal(light.est, 15);
+  B.plan.moveTomorrow(light.id, true);
+  assert.equal(light.planned, true);
+  B.plan.skipToday(light.id, false);
+  assert.equal(light.skipped, null);
+});
+
 test('noon review collects morning tasks, time spent and relevant insights', () => {
   const { B } = loadPlan();
   const noon = Date.parse('2026-11-28T12:00:00');
