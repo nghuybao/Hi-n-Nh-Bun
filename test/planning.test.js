@@ -481,6 +481,7 @@ test('YouTube parser accepts supported URL formats and rejects invalid identifie
 
 test('focus panel renders setup, session history and break states', () => {
   const B = loadTaskApp();
+  B.util.$ = () => null;
   loadPureModule('js/art.js', B);
   loadPureModule('js/focusui.js', B, { document: { getElementById: () => null } });
   let renders = 0;
@@ -511,6 +512,25 @@ test('focus panel renders setup, session history and break states', () => {
   B.focusui.onInput({ type: 'change', target: { id: 'fTask', value: 'task-1:step-1' } });
   assert.equal(B.focusui.state.pick, 'task-1:step-1');
   assert.equal(renders, 3);
+
+  const starts = [], resumed = [];
+  B.focus.start = (...args) => starts.push(args);
+  B.focus.cancel = () => { B.cancelled = true; };
+  B.planui = { startBlock: (...args) => resumed.push(args) };
+  B.tasks.get = (id) => id === 'task-1' ? { id, done: false } : null;
+  assert.equal(click('[data-fx]', { fx: 'start' }), true);
+  assert.deepEqual(starts[0], [25, null, null]);
+  assert.equal(click('[data-fx]', { fx: 'break' }), true);
+  assert.deepEqual(starts[1], [5, null, null, 'break']);
+  B.store.saveNow = () => { B.savedNow = true; };
+  B.S.focus = { minutes: 25, endAt: 1000, taskId: 'task-1', stepId: 'step-1' };
+  click('[data-fx]', { fx: 'plus5' });
+  assert.equal(B.S.focus.minutes, 30);
+  assert.equal(B.S.focus.endAt, 301000);
+  assert.equal(B.savedNow, true);
+  click('[data-fx]', { fx: 'skipbreak' });
+  assert.equal(B.cancelled, true);
+  assert.deepEqual(resumed[0], [{ id: 'task-1', done: false }, 'step-1']);
 });
 
 test('photo placement clamps stored positions and derives frame dimensions', () => {
