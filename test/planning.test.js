@@ -1930,6 +1930,80 @@ test('world status refreshes weight, health badge and one-time care reminder', (
   assert.match(nodes['#weightChip'].innerHTML, /1,75 kg/);
 });
 
+test('shop covers food details, rename, adoption and insufficient funds', () => {
+  const messages = [], renamed = [], adopted = [], draws = [];
+  const B = loadPureModule('js/worldui.js', {
+    util: { $: () => null, $$: () => [], esc: (value) => String(value).replaceAll('&', '&amp;'), clamp: (n, min, max) => Math.max(min, Math.min(max, n)) },
+    S: { coins: 0, day: { freeMeal: true, freeWater: true }, bun: { weight: 1 }, pets: [{ kind: 'cat', id: 'cat-1', name: 'Mướp', bond: 3 }] },
+    FOODS: [
+      { id: 'meal', kind: 'food', name: 'Bữa', desc: 'No', price: 4, hunger: 25, thirst: 10, joy: 5, q: 1.2 },
+      { id: 'snack', kind: 'food', name: 'Bánh', desc: 'Ngon', price: 2, treat: true, q: 0.95 },
+      { id: 'water', kind: 'drink', name: 'Nước', desc: 'Mát', price: 1, thirst: 20 },
+    ],
+    FRIENDS: [{ kind: 'cat', name: 'Mướp', price: 10, trait: 'Hiền', desc: 'Bạn mèo' }, { kind: 'bird', name: 'Chim', price: 12, trait: 'Vui', desc: 'Bạn chim' }],
+    pantry: { count: () => 0, price: (_id, count) => count * 3, buy: () => ({ ok: false, need: 7 }) },
+    pets: { list: () => [], bondName: () => 'Thân quen', rename: (...args) => renamed.push(args), adopt: (kind) => { adopted.push(kind); return { ok: false, need: 9 }; } },
+    friends: { thumb: () => '<svg/>' },
+    ui: { toast: (message) => messages.push(message) },
+    food: () => ({ name: 'Bánh' }), friendDef: (kind) => B.FRIENDS.find((friend) => friend.kind === kind),
+    icon: () => '',
+  });
+
+  const pantry = B.worldui.shopTab('pantry');
+  assert.match(pantry, /No \+25 · Khát \+10 · Vui \+5 · Dinh dưỡng cao/);
+  assert.match(pantry, /Đồ uống/);
+  assert.match(pantry, /Ăn vặt/);
+  const friends = B.worldui.shopTab('friends');
+  assert.match(friends, /data-petname="cat-1"/);
+  assert.match(friends, /data-adopt="bird"/);
+  assert.equal(B.worldui.shopChange({ target: { dataset: { petname: 'cat-1' }, value: '  Mướp mới  ' } }), true);
+  assert.deepEqual(renamed, [['cat-1', '  Mướp mới  ']]);
+  assert.equal(B.worldui.shopChange({ target: { dataset: {}, value: 'x' } }), false);
+
+  const click = (selector, dataset) => B.worldui.shopClick({ target: { closest: (match) => match === selector ? { dataset } : null } }, () => draws.push('draw'));
+  assert.equal(click('[data-buyfood]', { buyfood: 'snack', n: '5' }), true);
+  assert.equal(click('[data-adopt]', { adopt: 'bird' }), true);
+  assert.deepEqual(adopted, ['bird']);
+  assert.equal(B.worldui.shopClick({ target: { closest: () => null } }, () => {}), false);
+  assert.equal(draws.length, 1);
+  assert.equal(messages.length, 2);
+  assert.match(messages[0], /Còn thiếu 7 xu/);
+  assert.match(messages[1], /Còn thiếu 9 xu/);
+});
+
+test('health journal validates vaccines and handles cancellation while Bun is away', () => {
+  const handlers = {}, messages = [], added = [], removed = [];
+  const modal = { html: '', render(html) { this.html = html; }, body: { addEventListener(type, handler) { handlers[type] = handler; } } };
+  let formValues = { kind: 'vaccine', name: '   ', date: '2026-12-01', repeat: '0', cost: '', note: '' }, focus = 0;
+  const B = loadPureModule('js/worldui.js', {
+    util: { $: () => null, $$: () => [], esc: String, clamp: (n, min, max) => Math.max(min, Math.min(max, n)), fmtDate: String, fmtDateTime: String },
+    S: { bun: { name: 'Bun', weight: 1.3, bcs: 4, diet: 0.95, stress: 40, away: true, wlog: [{ w: 1 }] }, day: { walks: 0, treats: 1 }, ledger: [] },
+    HEALTH_KINDS: { vaccine: { label: 'Tiêm phòng', cost: 60, icon: 'shield' }, groom: { label: 'Chải lông', cost: 0, icon: 'brush' } }, VACCINE_NAMES: ['Vắc-xin lõi'],
+    healthcare: { list: () => [{ id: 'done-1', kind: 'groom', name: 'Cắt móng', date: '2026-11-20', status: 'done', doneAt: 1, cost: 0 }, { id: 'plan-1', kind: 'vaccine', name: 'Tiêm nhắc', date: '2026-11-20', status: 'planned', overdue: true, repeat: 12, note: 'Phòng khám', cost: 60 }], done: () => ({ ok: true }), add: (item) => added.push(item), remove: (id) => removed.push(id), due: () => [] },
+    nutri: { condition: () => ({ label: 'Cân đối', tip: 'Ổn' }), health: () => 90 },
+    time: { today: () => '2026-11-29' }, now: () => 0, icon: () => '', bun: { say: () => messages.push('say') },
+    ui: { modal: () => modal, toast: (message) => messages.push(message), state: { modals: [] } },
+  }, { FormData: class { get(key) { return formValues[key]; } } });
+
+  B.worldui.openHealth('body');
+  handlers.click({ target: { closest: (selector) => selector === '[data-htab]' ? { dataset: { htab: 'care' } } : null } });
+  assert.match(modal.html, /đã quá ngày/);
+  assert.match(modal.html, /nhắc lại sau 12 tháng/);
+  assert.match(modal.html, /Phòng khám/);
+  assert.match(modal.html, /Đã làm/);
+  handlers.click({ target: { closest: (selector) => selector === '[data-hadd]' ? {} : null } });
+  const form = { matches: () => true, querySelector: () => ({ focus() { focus++; } }) };
+  handlers.submit({ target: form, preventDefault() {} });
+  assert.equal(focus, 1);
+  handlers.click({ target: { closest: (selector) => selector === '[data-hcancel]' ? {} : null } });
+  assert.doesNotMatch(modal.html, /data-hform/);
+  handlers.click({ target: { closest: (selector) => selector === '[data-hdone]' ? { dataset: { hdone: 'plan-1' } } : null } });
+  assert.ok(messages.includes('Đã ghi vào sổ sức khỏe.'));
+  assert.equal(messages.includes('say'), false);
+  handlers.click({ target: { closest: (selector) => selector === '[data-hdel]' ? { dataset: { hdel: 'plan-1' } } : null } });
+  assert.deepEqual(removed, ['plan-1']);
+});
+
 test('HUD and action buttons reflect Bun stats and active focus state', () => {
   const coinClasses = [];
   const nodes = Object.fromEntries(['#btnProfile', '#stats', '#chipCoins', '#chipStreak', '#skyChip', '#actions', '#btnShop', '#btnJournal', '#btnSettings'].map((id) => [id, { innerHTML: '', classList: { add: (...args) => coinClasses.push(['add', ...args]), remove: (...args) => coinClasses.push(['remove', ...args]) }, getBoundingClientRect() {} }]));
