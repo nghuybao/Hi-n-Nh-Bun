@@ -416,6 +416,20 @@ test('photo placement clamps stored positions and derives frame dimensions', () 
   assert.match(svg, /<text/);
 });
 
+test('photo library handles empty imports, missing photos and capacity limits', async () => {
+  const photos = Array.from({ length: 24 }, (_, index) => ({ id: `photo-${index}` }));
+  const B = loadPureModule('js/photos.js', { util: { clamp: (n, min, max) => Math.max(min, Math.min(max, n)), esc: String }, S: { photos }, scene: { build: () => {} }, store: { save: () => true } });
+
+  await B.photos.init();
+  await assert.rejects(B.photos.add({}), /24 ảnh/);
+  await assert.rejects(B.photos.replace('missing', {}), /Không tìm thấy ảnh/);
+  await B.photos.importAll([{ id: 'bad', data: 'not-a-data-url' }]);
+  B.S.photos = [];
+  assert.deepEqual([...(await B.photos.exportAll())], []);
+  await B.photos.remove('missing');
+  assert.equal(B.S.photos.length, 0);
+});
+
 test('illustration helpers return SVG for Bun, furniture and room thumbnails', () => {
   const B = loadPureModule('js/data.js', {});
   loadPureModule('js/art.js', B);
