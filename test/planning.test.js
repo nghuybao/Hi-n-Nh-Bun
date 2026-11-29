@@ -1397,6 +1397,7 @@ test('application boot initializes modules, ticks state and binds core events', 
 test('Bun binds to the room, speaks, responds to petting and settles for the night', () => {
   const timers = [], sounds = [], events = {};
   let animationFrame;
+  let hour = 23;
   const classes = new Set();
   const flip = { style: {} }, inner = { style: { setProperty() {} }, classList: { add() {}, remove() {} }, getBoundingClientRect() {} };
   const fx = { innerHTML: '', inserted: [], firstElementChild: { setAttribute() {} }, lastElementChild: { remove() {} }, insertAdjacentHTML(_where, html) { this.inserted.push(html); } };
@@ -1409,17 +1410,19 @@ test('Bun binds to the room, speaks, responds to petting and settles for the nig
   const B = loadPureModule('js/bun.js', {
     util: { clamp: (v, min, max) => Math.max(min, Math.min(max, v)), rand: (min, max) => (min + max) / 2, pick: (items) => items[0], esc: String },
     art: { starPts: () => '' },
-    S: { bun: { away: false, asleep: false, stats: { hunger: 80, thirst: 80, energy: 80 }, outfit: {} }, day: { eveningDone: false }, habit: { hours: [] } },
+    S: { bun: { away: false, asleep: false, stats: { hunger: 80, thirst: 80, energy: 80, joy: 80 }, counters: { pet: 30, play: 10 }, outfit: {} }, house: { owned: [] }, day: { eveningDone: false, habitSaid: false }, habit: { hours: [] } },
     scene: {
       layout: () => ({ floor: { x1: 100, x2: 900, y1: 600, y2: 760 }, win: { x1: 100, x2: 200, top: 100, bot: 200 }, door: { x: 400, w: 100, top: 400 }, lvl: 1 }), placeBun() {}, fromScreen: (x, y) => ({ x, y }),
       toScreen: () => ({ x: 200, y: 120 }), spots: () => ({ bed: { x: 300, y: 700 }, front: { x: 800, y: 700 }, food: { x: 400, y: 700 }, water: { x: 500, y: 700 }, door: { x: 450, y: 700 }, rug: { x: 600, y: 700 }, window: { x: 150, y: 700 }, desk: { x: 700, y: 700 } }),
+      weather: () => 'clear', light: () => ({ fireOn: false }),
     },
-    mood: () => 'happy', time: { hour: () => 23 }, careActions: { pet: () => { B.petted = true; } },
-    friends: { pet: (id) => { events.friendId = id; } }, pets: { openMenu: (id) => { events.menuId = id; } },
+    mood: () => 'happy', time: { hour: () => hour }, careActions: { pet: () => { B.petted = true; } },
+    friends: { pet: (id) => { events.friendId = id; }, nearest: () => null }, pets: { openMenu: (id) => { events.menuId = id; } },
     audio: { play: (name) => sounds.push(name) }, LINES: { pet: ['Gâu!'], goodnight: ['Ngủ ngon nha.'], taskDone: ['Giỏi lắm!'], taskBig: ['Đỉnh quá!'], allDone: ['Xong hết rồi!'], morning: ['Chào buổi sáng!'], focusStart: ['Bắt đầu nhé!'], focusEnd: ['Tập trung tốt lắm!'] },
     on: (name, fn) => { events[name] = fn; }, emit() {},
   }, {
     document: { documentElement: { classList: { contains: () => false } }, getElementById: (id) => ({ bun, bubble, svgActors: actors }[id]) },
+    Math: Object.assign(Object.create(Math), { random: () => 0.99 }),
     performance: { now: () => 1000 }, requestAnimationFrame: (fn) => { animationFrame = fn; return 1; }, setInterval: () => 1,
     setTimeout: (fn) => { timers.push(fn); return timers.length; },
   });
@@ -1486,4 +1489,19 @@ test('Bun binds to the room, speaks, responds to petting and settles for the nig
   const blockedTarget = B.bun.state.target;
   clickScene(350, 700);
   assert.equal(B.bun.state.target, blockedTarget);
+
+  B.room.state.on = false;
+  B.bun.state.target = null;
+  hour = 12;
+  const direction = B.bun.state.dir;
+  B.bun.nudge();
+  animationFrame(2000);
+  assert.equal(B.bun.state.busy, true);
+  assert.notEqual(B.bun.state.dir, direction);
+  B.bun.goodnight();
+  B.S.habit.hours = Array(24).fill(0); B.S.habit.hours[12] = 3; B.S.habit.hours[8] = 3;
+  B.bun.nudge();
+  animationFrame(2200);
+  assert.equal(B.S.day.habitSaid, true);
+  assert.equal(B.bun.state.target.x, 700);
 });
