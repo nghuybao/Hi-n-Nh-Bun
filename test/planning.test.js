@@ -412,6 +412,8 @@ test('focus panel renders setup, session history and break states', () => {
   const B = loadTaskApp();
   loadPureModule('js/art.js', B);
   loadPureModule('js/focusui.js', B, { document: { getElementById: () => null } });
+  let renders = 0;
+  B.ui = { renderTabs: () => { renders++; }, toast() {}, state: { tab: 'focus' } };
   B.plan.get = () => ({ blocks: [] });
   B.S.music = { favs: [], last: '', vol: 60, ambVol: 40 };
   B.S.sessions = [];
@@ -426,6 +428,18 @@ test('focus panel renders setup, session history and break states', () => {
   B.focusui.render(panel);
   assert.match(panel.innerHTML, /Đang nghỉ giữa giờ/);
   assert.match(panel.innerHTML, /data-fx="skipbreak"/);
+
+  const click = (selector, dataset = {}) => B.focusui.onClick({ target: { closest: (match) => match === selector ? { dataset } : null } });
+  assert.equal(click('[data-flen]', { flen: '45' }), true);
+  assert.equal(B.focusui.state.len, 45);
+  assert.equal(click('[data-rhythm]', { rhythm: '25/5' }), true);
+  assert.equal(B.S.plan.focusLen, 25);
+  assert.equal(B.S.plan.breakLen, 5);
+  B.focusui.onInput({ type: 'change', target: { id: 'fLen', value: '999' } });
+  assert.equal(B.focusui.state.len, 180);
+  B.focusui.onInput({ type: 'change', target: { id: 'fTask', value: 'task-1:step-1' } });
+  assert.equal(B.focusui.state.pick, 'task-1:step-1');
+  assert.equal(renders, 3);
 });
 
 test('photo placement clamps stored positions and derives frame dimensions', () => {
@@ -655,6 +669,28 @@ test('audio settings migrate ambience level and expose channel controls', () => 
   assert.equal(B.audio.tracks()[0].id, 'builtin:rain');
   B.audio.youtube(true);
   assert.equal(B.audio.state.ytPlaying, true);
+});
+
+test('audio library validates imports and removes custom tracks from storage', async () => {
+  const saved = [];
+  const deleted = [];
+  const B = loadPureModule('js/audio.js', {
+    util: { $: () => null, esc: String, uid: () => 'track-1' },
+    S: { audio: { enabled: false, tracks: [], favs: ['user:track-1'], trackId: 'user:track-1', ch: {} } },
+    icon: () => '', idb: { put: async (...args) => saved.push(args), del: async (...args) => deleted.push(args) },
+    store: { save() {} }, now: () => 123,
+  }, { document: {} });
+
+  await assert.rejects(B.audio.importFiles([{ name: 'notes.txt', type: 'text/plain', size: 12 }]), /không phải tệp âm thanh/);
+  await assert.rejects(B.audio.importFiles([{ name: 'long.mp3', type: 'audio/mpeg', size: 61 * 1048576 }]), /lớn hơn 60 MB/);
+  await B.audio.importFiles([{ name: 'mưa nhẹ.MP3', type: '', size: 1024 }]);
+  assert.deepEqual(saved.map(([store, key]) => [store, key]), [['audio', 'user:track-1']]);
+  assert.equal(B.audio.tracks().find((track) => track.id === 'user:track-1').name, 'mưa nhẹ');
+
+  await B.audio.removeTrack('user:track-1');
+  assert.equal(B.audio.cfg().trackId, 'builtin:rain');
+  assert.deepEqual(B.audio.cfg().favs, []);
+  assert.deepEqual(deleted, [['audio', 'user:track-1']]);
 });
 
 test('life menu, shop cards and weight chip show current pet care state', () => {
