@@ -502,6 +502,26 @@ test('day renderer builds task, appointment and overflow rows', () => {
   assert.match(element.innerHTML, /Chưa xếp vừa hôm nay/);
 });
 
+test('day renderer distinguishes completed, skipped and overdue work', () => {
+  const date = '2026-11-28';
+  const late = task({ id: 'late', date, title: 'Việc trễ', deadline: '2026-11-27', carried: 2, spent: 12, shift: 'am' });
+  const done = task({ id: 'done', date, title: 'Việc xong', done: true, shift: 'am', actual: null });
+  const skipped = task({ id: 'skipped', date, title: 'Việc để sau', skipped: date, shift: 'pm' });
+  const B = loadPlanUi({ tasks: [late, done, skipped], blocks: [{ type: 'task', key: 'late', taskId: 'late', s: 540, e: 570, est: 30 }] });
+  B.util.parseKey = (value) => new Date(`${value}T00:00:00`);
+  B.plan.get().overflow.push({ taskId: 'late' });
+  const element = { innerHTML: '' };
+
+  B.planui.renderDay(date, element);
+
+  assert.match(element.innerHTML, /hạn đã qua/);
+  assert.match(element.innerHTML, /đã dời 2 lần/);
+  assert.match(element.innerHTML, /đã làm 12′/);
+  assert.match(element.innerHTML, /Ghi thời gian thực tế/);
+  assert.match(element.innerHTML, /Làm lại hôm nay/);
+  assert.match(element.innerHTML, /0\/3 việc hôm nay/);
+});
+
 test('planning form validates and saves a new task; noon prompt obeys state', () => {
   const B = loadPlanUi();
   let added = null;
