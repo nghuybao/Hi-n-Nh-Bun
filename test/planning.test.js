@@ -305,7 +305,7 @@ function loadPlanUi({ tasks = [], blocks = [], overflow = [], elements = {} } = 
 }
 
 function loadPureModule(source, B = { util: { clamp: (value, min, max) => Math.max(min, Math.min(max, value)), esc: String }, S: { photos: [] } }, globals = {}) {
-  const context = vm.createContext({ window: { B }, URL, ...globals });
+  const context = vm.createContext({ URL, ...globals, window: { B, ...(globals.window || {}) } });
   run(source, context);
   return B;
 }
@@ -693,6 +693,97 @@ test('scene color mixing and seasons stay deterministic; park path stays walkabl
     assert.equal(B.scene.season(), season);
   }
   assert.ok(walkBun.walk.pathY(1500) >= 666 && walkBun.walk.pathY(1500) <= 722);
+});
+
+test('park walk gates unsafe starts and summarizes the walk on return', () => {
+  const timers = [];
+  const overlay = { hidden: false, classList: { add() {}, remove() {} } };
+  const ground = { innerHTML: '' };
+  const body = { classList: { add() {}, remove() {} } };
+  let permission = { ok: false, reason: 'tired' }, hour = 23, walkResult;
+  const spoken = [], modals = [];
+  const nodes = { walkScene: overlay, wkGround: ground };
+  const B = loadPureModule('js/walk.js', {
+    util: { clamp: (v, min, max) => Math.max(min, Math.min(max, v)), esc: (s) => String(s).replaceAll('<', '&lt;').replaceAll('>', '&gt;'), $: (selector) => nodes[selector.slice(1)] },
+    art: { avatar: () => '<svg/>' }, icon: () => '',
+    S: { bun: { stats: { hunger: 70, energy: 70 }, outfit: {} } },
+    careActions: {
+      canWalk: () => permission,
+      walk: (result) => { walkResult = result; return { delta: { joy: 8, energy: -4, stress: -3, thirst: -6 }, recent: false }; },
+    },
+    bun: { say: (text) => spoken.push(text), state: { pose: 'sleep' }, welcome() {} },
+    time: { hour: () => hour }, now: () => 120000,
+    scene: { sky: () => ({ top: '#fff', bot: '#eee', dark: 0 }), weather: () => 'clear', season: () => 'summer', mix: (_a, b) => b },
+    ui: { closePopover() {}, modal: (modal) => modals.push(modal), state: { modals: [] } },
+  }, {
+    document: {
+      documentElement: { classList: { contains: () => false } }, body,
+      getElementById: (id) => ({ walkScene: overlay, wkGround: ground }[id]),
+    },
+    cancelAnimationFrame() {}, setTimeout: (fn) => { timers.push(fn); },
+  });
+
+  B.walk.start();
+  assert.match(spoken.pop(), /mệt quá/);
+  permission = { ok: true, recent: false }; hour = 23;
+  B.walk.start();
+  assert.match(spoken.pop(), /Khuya rồi/);
+
+  Object.assign(B.walk.state, { on: true, x: 2500, dist: 2200, startAt: 60000, spots: ['Khóm <hoa>'] });
+  B.walk.finish('home');
+  assert.equal(B.walk.state.on, false);
+  assert.deepEqual({ ...walkResult }, { frac: (2500 - 300) / (5200 - 420 - 300), spots: 1 });
+  assert.match(modals[0].html, /Khóm &lt;hoa&gt;/);
+  assert.match(modals[0].html, /Bun hơi khát/);
+  assert.equal(timers.length, 1);
+  timers[0]();
+  assert.equal(overlay.hidden, true);
+  assert.equal(ground.innerHTML, '');
+});
+
+test('room scene builds responsive layout and updates weather lighting', () => {
+  const attributes = {};
+  const node = (id) => ({
+    id, innerHTML: '', style: {}, dataset: {}, children: [], classList: { toggle() {} },
+    setAttribute: (key, value) => { attributes[`${id}.${key}`] = value; },
+    appendChild(child) { this.children.push(child); }, append(child) { this.children.push(child); },
+    getBoundingClientRect: () => id === 'scene' ? { width: 1200, height: 800, left: 0, top: 0 } : { width: 0, height: 0 },
+  });
+  const ids = ['scene', 'svgBg', 'svgActors', 'svgMul', 'svgGlow', 'sorted', 'bun', 'bowlFood', 'bowlWater', 'jarStars', 'skyTop', 'skyBot', 'sun', 'moon', 'stars', 'overcast', 'rain', 'clouds', 'amb', 'cuts', 'halos', 'beam', 'patch', 'beamC1', 'beamC2'];
+  const nodes = Object.fromEntries(ids.map((id) => [id, node(id)]));
+  let hour = 12, weather = 'cloudy', now = Date.parse('2026-07-01T12:00:00');
+  const B = loadPureModule('js/scene.js', {
+    util: { clamp: (v, min, max) => Math.max(min, Math.min(max, v)), dateKey: () => '2026-07-01', $: () => null, $$: () => [] },
+    S: {
+      house: { level: 4, pos: { bed: { x: 5000, y: 900 } }, placed: { curtain: 'cur0', bed: 'bed1', lamp: 'lamp1', lights: true, rug: 'rug1', plant: 'plant1' }, stored: [], owned: [], trophies: [] },
+      bun: { outfit: {}, stats: { hunger: 70, thirst: 20 } }, day: { morningDone: true, eveningDone: true }, generations: [],
+    },
+    time: { visualHour: () => hour, today: () => '2026-07-01', get weatherPreview() { return weather; }, preview: null }, now: () => now,
+    tasks: { stats: () => ({ done: 1 }) }, emit() {}, rest: { activeAt: () => false },
+    art: {
+      CURTAIN: { cur0: { a: '#fff', b: '#ddd' } }, rug: () => '<svg/>', bed: () => ({ back: '', front: '' }),
+      lamp: () => '', plant: () => '', bun: () => '', lights: () => '', bowl: (_kind, level) => `bowl-${level}`, starPts: () => '',
+    },
+  }, { document: { getElementById: (id) => nodes[id] }, window: { matchMedia: () => ({ matches: false }) } });
+
+  B.scene.build();
+  assert.ok(B.scene.layout().W >= 940);
+  assert.equal(B.scene.layout().bed.cx, B.scene.layout().W - 40);
+  assert.equal(B.scene.layout().bed.cy, 790);
+  assert.equal(nodes.bowlFood.innerHTML, 'bowl-2');
+  assert.equal(nodes.bowlWater.innerHTML, 'bowl-0');
+  assert.equal(B.scene.light().wx, 'cloudy');
+  assert.equal(attributes['overcast.opacity'], 0.22);
+  assert.equal(attributes['beam.opacity'], '0.057');
+
+  hour = 20; weather = 'rain'; now = Date.parse('2026-07-01T20:00:00');
+  const dark = B.scene.updateLight();
+  assert.equal(dark.lightsOff, true);
+  assert.equal(dark.fireOn, true);
+  assert.equal(nodes.rain.style.display, '');
+  assert.match(nodes.cuts.innerHTML, /flick/);
+  assert.match(nodes.cuts.innerHTML, /r="110"/);
+  assert.deepEqual({ ...B.scene.spots().bed }, { x: B.scene.layout().W - 40, y: 790 });
 });
 
 test('friend illustrations render every species and escape unknown kinds safely', () => {
