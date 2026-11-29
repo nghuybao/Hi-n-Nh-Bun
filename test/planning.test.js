@@ -378,6 +378,25 @@ function loadPureModule(source, B = { util: { clamp: (value, min, max) => Math.m
   return B;
 }
 
+function uiModalDom() {
+  const dialogs = [], created = [];
+  const document = {
+    activeElement: null, contains: () => false,
+    createElement: () => {
+      const body = { innerHTML: '', handlers: {}, addEventListener(name, handler) { this.handlers[name] = handler; } };
+      const element = {
+        className: '', innerHTML: '', classList: { add() {} }, querySelector: () => body,
+        addEventListener() {}, remove() {},
+      };
+      created.push({ body, element });
+      return element;
+    },
+  };
+  const modalRoot = { appendChild(element) { dialogs.push(created.find((entry) => entry.element === element)); } };
+  const toasts = { appendChild() {} };
+  return { dialogs, document, modalRoot, toasts };
+}
+
 test('day renderer shows summary, late notice and today controls', () => {
   const B = loadPlanUi();
   const element = { innerHTML: '' };
@@ -1503,6 +1522,136 @@ test('modal restores focus on close and prevents backdrop dismissal when locked'
   wrappers[1].events.click({ target: wrappers[1].wrapper });
   assert.equal(locked.closed, false);
   assert.equal(B.ui.state.modals.length, 1);
+});
+
+test('settings update care mode, rest, previews and motion preference', () => {
+  const handlers = {}, wrappers = [], calls = [], nodes = {};
+  const fields = {
+    '#restDays': { value: '3' }, '#hourLbl': { textContent: '' }, '#importFile': { click() { calls.push('import'); } },
+  };
+  for (const selector of ['#btnProfile', '#stats', '#chipCoins', '#chipStreak', '#skyChip']) {
+    nodes[selector] = { innerHTML: '', classList: { add() {}, remove() {} }, getBoundingClientRect() {} };
+  }
+  const toasts = { appendChild() {} }, modalRoot = { appendChild() {} };
+  const document = {
+    activeElement: null, contains: () => false,
+    createElement: () => {
+      const body = { innerHTML: '', addEventListener: (name, handler) => { handlers[name] = handler; } };
+      const wrapper = {
+        className: '', innerHTML: '', classList: { add() {} }, querySelector: () => body,
+        addEventListener() {}, remove() {},
+      };
+      wrappers.push({ wrapper, body });
+      return wrapper;
+    },
+  };
+  let resting = false;
+  const B = loadPureModule('js/ui.js', {
+    util: { $: (selector) => nodes[selector] || fields[selector] || (selector === '#modalRoot' ? modalRoot : selector === '#toasts' ? toasts : null), $$: () => [], esc: String, fmtDateTime: String },
+    art: { avatar: () => '<svg/>' },
+    S: { settings: { difficulty: 'normal', rest: { on: false, until: null }, reduceMotion: false }, lastCareAt: -1e9, bun: { name: 'Bun', gen: 1, outfit: {}, bondXp: 0, stats: { hunger: 80, thirst: 80, joy: 80, energy: 80 } }, coins: 10 },
+    DIFF: { easy: { label: 'Nhẹ nhàng', desc: 'Chậm rãi', limitH: 48 }, normal: { label: 'Vừa phải', desc: 'Cân bằng', limitH: 24 } },
+    bond: () => ({ name: 'Thân quen' }), tasks: { liveStreak: () => 0 }, icon: (name) => `<i>${name}</i>`,
+    time: { preview: null, weatherPreview: null, hour: () => 9, visualHour: () => 9, today: () => '2026-11-29' },
+    scene: { weather: () => 'clear', updateLight: () => calls.push('light'), build: () => calls.push('build') },
+    rest: { activeAt: () => resting, set: (value, days) => { resting = value; calls.push(['rest', value, days]); } },
+    now: () => 1000, store: { save: () => calls.push('save') }, emit: () => calls.push('change'),
+    bun: { sayCat: () => calls.push('say') }, applyMotion: () => calls.push('motion'),
+  }, { document, setTimeout() {} });
+
+  B.ui.openSettings();
+  const body = wrappers[0].body;
+  assert.match(body.innerHTML, /Sao lưu dữ liệu/);
+  const click = (selector, dataset = {}) => handlers.click({ target: { closest: (match) => match === selector ? { dataset } : null } });
+  click('[data-diff]', { diff: 'easy' });
+  assert.equal(B.S.settings.difficulty, 'easy');
+  assert.equal(B.S.lastCareAt, 1000 - 24 * 3600000);
+  click('[data-rest]', { rest: 'on' });
+  assert.ok(calls.some((call) => Array.isArray(call) && call[0] === 'rest' && call[1] && call[2] === 3));
+  click('[data-rest]', { rest: 'off' });
+  assert.ok(calls.some((call) => Array.isArray(call) && call[0] === 'rest' && !call[1]));
+  click('[data-import]');
+  assert.ok(calls.includes('import'));
+
+  handlers.input({ target: { id: 'hourPrev', value: '16.5' } });
+  assert.equal(B.time.preview, 16.5);
+  assert.match(fields['#hourLbl'].textContent, /16:30/);
+  handlers.change({ target: { id: 'wxPrev', value: 'rain' } });
+  assert.equal(B.time.weatherPreview, 'rain');
+  handlers.change({ target: { id: 'reduceMotion', checked: true } });
+  assert.equal(B.S.settings.reduceMotion, true);
+  click('[data-realtime]');
+  assert.equal(B.time.preview, null);
+  assert.equal(B.time.weatherPreview, null);
+  assert.ok(calls.includes('light') && calls.includes('motion') && calls.includes('build'));
+});
+
+test('morning ritual and welcome intro record actions and preserve task context', () => {
+  const dom = uiModalDom(), calls = [];
+  const items = Array.from({ length: 5 }, (_, index) => ({ title: `Việc ${index + 1}` }));
+  const B = loadPureModule('js/ui.js', {
+    util: {
+      $: (selector) => selector === '#modalRoot' ? dom.modalRoot : selector === '#toasts' ? dom.toasts : null, $$: () => [], esc: String,
+      addDays: (_key, days) => `2026-11-${String(29 + days).padStart(2, '0')}`,
+      fmtDate: String, parseKey: (key) => new Date(`${key}T00:00:00`),
+    },
+    art: { avatar: () => '<svg/>' }, icon: (name) => `<i>${name}</i>`,
+    S: { bun: { name: 'Bun', outfit: {} }, day: { morningDone: false }, history: { '2026-11-28': { total: 2, done: 1 } } },
+    time: { today: () => '2026-11-29' }, tasks: { list: () => items, morningRitual: () => { calls.push('morning'); return true; } },
+    scene: { updateLight: () => calls.push('light') }, bun: { morning: () => calls.push('greet'), sayCat: (...args) => calls.push(args) },
+    mem: { add: (memory) => calls.push(memory) }, store: { save: () => calls.push('save') },
+  }, { document: dom.document, setTimeout() {} });
+
+  B.ui.openMorning();
+  assert.match(dom.dialogs[0].body.innerHTML, /Hôm qua bạn xong 1\/2 việc/);
+  assert.match(dom.dialogs[0].body.innerHTML, /và 1 việc nữa/);
+  dom.dialogs[0].body.handlers.click({ target: { closest: (selector) => selector === '[data-open]' ? {} : null } });
+  assert.ok(calls.includes('morning') && calls.includes('light') && calls.includes('greet'));
+
+  B.ui.openIntro();
+  assert.match(dom.dialogs[1].body.innerHTML, /Đây là Bun/);
+  dom.dialogs[1].body.handlers.click({ target: { closest: (selector) => selector === '[data-go]' ? {} : null } });
+  assert.equal(B.S.seenIntro, true);
+  assert.ok(calls.includes('save'));
+  assert.ok(calls.some((call) => Array.isArray(call) && call[0] === 'day' && call[1] === 4500));
+  assert.ok(calls.some((call) => call && call.key === 'first_day'));
+});
+
+test('daily summary and surprise rewards respond to available actions', () => {
+  const dom = uiModalDom(), calls = [];
+  let now = 20_000_000;
+  const B = loadPureModule('js/ui.js', {
+    util: {
+      $: (selector) => selector === '#modalRoot' ? dom.modalRoot : selector === '#toasts' ? dom.toasts : null,
+      $$: () => [], esc: String, pick: (items) => items[0], rand: () => 8,
+    },
+    icon: (name) => `<i>${name}</i>`, S: { day: { eveningDone: false }, bun: { away: false, state: { pose: 'sit', busy: false } }, focus: null, lastSurprise: 0, treasures: [] },
+    tasks: {
+      summary: () => ({ rate: 0.75, done: 3, total: 4, am: [1, 2], pm: [2, 2], coins: 8 }),
+      suggestions: () => ['Bắt đầu bằng một việc nhỏ.'], eveningRitual: () => { calls.push('evening'); return true; },
+    },
+    time: { hour: () => 20, today: () => '2026-11-29' },
+    scene: { updateLight: () => calls.push('light') }, bun: { state: { pose: 'sit', busy: false }, goodnight: () => calls.push('goodnight'), gift: () => calls.push('gift') },
+    TREASURES: [{ id: 'shell', name: 'Vỏ sò', text: 'Một món quà nhỏ.' }],
+    mem: { add: (memory) => calls.push(memory) }, store: { save: () => calls.push('save') }, emit: () => calls.push('change'),
+    ach: { check: () => calls.push('achievement') }, earn: (coins) => calls.push(['coins', coins]),
+    now: () => now,
+  }, { document: dom.document, setTimeout() {}, Math: Object.assign(Object.create(Math), { random: () => 0.2 }) });
+
+  B.ui.openSummary();
+  assert.match(dom.dialogs[0].body.innerHTML, /--p:75/);
+  assert.match(dom.dialogs[0].body.innerHTML, /Tắt đèn, chúc Bun ngủ ngon/);
+  dom.dialogs[0].body.handlers.click({ target: { closest: (selector) => selector === '[data-night]' ? {} : null } });
+  assert.ok(calls.includes('evening') && calls.includes('light') && calls.includes('goodnight'));
+
+  assert.equal(B.ui.surprise(), true);
+  assert.deepEqual(B.S.treasures, ['shell']);
+  assert.ok(calls.some((call) => call && call.title === 'Kho báu: Vỏ sò'));
+  now += 4 * 3600000 + 1;
+  assert.equal(B.ui.surprise(), true);
+  assert.ok(calls.some((call) => Array.isArray(call) && call[0] === 'coins' && call[1] === 8));
+  assert.equal(B.ui.state.modals.length, 0);
+  assert.equal(B.ui.surprise(), false);
 });
 
 test('application boot initializes modules, ticks state and binds core events', () => {
