@@ -56,11 +56,11 @@
     if (Math.abs(a.y - a.placedY) > 2) { a.placedY = a.y; a.el.dataset.y = Math.round(a.y); B.scene.sortAll(); }
   }
   function setPose(a, p) { a.pose = p; if (a.el) a.el.dataset.pose = p; }
-  function goTo(a, x, y, then, fast) {
+  function goTo(a, x, y, onArrival, fast) {
     const f = Lay().floor;
     a.sill = false;
     a.target = { x: U.clamp(x, f.x1 - 20, f.x2 + 20), y: U.clamp(y, f.y1, f.y2) };
-    a.then = then || null; a.fast = !!fast;
+    a.onArrival = onArrival || null; a.fast = !!fast;
     setPose(a, 'up');
     a.el.classList.add('moving');
   }
@@ -73,26 +73,26 @@
       a.dir = 1; apply(a); a.el.classList.add('eating');
       if (B.audio) B.audio.play(what === 'food' ? 'eat' : 'drink', { src: 'pet' });
       a.until = pnow() + 3200;
-      setTimeout(() => { if (a.el) a.el.classList.remove('eating'); B.pets.consume(a.pet, what); fx(a); }, reduce() ? 600 : 3000);
+      setTimeout(() => { if (a.el) { a.el.classList.remove('eating'); } B.pets.consume(a.pet, what); fx(a); }, reduce() ? 600 : 3000);
     });
   }
   // Chơi với đồ chơi riêng: chạy tới, nhảy nhót quanh nó
   function playOwn(a) {
     const toy = B.pets.objects(Lay()).find((o) => o.pet === a.pet && o.it.role === 'toy');
     if (!toy) return;
-    goTo(a, toy.x - 40, toy.y + 4, () => { a.dir = 1; apply(a); fx(a); fx(a, B.friendDef(a.kind).sound); snd(a); let n = 0; const hop = () => { if (n++ > 2 || !a.el) { a.until = pnow() + 5000; return; } a.el.classList.add('hop'); setTimeout(() => { if (a.el) a.el.classList.remove('hop'); setTimeout(hop, 160); }, 380); }; hop(); }, true);
+    goTo(a, toy.x - 40, toy.y + 4, () => { a.dir = 1; apply(a); fx(a); fx(a, B.friendDef(a.kind).sound); snd(a); let n = 0; const hop = () => { if (n++ > 2 || !a.el) { a.until = pnow() + 5000; return; } a.el.classList.add('hop'); setTimeout(() => { if (a.el) { a.el.classList.remove('hop'); } setTimeout(hop, 160); }, 380); }; hop(); }, true);
   }
   function fx(a, text) {
     if (!a.el) return;
     const g = a.el.querySelector('.f-fx');
     g.insertAdjacentHTML('beforeend', text ? `<g transform="translate(0,-92)"><text class="fx-say" text-anchor="middle">${U.esc(text)}</text></g>` : `<g transform="translate(${U.rand(-14, 14).toFixed(0)},-80)"><path class="fx-heart" d="M0,7 C-12,-3 -7,-12 0,-6 C7,-12 12,-3 0,7Z"/></g>`);
     const n = g.lastElementChild;
-    setTimeout(() => n && n.remove(), 1700);
+    setTimeout(() => n?.remove(), 1700);
   }
   function restSpot(a, i) {
     const sp = B.scene.spots(), L = Lay();
     // Mỗi bạn ngủ ở giường riêng của mình; mèo thỉnh thoảng thích bệ cửa sổ hơn
-    const own = B.pets && B.pets.spotOf ? B.pets.spotOf(a.pet, 'bed') : null;
+    const own = B.pets?.spotOf ? B.pets.spotOf(a.pet, 'bed') : null;
     if (a.kind === 'cat' && Math.random() < (own ? 0.35 : 0.6)) return { sill: true, x: L.win.cx - L.win.w * 0.2, y: L.win.bot + 14 };
     if (own) return { x: own.x, y: own.y + 4 };
     if (a.kind === 'hedgehog') return L.lvl >= 4 && B.scene.light().fireOn ? { x: sp.fire.x + 90, y: sp.fire.y + 8 } : { x: sp.bed.x - 170, y: sp.bed.y + 40 };
@@ -115,32 +115,64 @@
   function decide(a, i) {
     // Đói hay khát thì tự tìm tới bát riêng của mình
     const P = a.pet, S0 = B.S;
-    if (P && !S0.bun.away && P.hunger < 40 && (P.bowlFood || 0) > 0 && B.pets.spotOf(P, 'food')) return eat(a, 'food');
-    if (P && !S0.bun.away && P.thirst < 40 && (P.bowlWater || 0) > 0 && B.pets.spotOf(P, 'water')) return eat(a, 'water');
-    if (P && (P.hunger < 25 || P.thirst < 25) && pnow() > (a.askUntil || 0)) { a.askUntil = pnow() + 120000; const sp = B.pets.spotOf(P, P.hunger < 25 ? 'food' : 'water'); if (sp) { goTo(a, sp.x - 50, sp.y + 6, () => { fx(a, B.friendDef(a.kind).sound); snd(a); a.until = pnow() + 8000; }); return; } }
-    const f = Lay().floor, bs = B.bun.state, S = B.S;
-    if (S.bun.away) { a.until = pnow() + 8000; return; }
-    const h = B.time.hour(), night = h >= 22.5 || h < 6 || bs.pose === 'sleep';
-    if (night) { if (a.pose === 'sleep') { a.until = pnow() + 20000; return; } return settle(a, restSpot(a, i), true); }
-    const r = Math.random();
-    if (r < 0.28 && !S.focus) return meet(a);
-    if (r < 0.58) return goTo(a, U.rand(f.x1, f.x2), U.rand(f.y1 + 10, f.y2), () => { a.until = pnow() + U.rand(2000, 6000); });
-    if (r < 0.8) return settle(a, restSpot(a, i), Math.random() < 0.5);
-    setPose(a, 'up'); a.until = pnow() + U.rand(5000, 11000);
+    if (feedIfNeeded(a, P, S0)) return;
+    if (askForFood(a, P)) return;
+    wanderFriend(a, i, Lay().floor, B.S);
+  }
+  function wanderFriend(actor, index, floor, S) {
+    if (S.bun.away) { actor.until = pnow() + 8000; return; }
+    const hour = B.time.hour(), sleeping = hour >= 22.5 || hour < 6 || B.bun.state.pose === 'sleep';
+    if (sleeping) { settleAtNight(actor, index); return; }
+    const roll = Math.random();
+    if (roll < 0.28 && !S.focus) { meet(actor); return; }
+    if (roll < 0.58) { goTo(actor, U.rand(floor.x1, floor.x2), U.rand(floor.y1 + 10, floor.y2), () => { actor.until = pnow() + U.rand(2000, 6000); }); return; }
+    if (roll < 0.8) { settle(actor, restSpot(actor, index), Math.random() < 0.5); return; }
+    setPose(actor, 'up'); actor.until = pnow() + U.rand(5000, 11000);
+  }
+  function feedIfNeeded(a, pet, state) {
+    if (!pet || state.bun.away) return false;
+    if (pet.hunger < 40 && (pet.bowlFood || 0) > 0 && B.pets.spotOf(pet, 'food')) { eat(a, 'food'); return true; }
+    if (pet.thirst < 40 && (pet.bowlWater || 0) > 0 && B.pets.spotOf(pet, 'water')) { eat(a, 'water'); return true; }
+    return false;
+  }
+  function askForFood(a, pet) {
+    if (!pet || (pet.hunger >= 25 && pet.thirst >= 25) || pnow() <= (a.askUntil || 0)) return false;
+    a.askUntil = pnow() + 120000;
+    const spot = B.pets.spotOf(pet, pet.hunger < 25 ? 'food' : 'water');
+    if (!spot) return false;
+    goTo(a, spot.x - 50, spot.y + 6, () => { fx(a, B.friendDef(a.kind).sound); snd(a); a.until = pnow() + 8000; });
+    return true;
+  }
+  function settleAtNight(a, i) {
+    if (a.pose === 'sleep') { a.until = pnow() + 20000; return; }
+    settle(a, restSpot(a, i), true);
+  }
+  function advanceActor(actor, time, dt, index) {
+    if (!actor.el?.isConnected) return;
+    if (!actor.target) {
+      if (time > actor.until) { decide(actor, index); }
+      return;
+    }
+    const dx = actor.target.x - actor.x, dy = actor.target.y - actor.y, distance = Math.hypot(dx, dy);
+    const speed = SPEED[actor.kind] * (actor.fast ? 2.6 : 1) * (reduce() ? 5 : 1);
+    if (Math.abs(dx) > 2) actor.dir = dx > 0 ? 1 : -1;
+    if (distance <= speed * dt) return arriveActor(actor);
+    actor.x += (dx / distance) * speed * dt;
+    actor.y += (dy / distance) * speed * dt;
+    apply(actor);
+  }
+  function arriveActor(actor) {
+    actor.x = actor.target.x; actor.y = actor.target.y; actor.target = null;
+    actor.el.classList.remove('moving');
+    const callback = actor.onArrival;
+    actor.onArrival = null;
+    apply(actor);
+    if (callback) callback();
   }
   function frame(t) {
     const dt = Math.min(0.12, (t - last) / 1000);
     last = t;
-    Object.keys(actors).forEach((id, i) => {
-      const a = actors[id];
-      if (!a.el || !a.el.isConnected) return;
-      if (a.target) {
-        const dx = a.target.x - a.x, dy = a.target.y - a.y, d = Math.hypot(dx, dy), sp = SPEED[a.kind] * (a.fast ? 2.6 : 1) * (reduce() ? 5 : 1);
-        if (Math.abs(dx) > 2) a.dir = dx > 0 ? 1 : -1;
-        if (d <= sp * dt) { a.x = a.target.x; a.y = a.target.y; a.target = null; a.el.classList.remove('moving'); const fn = a.then; a.then = null; apply(a); if (fn) fn(); }
-        else { a.x += (dx / d) * sp * dt; a.y += (dy / d) * sp * dt; apply(a); }
-      } else if (t > a.until) decide(a, i);
-    });
+    Object.keys(actors).forEach((id, i) => advanceActor(actors[id], t, dt, i));
     requestAnimationFrame(frame);
   }
   function bind() {
@@ -167,7 +199,7 @@
       B.on('sceneBuilt', bind);
       B.on('pets', () => { B.scene.build(); const a = actors[B.S.pets[B.S.pets.length - 1].id]; if (a) { const d = B.scene.spots().door; a.x = d.x; a.y = d.y; apply(a); meet(a); } });
       // Khi Bun chơi đùa, các bạn cũng chạy theo
-      B.on('bunPlay', () => B.friends.list().forEach((a) => { if (a.kind === 'hedgehog' || a.pose === 'sleep') return; const f = Lay().floor; let n = 0; const run = () => { if (n++ >= 3) { a.until = pnow() + 3000; return; } goTo(a, U.rand(f.x1 + 40, f.x2 - 40), U.rand(f.y1 + 20, f.y2 - 10), run, true); }; run(); }));
+  B.on('bunPlay', () => B.friends.list().forEach((a) => { if (a.kind === 'hedgehog' || a.pose === 'sleep') { return; } const f = Lay().floor; let n = 0; const run = () => { if (n++ >= 3) { a.until = pnow() + 3000; return; } goTo(a, U.rand(f.x1 + 40, f.x2 - 40), U.rand(f.y1 + 20, f.y2 - 10), run, true); }; run(); }));
       if (!started) { started = true; last = pnow(); requestAnimationFrame(frame); }
     },
     pet(id) {

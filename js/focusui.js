@@ -7,6 +7,13 @@
 
   /* ---------- YouTube: kiểm tra đường dẫn ---------- */
   const ID = /^[A-Za-z0-9_-]{11}$/, LIST = /^[A-Za-z0-9_-]{10,64}$/;
+  function videoId(url, host) {
+    if (host === 'youtu.be') return url.pathname.slice(1).split('/')[0];
+    const id = url.searchParams.get('v');
+    if (id) return id;
+    const path = /^\/(embed|shorts|live|v)\/([^/?#]+)/.exec(url.pathname);
+    return path ? path[2] : null;
+  }
   function parseYT(raw) {
     let s = String(raw || '').trim();
     if (!s) return null;
@@ -15,25 +22,26 @@
     let u;
     try { u = new URL(s); } catch (e) { return null; }
     const host = u.hostname.replace(/^(www\.|m\.|music\.)/, '');
-    let v = null, list = u.searchParams.get('list');
-    if (host === 'youtu.be') v = u.pathname.slice(1).split('/')[0];
-    else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
-      v = u.searchParams.get('v');
-      const m = /^\/(embed|shorts|live|v)\/([^/?#]+)/.exec(u.pathname);
-      if (!v && m) v = m[2];
-    } else return null;
+    const youtubeHosts = ['youtu.be', 'youtube.com', 'youtube-nocookie.com'];
+    if (!youtubeHosts.includes(host)) return null;
+    let v = videoId(u, host), list = u.searchParams.get('list');
     if (v && !ID.test(v)) v = null;
     if (list && !LIST.test(list)) list = null;
     if (list && /^(RD|UL|LL|WL)/.test(list) && !v) list = null; // danh sách tự sinh hoặc riêng tư không nhúng được
-    return v || list ? { v, list } : null;
+    if (v || list) return { v, list };
+    return null;
   }
-  const watchUrl = (c) => (c.v ? `https://www.youtube.com/watch?v=${c.v}${c.list ? '&list=' + c.list : ''}` : `https://www.youtube.com/playlist?list=${c.list}`);
+  const watchUrl = (c) => {
+    if (!c.v) return `https://www.youtube.com/playlist?list=${c.list}`;
+    const list = c.list ? '&list=' + c.list : '';
+    return `https://www.youtube.com/watch?v=${c.v}${list}`;
+  };
   function loadApi() {
-    if (window.YT && window.YT.Player) return Promise.resolve();
+    if (window.YT?.Player) return Promise.resolve();
     if (st.ytLoading) return st.ytLoading;
     st.ytLoading = new Promise((res, rej) => {
       const prev = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => { if (prev) try { prev(); } catch (e) { /* bỏ qua */ } res(); };
+      window.onYouTubeIframeAPIReady = () => { if (prev) { try { prev(); } catch (e) { /* bỏ qua */ } } res(); };
       const s = document.createElement('script');
       s.src = 'https://www.youtube.com/iframe_api';
       s.onerror = () => { st.ytLoading = null; rej(new Error('offline')); };
@@ -42,11 +50,11 @@
     });
     return st.ytLoading;
   }
-  const ERR = { 2: 'Đường dẫn không hợp lệ.', 5: 'Trình duyệt không phát được video này.', 100: 'Video không tồn tại hoặc đã bị gỡ.', 101: 'Chủ video không cho phép phát nhúng ở trang khác.', 150: 'Chủ video không cho phép phát nhúng ở trang khác.', 153: 'YouTube từ chối phát khi ứng dụng được mở trực tiếp từ tệp trên máy.' };
+  const ERR = { 2: 'Đường dẫn không hợp lệ.', 5: 'Trình duyệt không phát được video này.', 100: 'Video không tồn tại hoặc đã bị gỡ.', 101: 'Chủ video không cho phép phát nhúng ở trang khác.', 150: 'Chủ video không cho phép phát nhúng ở trang khác.' };
   function play(raw, title) {
     const c = parseYT(raw);
     if (!c) { B.ui.toast('Đường dẫn này không phải video hoặc danh sách phát YouTube hợp lệ.', { icon: 'x', ms: 5000 }); return false; }
-    st.cur = Object.assign({ raw, title: title || '' }, c); st.err = null;
+    st.cur = { raw, title: title || '', ...c }; st.err = null;
     B.S.music.last = raw; B.store.save();
     // Dọn trình phát cũ trước khi tạo trình phát mới
     if (st.yt) { try { st.yt.destroy(); } catch (e) { /* bỏ qua */ } st.yt = null; }
@@ -56,22 +64,22 @@
     mp.innerHTML = `<div class="mp-video"><div id="ytHost"></div></div><div class="mp-bar"><span class="mp-title">Đang tải…</span><button class="mini" data-mp="toggle" aria-label="Phát hoặc tạm dừng">${ic('play')}</button><button class="mini" data-mp="mute" aria-label="Tắt tiếng">${ic('volume')}</button><button class="mini" data-mp="close" aria-label="Đóng trình phát">${ic('x')}</button></div>`;
     loadApi().then(() => {
       const pv = { playsinline: 1, rel: 0, modestbranding: 1 };
-      if (location.protocol.indexOf('http') === 0) pv.origin = location.origin;
+      if (location.protocol.startsWith('http')) pv.origin = location.origin;
       if (c.list) { pv.list = c.list; if (!c.v) pv.listType = 'playlist'; }
       st.ytReady = false;
       st.yt = new window.YT.Player('ytHost', {
         width: '100%', height: '100%', playerVars: pv, ...(c.v ? { videoId: c.v } : {}), // danh sách phát thuần thì không được gửi mã video rỗng
         events: {
-          onReady: (e) => { st.ytReady = true; try { e.target.setVolume(B.S.music.vol); e.target.playVideo(); } catch (x) { /* bỏ qua */ } sync(); },
-          onStateChange: (e) => { st.playing = e.data === 1 || e.data === 3; if (B.audio) B.audio.youtube(e.data === 1); sync(); },
+          onReady: (e) => { st.ytReady = true; try { e.target.setVolume(B.S.music.vol); e.target.playVideo(); } catch (error_) { /* bỏ qua */ } sync(); },
+    onStateChange: (e) => { st.playing = e.data === 1 || e.data === 3; if (B.audio) { B.audio.youtube(e.data === 1); } sync(); },
           onError: (e) => { st.errCode = e.data; st.err = ERR[e.data] || 'Không phát được nội dung này.'; st.playing = false; sync(); },
         },
       });
-    }).catch((e) => { const m = (e && e.message) || ''; st.err = /offline|timeout/.test(m) ? 'Không tải được trình phát YouTube. Hãy kiểm tra kết nối mạng.' : 'Không khởi tạo được trình phát YouTube.'; st.errDetail = m; sync(); });
+    }).catch((e) => { const m = (e?.message) || ''; st.err = /offline|timeout/.test(m) ? 'Không tải được trình phát YouTube. Hãy kiểm tra kết nối mạng.' : 'Không khởi tạo được trình phát YouTube.'; st.errDetail = m; sync(); });
     if (B.ui.state.tab === 'focus') B.ui.renderTabs();
     return true;
   }
-  function call(fn) { if (st.yt && st.ytReady && st.yt[fn]) try { return st.yt[fn].apply(st.yt, [].slice.call(arguments, 1)); } catch (e) { /* bỏ qua */ } return null; }
+  function call(fn, ...args) { if (st.yt && st.ytReady && st.yt[fn]) { try { return Reflect.apply(st.yt[fn], st.yt, args); } catch (e) { /* bỏ qua */ } } return null; }
   function control(a) {
     if (a === 'toggle') { st.playing ? call('pauseVideo') : call('playVideo'); }
     else if (a === 'mute') { st.muted = !st.muted; call(st.muted ? 'mute' : 'unMute'); sync(); }
@@ -84,25 +92,40 @@
     if (!mp || mp.hidden || !st.cur) return;
     let title = st.cur.title;
     const d = call('getVideoData');
-    if (d && d.title) { title = d.title; st.cur.title = title; }
+    if (d?.title) { title = d.title; st.cur.title = title; }
     const t = mp.querySelector('.mp-title');
-    if (t) t.innerHTML = st.err ? `<a href="${watchUrl(st.cur)}" target="_blank" rel="noopener">Mở trên YouTube</a>` : esc(title || 'YouTube');
+    if (t) t.innerHTML = playerTitle(title);
     const tg = mp.querySelector('[data-mp=toggle]'), mu = mp.querySelector('[data-mp=mute]');
     if (tg) tg.innerHTML = ic(st.playing ? 'pause' : 'play');
     if (mu) mu.innerHTML = ic(st.muted ? 'mute' : 'volume');
     // Khi lỗi: gỡ khung phát (không để một iframe vô hình), hiện lời giải thích và lối ra rõ ràng
-    if (st.err && !mp.classList.contains('has-err')) {
-      call('destroy'); st.yt = null; st.ytReady = false;
-      const v = mp.querySelector('.mp-video');
-      if (v) v.outerHTML = `<div class="mp-error"><strong>Không phát được ở đây</strong><span>${esc(st.err)}${st.errCode ? ` (mã ${st.errCode})` : ''}</span><a class="mini" href="${watchUrl(st.cur)}" target="_blank" rel="noopener">Mở trên YouTube</a></div>`;
-    }
+    if (st.err && !mp.classList.contains('has-err')) showPlayerError(mp);
     mp.classList.toggle('has-err', !!st.err);
     if (B.ui.state.tab === 'focus') { const box = $('#tab-focus .yt-now'); if (box) box.outerHTML = nowHTML(); }
   }
+  function playerTitle(title) {
+    return st.err ? `<a href="${watchUrl(st.cur)}" target="_blank" rel="noopener">Mở trên YouTube</a>` : esc(title || 'YouTube');
+  }
+  function showPlayerError(player) {
+    call('destroy'); st.yt = null; st.ytReady = false;
+    const video = player.querySelector('.mp-video');
+    if (!video) return;
+    const code = st.errCode ? ` (mã ${st.errCode})` : '';
+    video.outerHTML = `<div class="mp-error"><strong>Không phát được ở đây</strong><span>${esc(st.err)}${code}</span><a class="mini" href="${watchUrl(st.cur)}" target="_blank" rel="noopener">Mở trên YouTube</a></div>`;
+  }
   function nowHTML() {
     if (!st.cur) return '<div class="yt-now"></div>';
-    return `<div class="yt-now ${st.err ? 'err' : ''}"><div><strong>${esc(st.cur.title || 'Đang tải…')}</strong>${st.err ? `<small>${esc(st.err)}</small>` : `<small>${st.cur.list ? 'Danh sách phát' : 'Video'} · ${st.playing ? 'đang phát' : 'tạm dừng'}</small>`}</div>
-      <div class="row">${st.cur.list ? `<button class="mini" data-mp="prev" aria-label="Bài trước">‹</button>` : ''}<button class="mini" data-mp="toggle">${ic(st.playing ? 'pause' : 'play')}${st.playing ? 'Tạm dừng' : 'Phát'}</button>${st.cur.list ? `<button class="mini" data-mp="next" aria-label="Bài sau">›</button>` : ''}<button class="mini" data-mp="mute">${ic(st.muted ? 'mute' : 'volume')}</button>
+    let status;
+    if (st.err) status = `<small>${esc(st.err)}</small>`;
+    else {
+      const media = st.cur.list ? 'Danh sách phát' : 'Video';
+      const playback = st.playing ? 'đang phát' : 'tạm dừng';
+      status = `<small>${media} · ${playback}</small>`;
+    }
+    const previous = st.cur.list ? '<button class="mini" data-mp="prev" aria-label="Bài trước">‹</button>' : '';
+    const next = st.cur.list ? '<button class="mini" data-mp="next" aria-label="Bài sau">›</button>' : '';
+    return `<div class="yt-now ${st.err ? 'err' : ''}"><div><strong>${esc(st.cur.title || 'Đang tải…')}</strong>${status}</div>
+      <div class="row">${previous}<button class="mini" data-mp="toggle">${ic(st.playing ? 'pause' : 'play')}${st.playing ? 'Tạm dừng' : 'Phát'}</button>${next}<button class="mini" data-mp="mute">${ic(st.muted ? 'mute' : 'volume')}</button>
       <button class="mini" data-fav>${ic('star')}Lưu</button><a class="mini" href="${watchUrl(st.cur)}" target="_blank" rel="noopener">Mở trên YouTube</a></div></div>`;
   }
 
@@ -189,41 +212,72 @@
     const todays = list.filter((s) => U.dateKey(new Date(s.at)) === today), week = [];
     for (let i = 6; i >= 0; i--) { const k = U.addDays(today, -i); week.push({ k, m: S.sessions.filter((s) => U.dateKey(new Date(s.at)) === k).reduce((a, s) => a + s.min, 0) }); }
     const max = Math.max(60, ...week.map((w) => w.m)), dows = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+    const sessionRows = list.slice(0, 8).map((s) => {
+      const planned = s.plan && s.min < s.plan ? ` / ${s.plan}′` : '';
+      const clock = new Date(s.at);
+      return `<li><div><strong>${esc(s.title || 'Phiên tự do')}</strong><small>${U.fmtDateTime(s.at)} · ${clock.getHours()}:${String(clock.getMinutes()).padStart(2, '0')}</small></div><span class="chip-c ${s.done ? 'ok' : ''}">${s.min}′${planned}</span></li>`;
+    }).join('');
+    const historyList = list.length ? `<ul class="hlist" style="margin-top:10px">${sessionRows}</ul>` : '<p class="empty">Chưa có phiên nào. Phiên đầu tiên luôn là phiên khó nhất.</p>';
     return `<h3 class="sec-title">Lịch sử tập trung <small>hôm nay ${todays.reduce((a, s) => a + s.min, 0)} phút · ${todays.length} phiên</small></h3>
       <div class="week">${week.map((w, i) => `<div class="col ${i === 6 ? 'today' : ''}"><div class="bar" title="${w.m} phút"><i style="--v:${Math.round(w.m / max * 100)}"></i></div>${dows[U.parseKey(w.k).getDay()]}</div>`).join('')}</div>
-      ${list.length ? `<ul class="hlist" style="margin-top:10px">${list.slice(0, 8).map((s) => `<li><div><strong>${esc(s.title || 'Phiên tự do')}</strong><small>${U.fmtDateTime(s.at)} · ${new Date(s.at).getHours()}:${String(new Date(s.at).getMinutes()).padStart(2, '0')}</small></div><span class="chip-c ${s.done ? 'ok' : ''}">${s.min}′${s.plan && s.min < s.plan ? ` / ${s.plan}′` : ''}</span></li>`).join('')}</ul>` : '<p class="empty">Chưa có phiên nào. Phiên đầu tiên luôn là phiên khó nhất.</p>'}`;
+      ${historyList}`;
   }
   function render(el) {
     const S = B.S, f = S.focus, p = S.plan;
-    let top;
-    if (f) {
-      const t = f.taskId && B.tasks.get(f.taskId), s = t && f.stepId && t.steps.find((x) => x.id === f.stepId);
-      top = `<div class="focus-now ${f.kind === 'break' ? 'is-break' : ''}"><div class="ring big" id="fRing" style="--p:0"><span id="fClock">--:--</span></div>
-        <div class="fn-text"><small>${f.kind === 'break' ? 'Đang nghỉ giữa giờ' : 'Đang tập trung'}</small><strong>${f.kind === 'break' ? 'Đứng dậy, uống nước, nhìn ra cửa sổ' : esc(t ? t.title : 'Phiên tự do')}</strong>
-          ${s ? `<span>${esc(s.title)}</span>` : ''}${t && f.kind !== 'break' ? `<span class="t-dod">${ic('arrow')}<span>${esc(s ? s.outcome : t.dod || '')}</span></span>` : ''}</div>
-        <div class="row">${f.kind === 'break' ? '<button class="btn primary sm" data-fx="skipbreak">Vào việc luôn</button>' : `${t ? '<button class="btn primary sm" data-fx="done">' + ic('check') + (s ? 'Xong bước này' : 'Xong việc này') + '</button>' : ''}<button class="btn soft sm" data-fx="plus5">+5 phút</button>`}<button class="btn ghost sm" data-fx="stop">Dừng</button></div></div>`;
-    } else {
-      const c = candidates(), sel = c.find((x) => x.key === st.pick) || c[0], len = st.len || Math.min(sel ? sel.est : p.focusLen, p.focusLen);
-      top = `<div class="focus-setup"><h3 class="sec-title" style="margin-top:0">Làm gì bây giờ?</h3>
-        ${c.length ? `<select id="fTask" aria-label="Chọn việc">${c.map((x) => `<option value="${x.key}" ${sel && x.key === sel.key ? 'selected' : ''}>${P().fmtMin(x.at)} · ${esc(x.task.title)}${x.step ? ' · ' + esc(x.step.title) : ''}</option>`).join('')}<option value="" ${!sel ? 'selected' : ''}>Phiên tự do, không gắn việc</option></select>
-          ${sel ? `<p class="f-scope">Mục tiêu của phiên: <b>${esc(sel.step ? sel.step.outcome : sel.task.dod || '')}</b></p>` : ''}` : '<p class="empty" style="margin:0 0 8px">Chưa có việc nào trong lịch. Bạn vẫn có thể bắt đầu một phiên tự do.</p>'}
-        <div class="f-line"><span class="f-lbl">Thời lượng</span>${[15, 25, 30, 45, 50, 60].map((m) => `<button class="pill ${len === m ? 'on' : ''}" data-flen="${m}">${m}′</button>`).join('')}<input type="number" class="f-num ${[15, 25, 30, 45, 50, 60].indexOf(len) < 0 ? 'on' : ''}" id="fLen" min="5" max="180" value="${len}" aria-label="Số phút"></div>
-        <div class="f-line"><span class="f-lbl">Nhịp</span>${[[25, 5], [50, 10]].map((r) => `<button class="pill ${p.focusLen === r[0] && p.breakLen === r[1] ? 'on' : ''}" data-rhythm="${r[0]}/${r[1]}">${r[0]}/${r[1]}</button>`).join('')}<button class="pill" data-fx="settings">Tự chọn…</button><span class="hint" style="margin:0">nghỉ ${p.breakLen}′ sau mỗi phiên</span></div>
-        <div class="row" style="margin-top:6px"><button class="btn primary" data-fx="start">${ic('timer')}Bắt đầu ${len} phút</button><button class="btn soft" data-fx="break">Nghỉ ${p.breakLen}′</button></div></div>`;
-    }
+    const top = f ? focusNowHTML(f) : focusSetupHTML(p);
     const favs = S.music.favs || [];
+    const volumeControl = st.cur ? `<div class="f-line"><span class="f-lbl">Âm lượng</span><input type="range" id="ytVol" min="0" max="100" value="${S.music.vol}" aria-label="Âm lượng nhạc" style="flex:1"></div>` : '';
+    const favoriteItems = favs.map((x, i) => `<li><button class="mini grow" data-favplay="${i}">${ic('music')}<span>${esc(x.title || x.url)}</span></button><button class="mini" data-favdel="${i}" aria-label="Bỏ khỏi danh sách yêu thích">${ic('x')}</button></li>`).join('');
+    const favoriteList = favs.length ? `<ul class="favs">${favoriteItems}</ul>` : '<p class="hint" style="margin:4px 0 0">Bấm "Lưu" khi đang phát để giữ lại danh sách nhạc hay dùng.</p>';
     el.innerHTML = top + `
       <h3 class="sec-title">Nhạc từ YouTube</h3>
       <form class="yt-form" data-ytform><input type="url" id="ytUrl" placeholder="Dán đường dẫn video hoặc danh sách phát" value="${esc(st.cur ? st.cur.raw : S.music.last || '')}" aria-label="Đường dẫn YouTube"><button class="btn primary sm" type="submit">${ic('play')}Phát</button></form>
       ${nowHTML()}
-      ${st.cur ? `<div class="f-line"><span class="f-lbl">Âm lượng</span><input type="range" id="ytVol" min="0" max="100" value="${S.music.vol}" aria-label="Âm lượng nhạc" style="flex:1"></div>` : ''}
-      ${favs.length ? `<ul class="favs">${favs.map((x, i) => `<li><button class="mini grow" data-favplay="${i}">${ic('music')}<span>${esc(x.title || x.url)}</span></button><button class="mini" data-favdel="${i}" aria-label="Bỏ khỏi danh sách yêu thích">${ic('x')}</button></li>`).join('')}</ul>` : '<p class="hint" style="margin:4px 0 0">Bấm "Lưu" khi đang phát để giữ lại danh sách nhạc hay dùng.</p>'}
-      ${location.protocol === 'file:' ? '<p class="hint">Bạn đang mở ứng dụng trực tiếp từ tệp, nên YouTube thường từ chối phát nhúng. Muốn nghe nhạc ngay trong ứng dụng, hãy mở bằng tệp <b>Mở Hiên Nhà Bun.cmd</b> trong thư mục dự án. Lúc này vẫn có thể bấm "Mở trên YouTube" hoặc dùng âm thanh nền bên dưới.</p>' : ''}
+      ${volumeControl}
+      ${favoriteList}
       <h3 class="sec-title">Âm thanh nền <small>tạo ngay trên máy, không cần mạng</small></h3>
       <div class="amb">${Object.keys(AMB).map((k) => `<button class="pill ${st.amb[k] ? 'on' : ''}" data-amb="${k}" aria-pressed="${!!st.amb[k]}">${AMB[k]}</button>`).join('')}</div>
       <div class="f-line"><span class="f-lbl">Âm lượng nền</span><input type="range" id="ambVol" min="0" max="100" value="${B.audio ? B.audio.cfg().ch.ambience.vol : S.music.ambVol}" aria-label="Âm lượng âm thanh môi trường" style="flex:1"></div><p class="hint" style="margin:0">Chỉnh chung với kênh Âm thanh môi trường. Nhạc nền, tiếng thú cưng và tiếng tương tác chỉnh riêng trong nút Âm thanh.</p>
       ${historyHTML()}`;
     tickClock();
+  }
+  function focusNowHTML(f) {
+    const task = f.taskId && B.tasks.get(f.taskId), step = task && f.stepId && task.steps.find((x) => x.id === f.stepId);
+    const isBreak = f.kind === 'break', status = isBreak ? 'Đang nghỉ giữa giờ' : 'Đang tập trung';
+    let title = 'Đứng dậy, uống nước, nhìn ra cửa sổ';
+    if (!isBreak) title = task ? esc(task.title) : 'Phiên tự do';
+    const stepTitle = step ? `<span>${esc(step.title)}</span>` : '';
+    const outcome = step ? step.outcome : task?.dod || '';
+    const goal = focusGoalHTML(task, isBreak, outcome);
+    const primary = focusPrimaryHTML(task, step, isBreak);
+    const plusFive = isBreak ? '' : '<button class="btn soft sm" data-fx="plus5">+5 phút</button>';
+    return `<div class="focus-now ${isBreak ? 'is-break' : ''}"><div class="ring big" id="fRing" style="--p:0"><span id="fClock">--:--</span></div>
+      <div class="fn-text"><small>${status}</small><strong>${title}</strong>${stepTitle}${goal}</div>
+      <div class="row">${primary}${plusFive}<button class="btn ghost sm" data-fx="stop">Dừng</button></div></div>`;
+  }
+  function focusGoalHTML(task, isBreak, outcome) {
+    if (!task || isBreak) return '';
+    return `<span class="t-dod">${ic('arrow')}<span>${esc(outcome)}</span></span>`;
+  }
+  function focusPrimaryHTML(task, step, isBreak) {
+    if (isBreak) return '<button class="btn primary sm" data-fx="skipbreak">Vào việc luôn</button>';
+    if (!task) return '';
+    return '<button class="btn primary sm" data-fx="done">' + ic('check') + (step ? 'Xong bước này' : 'Xong việc này') + '</button>';
+  }
+  function focusSetupHTML(plan) {
+    const choices = candidates(), selected = choices.find((x) => x.key === st.pick) || choices[0];
+    const length = st.len || Math.min(selected ? selected.est : plan.focusLen, plan.focusLen);
+    const options = choices.map((item) => `<option value="${item.key}" ${selected && item.key === selected.key ? 'selected' : ''}>${P().fmtMin(item.at)} · ${esc(item.task.title)}${item.step ? ' · ' + esc(item.step.title) : ''}</option>`).join('');
+    let outcome = selected ? selected.task.dod || '' : '';
+    if (selected?.step) outcome = selected.step.outcome;
+    const selection = selected ? `<p class="f-scope">Mục tiêu của phiên: <b>${esc(outcome)}</b></p>` : '';
+    const freeSelected = selected ? '' : 'selected';
+    const tasks = choices.length ? `<select id="fTask" aria-label="Chọn việc">${options}<option value="" ${freeSelected}>Phiên tự do, không gắn việc</option></select>${selection}` : '<p class="empty" style="margin:0 0 8px">Chưa có việc nào trong lịch. Bạn vẫn có thể bắt đầu một phiên tự do.</p>';
+    return `<div class="focus-setup"><h3 class="sec-title" style="margin-top:0">Làm gì bây giờ?</h3>
+      ${tasks}
+      <div class="f-line"><span class="f-lbl">Thời lượng</span>${[15, 25, 30, 45, 50, 60].map((m) => `<button class="pill ${length === m ? 'on' : ''}" data-flen="${m}">${m}′</button>`).join('')}<input type="number" class="f-num ${![15, 25, 30, 45, 50, 60].includes(length) ? 'on' : ''}" id="fLen" min="5" max="180" value="${length}" aria-label="Số phút"></div>
+      <div class="f-line"><span class="f-lbl">Nhịp</span>${[[25, 5], [50, 10]].map((r) => `<button class="pill ${plan.focusLen === r[0] && plan.breakLen === r[1] ? 'on' : ''}" data-rhythm="${r[0]}/${r[1]}">${r[0]}/${r[1]}</button>`).join('')}<button class="pill" data-fx="settings">Tự chọn…</button><span class="hint" style="margin:0">nghỉ ${plan.breakLen}′ sau mỗi phiên</span></div>
+      <div class="row" style="margin-top:6px"><button class="btn primary" data-fx="start">${ic('timer')}Bắt đầu ${length} phút</button><button class="btn soft" data-fx="break">Nghỉ ${plan.breakLen}′</button></div></div>`;
   }
   function tickClock() {
     const f = B.S.focus, c = document.getElementById('fClock');
@@ -235,41 +289,65 @@
 
   /* ---------- Thao tác ---------- */
   function onClick(e) {
-    const t = e.target, q = (s) => t.closest(s), S = B.S;
-    let m;
-    if ((m = q('[data-mp]'))) { control(m.dataset.mp); return true; }
-    if (q('[data-fav]') && st.cur) {
-      const favs = S.music.favs || (S.music.favs = []);
-      if (!favs.some((x) => x.url === st.cur.raw)) favs.unshift({ url: st.cur.raw, title: st.cur.title || '' });
-      S.music.favs = favs.slice(0, 12); B.store.save(); B.ui.toast('Đã lưu vào danh sách nhạc yêu thích.', { icon: 'music', ms: 2500 }); B.ui.renderTabs(); return true;
+    const target = e.target, selectors = [
+      ['[data-mp]', (button) => control(button.dataset.mp)],
+      ['[data-fav]', () => saveFavorite()],
+      ['[data-favplay]', (button) => playFavorite(button)],
+      ['[data-favdel]', (button) => deleteFavorite(button)],
+      ['[data-amb]', (button) => toggleAmbience(button)],
+      ['[data-flen]', (button) => setFocusLength(button)],
+      ['[data-rhythm]', (button) => setRhythm(button)],
+    ];
+    for (const [selector, handler] of selectors) {
+      const button = target.closest(selector);
+      if (button && (selector !== '[data-fav]' || st.cur)) { handler(button); return true; }
     }
-    if ((m = q('[data-favplay]'))) { const x = S.music.favs[+m.dataset.favplay]; if (x) play(x.url, x.title); return true; }
-    if ((m = q('[data-favdel]'))) { S.music.favs.splice(+m.dataset.favdel, 1); B.store.save(); B.ui.renderTabs(); return true; }
-    if ((m = q('[data-amb]'))) { const k = m.dataset.amb; st.amb[k] ? stopAmb(k) : startAmb(k); B.ui.renderTabs(); return true; }
-    if ((m = q('[data-flen]'))) { st.len = +m.dataset.flen; B.ui.renderTabs(); return true; }
-    if ((m = q('[data-rhythm]'))) { const v = m.dataset.rhythm.split('/'); S.plan.focusLen = +v[0]; S.plan.breakLen = +v[1]; st.len = null; B.store.save(); B.emit('tasks'); return true; }
-    const fx = q('[data-fx]');
+    const fx = target.closest('[data-fx]');
     if (!fx) return false;
-    const a = fx.dataset.fx, f = S.focus;
-    if (a === 'settings') B.planui.openPlanSettings();
-    else if (a === 'start') {
-      const sel = $('#fTask'), key = sel ? sel.value : '', ids = key.split(':'), lenEl = $('#fLen');
-      const len = U.clamp(Math.round(+(lenEl && lenEl.value) || st.len || S.plan.focusLen), 5, 180);
-      B.focus.start(len, ids[0] || null, ids[1] || null); st.len = null;
-    } else if (a === 'break') B.focus.start(S.plan.breakLen, null, null, 'break');
-    else if (a === 'skipbreak') { const tid = f && f.taskId, sid = f && f.stepId; B.focus.cancel(); const tk = tid && B.tasks.get(tid); if (tk && !tk.done) B.planui.startBlock(tk, sid); }
-    else if (a === 'plus5' && f) { f.endAt += 5 * 60000; f.minutes += 5; B.store.saveNow(); tickClock(); }
-    else if (a === 'stop') B.ui.confirm('Dừng phiên này?', 'Thời gian đã làm vẫn được cộng vào việc, chỉ là không nhận thưởng phiên.', 'Dừng', false).then((ok) => ok && B.focus.cancel());
-    else if (a === 'done' && f) {
-      const tk = B.tasks.get(f.taskId), sid = f.stepId;
-      if (!tk) return true;
-      const r = sid ? B.plan.stepToggle(tk.id, sid) : B.tasks.complete(tk);
-      if (r && r.coins != null) { r.bonuses.forEach((x) => B.ui.toast(`<b>${x.label}</b>: thưởng thêm ${x.coins} xu`, { icon: 'gift' })); B.ui.toast(`Hoàn thành "${esc(tk.title)}": +${r.coins} xu.`, { icon: 'coin' }); }
-      else if (r) B.ui.toast(`Xong một bước. Còn ${tk.steps.filter((x) => !x.done).length} bước của "${esc(tk.title)}".`, { icon: 'check' });
-      B.bun.celebrate(r && r.coins != null ? r : {});
-      B.ui.renderTabs();
-    }
+    runFocusAction(fx.dataset.fx, B.S.focus);
     return true;
+  }
+  function saveFavorite() {
+    const S = B.S, favs = S.music.favs || (S.music.favs = []);
+    if (!favs.some((x) => x.url === st.cur.raw)) favs.unshift({ url: st.cur.raw, title: st.cur.title || '' });
+    S.music.favs = favs.slice(0, 12); B.store.save(); B.ui.toast('Đã lưu vào danh sách nhạc yêu thích.', { icon: 'music', ms: 2500 }); B.ui.renderTabs();
+  }
+  function playFavorite(button) { const item = B.S.music.favs[+button.dataset.favplay]; if (item) play(item.url, item.title); }
+  function deleteFavorite(button) { B.S.music.favs.splice(+button.dataset.favdel, 1); B.store.save(); B.ui.renderTabs(); }
+  function toggleAmbience(button) { const key = button.dataset.amb; st.amb[key] ? stopAmb(key) : startAmb(key); B.ui.renderTabs(); }
+  function setFocusLength(button) { st.len = +button.dataset.flen; B.ui.renderTabs(); }
+  function setRhythm(button) {
+    const values = button.dataset.rhythm.split('/');
+    B.S.plan.focusLen = +values[0]; B.S.plan.breakLen = +values[1]; st.len = null; B.store.save(); B.emit('tasks');
+  }
+  function runFocusAction(action, f) {
+    if (action === 'settings') B.planui.openPlanSettings();
+    else if (action === 'start') {
+      const sel = $('#fTask'), key = sel ? sel.value : '', ids = key.split(':'), lenEl = $('#fLen');
+      const len = U.clamp(Math.round(+(lenEl?.value) || st.len || B.S.plan.focusLen), 5, 180);
+      B.focus.start(len, ids[0] || null, ids[1] || null); st.len = null;
+    } else if (action === 'break') B.focus.start(B.S.plan.breakLen, null, null, 'break');
+    else if (action === 'skipbreak') skipBreak(f);
+    else if (action === 'plus5' && f) { f.endAt += 5 * 60000; f.minutes += 5; B.store.saveNow(); tickClock(); }
+    else if (action === 'stop') B.ui.confirm('Dừng phiên này?', 'Thời gian đã làm vẫn được cộng vào việc, chỉ là không nhận thưởng phiên.', 'Dừng', false).then((ok) => ok && B.focus.cancel());
+    else if (action === 'done' && f) completeFocusedTask(f);
+  }
+  function skipBreak(f) {
+    const tid = f?.taskId, sid = f?.stepId;
+    B.focus.cancel();
+    const task = tid && B.tasks.get(tid);
+    if (task && !task.done) B.planui.startBlock(task, sid);
+  }
+  function completeFocusedTask(f) {
+    const task = B.tasks.get(f.taskId), stepId = f.stepId;
+    if (!task) return;
+    const result = stepId ? B.plan.stepToggle(task.id, stepId) : B.tasks.complete(task);
+    if (result?.coins != null) {
+      result.bonuses.forEach((bonus) => B.ui.toast(`<b>${bonus.label}</b>: thưởng thêm ${bonus.coins} xu`, { icon: 'gift' }));
+      B.ui.toast(`Hoàn thành "${esc(task.title)}": +${result.coins} xu.`, { icon: 'coin' });
+    } else if (result) B.ui.toast(`Xong một bước. Còn ${task.steps.filter((item) => !item.done).length} bước của "${esc(task.title)}".`, { icon: 'check' });
+    B.bun.celebrate(result?.coins != null ? result : {});
+    B.ui.renderTabs();
   }
   function onInput(e) {
     const el = e.target;

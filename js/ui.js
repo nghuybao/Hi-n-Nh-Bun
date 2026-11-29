@@ -34,7 +34,9 @@
   function modal(opts) {
     const wrap = document.createElement('div'), prev = document.activeElement;
     wrap.className = 'modal-wrap ' + (opts.wrapCls || '');
-    wrap.innerHTML = `<div class="modal ${opts.cls || ''}" role="dialog" aria-modal="true" aria-label="${esc(opts.label || opts.title || 'Hộp thoại')}">${opts.locked ? '' : `<button class="modal-x" data-close aria-label="Đóng">${ic('x')}</button>`}${opts.title ? `<h2 class="modal-title">${opts.title}</h2>` : ''}<div class="modal-body"></div></div>`;
+    const closeButton = opts.locked ? '' : `<button class="modal-x" data-close aria-label="Đóng">${ic('x')}</button>`;
+    const title = opts.title ? `<h2 class="modal-title">${opts.title}</h2>` : '';
+    wrap.innerHTML = `<div class="modal ${opts.cls || ''}" role="dialog" aria-modal="true" aria-label="${esc(opts.label || opts.title || 'Hộp thoại')}">${closeButton}${title}<div class="modal-body"></div></div>`;
     const body = wrap.querySelector('.modal-body');
     const m = {
       el: wrap, body, locked: !!opts.locked, closed: false,
@@ -46,7 +48,7 @@
         setTimeout(() => wrap.remove(), 170);
         ui.modals = ui.modals.filter((x) => x !== m);
         if (opts.onClose) opts.onClose();
-        if (prev && prev.focus && document.contains(prev)) prev.focus();
+        if (prev?.focus && document.contains(prev)) prev.focus();
       },
     };
     wrap.addEventListener('click', (e) => {
@@ -70,9 +72,20 @@
   let lastCoins = null;
   function skyText() {
     const h = B.time.visualHour(), wx = B.scene.weather();
-    const part = h < 5 ? 'Đêm khuya' : h < 7 ? 'Sáng sớm' : h < 11 ? 'Buổi sáng' : h < 13.5 ? 'Buổi trưa' : h < 17 ? 'Buổi chiều' : h < 18.9 ? 'Hoàng hôn' : h < 22.5 ? 'Buổi tối' : 'Đêm';
-    const w = wx === 'rain' ? 'trời mưa' : wx === 'cloudy' ? 'nhiều mây' : h >= 19 || h < 5 ? 'trời quang' : 'có nắng';
-    return { icon: wx === 'rain' ? 'rain' : wx === 'cloudy' ? 'cloud' : h >= 18.9 || h < 5.6 ? 'moon' : 'sun', text: `${part}, ${w}` };
+    let part = 'Đêm';
+    if (h < 5) part = 'Đêm khuya';
+    else if (h < 7) part = 'Sáng sớm';
+    else if (h < 11) part = 'Buổi sáng';
+    else if (h < 13.5) part = 'Buổi trưa';
+    else if (h < 17) part = 'Buổi chiều';
+    else if (h < 18.9) part = 'Hoàng hôn';
+    else if (h < 22.5) part = 'Buổi tối';
+
+    let weather = 'có nắng', icon = 'sun';
+    if (wx === 'rain') { weather = 'trời mưa'; icon = 'rain'; }
+    else if (wx === 'cloudy') { weather = 'nhiều mây'; icon = 'cloud'; }
+    else if (h >= 18.9 || h < 5.6) { weather = 'trời quang'; icon = 'moon'; }
+    return { icon, text: `${part}, ${weather}` };
   }
   function renderHud() {
     const S = B.S, st = S.bun.stats, bond = B.bond(S.bun.bondXp);
@@ -80,7 +93,7 @@
     $('#stats').innerHTML = STAT_DEFS.map((d) => { const v = Math.round(st[d[0]]); return `<div class="stat ${v < 25 ? 'low' : ''}" style="--v:${v};--c:${d[3]}" title="${d[2]}: ${v}%" role="img" aria-label="${d[2]} ${v} phần trăm">${ic(d[1])}</div>`; }).join('');
     const chip = $('#chipCoins');
     chip.innerHTML = `${ic('coin')}<b>${S.coins}</b>`;
-    if (lastCoins != null && lastCoins !== S.coins) { chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump'); }
+    if (lastCoins != null && lastCoins !== S.coins) { chip.classList.remove('bump'); chip.getBoundingClientRect(); chip.classList.add('bump'); }
     lastCoins = S.coins;
     $('#chipStreak').innerHTML = `${ic('flame')}<b>${B.tasks.liveStreak()}</b><span>ngày</span>`;
     const sky = skyText(), rest = B.rest.activeAt(B.now());
@@ -100,40 +113,74 @@
   }
   function renderToday() { B.planui.renderDay(B.time.today(), $('#tab-today')); }
   function renderTomorrow() { B.planui.renderDay(B.tasks.tomorrow(), $('#tab-tomorrow')); }
-  function renderJourney() {
-    const S = B.S, today = B.time.today(), dows = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-    const dayInfo = (k) => (k === today ? B.tasks.summary() : S.history[k] || null);
-    let wt = 0, wd = 0, week = '';
+  function weekHTML(S, today, dayInfo) {
+    const dows = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+    let total = 0, done = 0, html = '';
     for (let i = 6; i >= 0; i--) {
-      const k = U.addDays(today, -i), s = dayInfo(k), rate = s && s.total ? s.done / s.total : 0;
-      if (s) { wt += s.total; wd += s.done; }
-      week += `<div class="col ${i === 0 ? 'today' : ''}"><div class="bar ${S.restDays[k] ? 'rest' : ''}" title="${U.fmtDate(k)}: ${s ? `${s.done}/${s.total} việc` : 'không có dữ liệu'}"><i style="--v:${Math.round(rate * 100)}"></i></div>${dows[U.parseKey(k).getDay()]}</div>`;
+      const k = U.addDays(today, -i), s = dayInfo(k), rate = s?.total ? s.done / s.total : 0;
+      if (s) { total += s.total; done += s.done; }
+      const title = s ? `${s.done}/${s.total} việc` : 'không có dữ liệu';
+      html += `<div class="col ${i === 0 ? 'today' : ''}"><div class="bar ${S.restDays[k] ? 'rest' : ''}" title="${U.fmtDate(k)}: ${title}"><i style="--v:${Math.round(rate * 100)}"></i></div>${dows[U.parseKey(k).getDay()]}</div>`;
     }
-    let heat = '';
-    const start = U.addDays(today, -34 - ((U.parseKey(today).getDay() + 6) % 7) + 6);
+    return { html, total, done };
+  }
+  function heatHTML(S, today, dayInfo) {
+    let html = '';
     for (let i = 0; i < 35; i++) {
-      const k = U.addDays(today, -34 + i), s = dayInfo(k), rate = s && s.total ? s.done / s.total : 0;
-      const cls = S.restDays[k] ? 'rest' : !s || !s.done ? '' : rate >= 1 ? 'l3' : rate >= 0.5 ? 'l2' : 'l1';
-      heat += `<i class="${cls} ${k === today ? 'now' : ''}" title="${U.fmtDate(k)}${s ? `: ${s.done}/${s.total} việc` : ''}"></i>`;
+      const k = U.addDays(today, -34 + i), s = dayInfo(k), rate = s?.total ? s.done / s.total : 0;
+      let cls = '';
+      if (S.restDays[k]) cls = 'rest';
+      else if (s?.done) {
+        if (rate >= 1) cls = 'l3';
+        else if (rate >= 0.5) cls = 'l2';
+        else cls = 'l1';
+      }
+      const title = s ? `: ${s.done}/${s.total} việc` : '';
+      html += `<i class="${cls} ${k === today ? 'now' : ''}" title="${U.fmtDate(k)}${title}"></i>`;
     }
-    void start;
-    const fm = S.totals.focusMin, got = B.ACH.filter((a) => S.achievements[a.id]), locked = B.ACH.filter((a) => !S.achievements[a.id]);
-    const achRow = (a, ok) => `<li class="${ok ? '' : 'locked'}">${ic(ok ? 'star' : 'gift')}<div><strong>${a.name}</strong><small>${a.desc}${ok ? '' : ` · Thưởng: ${B.ach.rewardText(a)}`}</small></div></li>`;
-    const keys = Object.keys(S.history).sort().reverse().slice(0, 14);
-    const hist = keys.map((k) => {
+    return html;
+  }
+  function achievementsHTML(S) {
+    const row = (a, ok) => {
+      const reward = ok ? '' : ` · Thưởng: ${B.ach.rewardText(a)}`;
+      const state = ok ? '' : 'locked';
+      return `<li class="${state}">${ic(ok ? 'star' : 'gift')}<div><strong>${a.name}</strong><small>${a.desc}${reward}</small></div></li>`;
+    };
+    const got = B.ACH.filter((a) => S.achievements[a.id]), locked = B.ACH.filter((a) => !S.achievements[a.id]);
+    return `<h3 class="sec-title">Thành tích <small>${got.length}/${B.ACH.length}</small></h3><ul class="ach">${got.map((a) => row(a, true)).join('')}${locked.map((a) => row(a, false)).join('')}</ul>`;
+  }
+  function historyHTML(S) {
+    const keys = Object.keys(S.history).sort((a, b) => b.localeCompare(a)).slice(0, 14);
+    if (!keys.length) return '<p class="empty">Lịch sử sẽ xuất hiện sau ngày đầu tiên.</p>';
+    const items = keys.map((k) => {
       const hday = S.history[k], open = ui.histOpen === k;
-      return `<li class="${open ? 'open' : ''}"><button class="hist-row" data-hist="${k}" aria-expanded="${open}">${ic('chevron')}<strong>${U.fmtDate(k)}</strong><span class="grow"></span><span>${hday.rest && !hday.total ? 'ngày nghỉ' : `${hday.done}/${hday.total} việc`}${hday.coins ? ` · ${hday.coins} xu` : ''}</span></button>
-        ${open ? `<ul class="hist-items">${hday.items.length ? hday.items.map((it) => `<li class="${it.d ? 'd' : ''}">${esc(it.t)}</li>`).join('') : '<li>Không có việc nào được ghi lại.</li>'}</ul>` : ''}</li>`;
+      const dayLabel = hday.rest && !hday.total ? 'ngày nghỉ' : `${hday.done}/${hday.total} việc`;
+      const coins = hday.coins ? ` · ${hday.coins} xu` : '';
+      const tasks = hday.items.length ? hday.items.map((it) => `<li class="${it.d ? 'd' : ''}">${esc(it.t)}</li>`).join('') : '<li>Không có việc nào được ghi lại.</li>';
+      const details = open ? `<ul class="hist-items">${tasks}</ul>` : '';
+      return `<li class="${open ? 'open' : ''}"><button class="hist-row" data-hist="${k}" aria-expanded="${open}">${ic('chevron')}<strong>${U.fmtDate(k)}</strong><span class="grow"></span><span>${dayLabel}${coins}</span></button>${details}</li>`;
     }).join('');
+    return `<ul class="hist">${items}</ul>`;
+  }
+  function renderJourney() {
+    const S = B.S, today = B.time.today();
+    const dayInfo = (k) => (k === today ? B.tasks.summary() : S.history[k] || null);
+    const week = weekHTML(S, today, dayInfo), heat = heatHTML(S, today, dayInfo), fm = S.totals.focusMin;
+    let focusTime = fm + ' phút';
+    if (fm >= 60) {
+      const minutes = fm % 60 ? (fm % 60) + '′' : '';
+      focusTime = `${Math.floor(fm / 60)} giờ ${minutes}`;
+    }
+    const history = historyHTML(S), achievements = achievementsHTML(S);
+    const weekRate = week.total ? Math.round((week.done / week.total) * 100) : 0;
     $('#tab-journey').innerHTML = `<div class="cards">
         <div class="card"><b>${B.tasks.liveStreak()} ngày</b><span>Chuỗi hiện tại · dài nhất ${S.streak.best}</span></div>
         <div class="card"><b>${S.totals.tasksDone}</b><span>Việc đã hoàn thành</span></div>
-        <div class="card"><b>${wt ? Math.round((wd / wt) * 100) : 0}%</b><span>Tỉ lệ hoàn thành 7 ngày</span></div>
-        <div class="card"><b>${fm >= 60 ? `${Math.floor(fm / 60)} giờ ${fm % 60 ? (fm % 60) + '′' : ''}` : fm + ' phút'}</b><span>Ngồi cùng Bun</span></div></div>
-      <h3 class="sec-title">Bảy ngày qua</h3><div class="week">${week}</div>
+        <div class="card"><b>${weekRate}%</b><span>Tỉ lệ hoàn thành 7 ngày</span></div>
+        <div class="card"><b>${focusTime}</b><span>Ngồi cùng Bun</span></div></div>
+      <h3 class="sec-title">Bảy ngày qua</h3><div class="week">${week.html}</div>
       <h3 class="sec-title">Năm tuần gần đây <small>ô càng đậm là ngày càng trọn vẹn</small></h3><div class="heat">${heat}</div>
-      <h3 class="sec-title">Thành tích <small>${got.length}/${B.ACH.length}</small></h3><ul class="ach">${got.map((a) => achRow(a, true)).join('')}${locked.map((a) => achRow(a, false)).join('')}</ul>
-      <h3 class="sec-title">Lịch sử</h3>${hist ? `<ul class="hist">${hist}</ul>` : '<p class="empty">Lịch sử sẽ xuất hiện sau ngày đầu tiên.</p>'}`;
+      ${achievements}<h3 class="sec-title">Lịch sử</h3>${history}`;
   }
   function renderTabs() {
     renderHead();
@@ -151,7 +198,7 @@
     if (t.closest('[data-summary]')) return openSummary();
     const hist = t.closest('[data-hist]');
     if (hist) { ui.histOpen = ui.histOpen === hist.dataset.hist ? null : hist.dataset.hist; return renderJourney(); }
-    if (ui.tab === 'focus' && B.focusui && B.focusui.onClick(e)) return;
+    if (ui.tab === 'focus' && B.focusui?.onClick(e)) return;
     B.planui.onClick(e);
   }
 
@@ -163,15 +210,17 @@
     const tasks = B.tasks.list(B.time.today()).filter((t) => !t.done);
     let min = 25, tid = taskId || '';
     const m = modal({ title: 'Ngồi cùng Bun', cls: 'small' });
+    const taskOptions = tasks.map((t) => `<option value="${t.id}" ${t.id === tid ? 'selected' : ''}>${esc(t.title)}</option>`).join('');
+    const taskPicker = tasks.length ? '<label for="focusTask" class="hint" style="margin:0 0 4px;display:block">Làm việc gì?</label><select id="focusTask" style="width:100%"><option value="">Không gắn với việc nào</option>' + taskOptions + '</select>' : '';
     const draw = () => m.render(`<p>Chọn thời gian, rồi cứ làm việc. Bun sẽ nằm cạnh bàn cho đến khi hết giờ. Đóng ứng dụng thì đồng hồ vẫn chạy.</p>
       <div class="seg">${[15, 25, 45, 60].map((x) => `<button data-min="${x}" class="${x === min ? 'on' : ''}">${x} phút</button>`).join('')}</div>
-      ${tasks.length ? `<label for="focusTask" class="hint" style="margin:0 0 4px;display:block">Làm việc gì?</label><select id="focusTask" style="width:100%"><option value="">Không gắn với việc nào</option>${tasks.map((t) => `<option value="${t.id}" ${t.id === tid ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select>` : ''}
+      ${taskPicker}
       <div class="row end"><button class="btn ghost" data-close>Để sau</button><button class="btn primary" data-start data-autofocus>${ic('timer')}Bắt đầu ${min} phút</button></div>
       <p class="hint">Mỗi 5 phút tập trung được 1 xu, tối đa 120 phút mỗi ngày.</p>`);
     draw();
     m.body.addEventListener('click', (e) => {
       const b = e.target.closest('[data-min]');
-      if (b) { const sel = $('#focusTask', m.body); if (sel) tid = sel.value; min = +b.dataset.min; return draw(); }
+      if (b) { const sel = $('#focusTask', m.body); if (sel) { tid = sel.value; } min = +b.dataset.min; return draw(); }
       if (e.target.closest('[data-start]')) { const sel = $('#focusTask', m.body); B.focus.start(min, sel ? sel.value : tid); m.close(); }
     });
   }
@@ -181,7 +230,10 @@
     const left = B.focus.remaining(), task = f.taskId && B.tasks.get(f.taskId);
     if (bar.hidden) { bar.hidden = false; bar.innerHTML = `${ic('timer')}<b></b><span></span><button data-stopfocus>Dừng</button>`; renderActions(); }
     bar.querySelector('b').textContent = U.fmtClock(left);
-    bar.querySelector('span').textContent = f.kind === 'break' ? 'Đang nghỉ giữa giờ' : task ? task.title : 'Đang ngồi cùng Bun';
+    let title = 'Đang ngồi cùng Bun';
+    if (f.kind === 'break') title = 'Đang nghỉ giữa giờ';
+    else if (task) title = task.title;
+    bar.querySelector('span').textContent = title;
     bar.classList.toggle('is-break', f.kind === 'break');
     document.title = `${U.fmtClock(left)} · Hiên Nhà Bun`;
     if (B.focusui) B.focusui.tickClock();
@@ -190,20 +242,25 @@
   /* ---------- Cửa tiệm ---------- */
   function shopHTML() {
     const S = B.S, tab = ui.shopTab;
+    const shopTabs = B.SHOP_TABS.map((t) => `<button data-stab="${t.id}" class="${t.id === tab ? 'on' : ''}">${t.label}</button>`).join('');
     let html = `<div class="row" style="margin-bottom:12px"><span class="wallet">${ic('coin')}${S.coins} xu</span><span class="hint" style="margin:0">Mỗi món mua về đều xuất hiện trong phòng.</span></div>
-      <div class="seg" role="tablist">${B.SHOP_TABS.map((t) => `<button data-stab="${t.id}" class="${t.id === tab ? 'on' : ''}">${t.label}</button>`).join('')}</div>`;
+      <div class="seg" role="tablist">${shopTabs}</div>`;
     if (tab === 'friends') return html + B.pets.shopHTML();
     if (tab === 'pantry') return html + B.worldui.shopTab(tab);
     if (tab === 'house') {
       html += '<div class="house-list">' + B.HOUSE.map((h) => {
         const cur = h.level === S.house.level, own = h.level <= S.house.level, next = h.level === S.house.level + 1;
+        let action = '';
+        if (cur) action = '<span class="tags"><span>Đang ở</span></span>';
+        else if (next) action = `<button class="btn primary sm price-btn" data-upgrade>${ic('coin')}${h.price}</button>`;
+        else if (!own) action = `<span class="hint" style="margin:0">${h.price} xu</span>`;
         return `<div class="house-row ${cur ? 'cur' : ''} ${!own && !next ? 'future' : ''}">${A.houseThumb(h.level)}<div><strong>Cấp ${h.level}: ${h.name}</strong><small>${h.desc}</small></div>
-          ${cur ? '<span class="tags"><span>Đang ở</span></span>' : own ? '' : next ? `<button class="btn primary sm price-btn" data-upgrade>${ic('coin')}${h.price}</button>` : `<span class="hint" style="margin:0">${h.price} xu</span>`}</div>`;
+          ${action}</div>`;
       }).join('') + '</div>';
       return html;
     }
     const slots = B.SHOP_TABS.find((t) => t.id === tab).slots;
-    html += '<div class="shop-grid">' + B.ITEMS.filter((it) => slots.indexOf(it.slot) >= 0).map((it) => {
+    html += '<div class="shop-grid">' + B.ITEMS.filter((it) => slots.includes(it.slot)).map((it) => {
       const own = B.shop.owns(it.id), using = own && B.shop.placed(it), lockLv = it.level && S.house.level < it.level, fixed = it.slot === 'bed' || it.slot === 'rug' || it.slot === 'curtain';
       let btn;
       if (!own) btn = lockLv ? `<button class="btn soft sm" disabled>Cần nhà cấp ${it.level}</button>` : `<button class="btn primary sm price-btn" data-buy="${it.id}">${ic('coin')}${it.price}</button>`;
@@ -243,20 +300,31 @@
   /* ---------- Nhật ký ---------- */
   function journalHTML() {
     const S = B.S, tab = ui.journalTab;
-    let html = `<div class="seg">${[['mem', 'Kỷ niệm'], ['tre', 'Kho báu'], ['gen', 'Các thế hệ']].map((t) => `<button data-jtab="${t[0]}" class="${t[0] === tab ? 'on' : ''}">${t[1]}</button>`).join('')}</div>`;
+    const journalTabs = [['mem', 'Kỷ niệm'], ['tre', 'Kho báu'], ['gen', 'Các thế hệ']].map((t) => `<button data-jtab="${t[0]}" class="${t[0] === tab ? 'on' : ''}">${t[1]}</button>`).join('');
+    let html = `<div class="seg">${journalTabs}</div>`;
     if (tab === 'mem') {
       const list = S.memories.filter((m) => m.gen === S.bun.gen).slice().reverse();
-      html += list.length ? `<ul class="mems">${list.map((m) => `<li><span class="mem-ic">${ic(m.icon)}</span><div><strong>${esc(m.title)}</strong><p>${esc(m.text)}</p><small>${U.fmtDateTime(m.at)}</small></div></li>`).join('')}</ul>` : '<p class="empty">Chưa có kỷ niệm nào. Hãy hoàn thành việc đầu tiên, hoặc chơi với Bun một lúc.</p>';
+      const memories = list.map((m) => `<li><span class="mem-ic">${ic(m.icon)}</span><div><strong>${esc(m.title)}</strong><p>${esc(m.text)}</p><small>${U.fmtDateTime(m.at)}</small></div></li>`).join('');
+      if (list.length) html += `<ul class="mems">${memories}</ul>`;
+      else html += '<p class="empty">Chưa có kỷ niệm nào. Hãy hoàn thành việc đầu tiên, hoặc chơi với Bun một lúc.</p>';
     } else if (tab === 'tre') {
-      html += `<p class="hint" style="margin:0 0 10px">Thỉnh thoảng Bun tha về một món đồ nhỏ. Đã tìm thấy ${S.treasures.length}/${B.TREASURES.length}.</p><div class="treasures">${B.TREASURES.map((t) => {
-        const f = S.treasures.indexOf(t.id) >= 0;
-        return `<div class="treasure ${f ? '' : 'unknown'}">${A.treasure(t.id, f)}<strong>${f ? t.name : 'Chưa tìm thấy'}</strong>${f ? `<small>${t.text}</small>` : ''}</div>`;
-      }).join('')}</div>`;
+      const treasureCards = B.TREASURES.map((t) => {
+        const f = S.treasures.includes(t.id);
+        const description = f ? `<small>${t.text}</small>` : '';
+        return `<div class="treasure ${f ? '' : 'unknown'}">${A.treasure(t.id, f)}<strong>${f ? t.name : 'Chưa tìm thấy'}</strong>${description}</div>`;
+      }).join('');
+      html += `<p class="hint" style="margin:0 0 10px">Thỉnh thoảng Bun tha về một món đồ nhỏ. Đã tìm thấy ${S.treasures.length}/${B.TREASURES.length}.</p><div class="treasures">${treasureCards}</div>`;
     } else {
-      html += `<div class="gen-card">${A.avatar(S.bun.outfit)}<div><strong>${esc(S.bun.name)} đời thứ ${S.bun.gen}</strong><p>Đang ở cùng bạn, ngày thứ ${B.gen.daysTogether()}.</p><div class="tags">${B.traits().map((t) => `<span>${t.name}</span>`).join('')}</div></div></div>`;
-      html += S.generations.slice().reverse().map((g) => `<div class="gen-card">${A.avatar(g.outfit)}<div><strong>${esc(g.name)} đời thứ ${g.gen}</strong>
+      const currentTraits = B.traits().map((t) => `<span>${t.name}</span>`).join('');
+      html += `<div class="gen-card">${A.avatar(S.bun.outfit)}<div><strong>${esc(S.bun.name)} đời thứ ${S.bun.gen}</strong><p>Đang ở cùng bạn, ngày thứ ${B.gen.daysTogether()}.</p><div class="tags">${currentTraits}</div></div></div>`;
+      html += S.generations.slice().reverse().map((g) => {
+        const highlightItems = g.highlights?.map((x) => `<li>${esc(x)}</li>`).join('') || '';
+        const highlights = highlightItems ? '<ul>' + highlightItems + '</ul>' : '';
+        const traitTags = (g.traits || []).map((t) => `<span>${esc(t)}</span>`).join('');
+        return `<div class="gen-card">${A.avatar(g.outfit)}<div><strong>${esc(g.name)} đời thứ ${g.gen}</strong>
         <p>${U.fmtDateTime(g.bornAt)} đến ${U.fmtDateTime(g.endedAt)} · ${g.days} ngày bên nhau</p><p>${g.tasks} việc đã cùng hoàn thành · mức thân thiết: ${esc(g.bond)}</p>
-        <div class="tags">${(g.traits || []).map((t) => `<span>${esc(t)}</span>`).join('')}</div>${g.highlights && g.highlights.length ? `<ul>${g.highlights.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div></div>`).join('');
+        <div class="tags">${traitTags}</div>${highlights}</div></div>`;
+      }).join('');
       if (!S.generations.length) html += '<p class="hint">Những thế hệ trước sẽ được lưu giữ ở đây cùng kỷ niệm của mình.</p>';
     }
     return html;
@@ -272,6 +340,11 @@
   function openProfile() {
     const S = B.S, st = S.bun.stats, bond = B.bond(S.bun.bondXp), c = S.bun.counters, limit = B.DIFF[S.settings.difficulty].limitH, mood = B.mood();
     const moodText = { happy: 'Đang rất vui', ok: 'Bình yên', needy: 'Đang đói hoặc khát', sad: 'Hơi buồn, muốn được chơi cùng', sleepy: 'Buồn ngủ' }[mood];
+    let careMessage = 'Chế độ Thong thả: Bun luôn ở đây chờ bạn.';
+    if (B.rest.activeAt(B.now())) careMessage = 'Bà đang trông Bun, mọi chỉ số được giữ ổn định.';
+    else if (limit) careMessage = `Lần chăm sóc gần nhất: ${U.fmtAway(B.now() - S.lastCareAt)} trước. Nếu vắng quá ${limit} giờ, Bun sẽ về quê ở với ông bà.`;
+    const petItems = S.pets.map((p) => `<span>${esc(p.name)}: ${B.pets.bondName(p.bond || 0)}</span>`).join('');
+    const petTags = petItems ? `<div class="tags">${petItems}</div>` : '';
     const m = modal({ title: 'Hồ sơ của Bun', cls: 'wide', html: `<div class="profile"><div>${A.portrait(S.bun.outfit, 'sit', mood === 'sad' ? 'sad' : 'happy')}</div><div>
       <label class="hint" for="bunName" style="margin:0 0 4px;display:block">Tên gọi</label><input type="text" id="bunName" maxlength="16" value="${esc(S.bun.name)}">
       <p style="margin-top:8px">Đời thứ ${S.bun.gen} · ngày thứ ${B.gen.daysTogether()} bên nhau · ${moodText}</p>
@@ -279,8 +352,8 @@
       <div class="tags">${B.traits().map((t) => `<span title="${t.desc}">${t.name}</span>`).join('')}</div>
       <div class="kv">${STAT_DEFS.map((d) => `<span style="color:${d[3]};display:grid">${ic(d[1])}</span><span><span style="font-size:12.5px">${d[2]}</span><div class="meter" style="--v:${Math.round(st[d[0]])};--c:${d[3]}"><i></i></div></span><b>${Math.round(st[d[0]])}%</b>`).join('')}</div>
       <div class="facts"><div><b>${c.tasks}</b> việc cùng hoàn thành</div><div><b>${c.focusMin}</b> phút ngồi cùng</div><div><b>${c.pet}</b> lần vuốt ve</div><div><b>${c.play}</b> lần chơi đùa</div><div><b>${c.feed}</b> bữa ăn</div><div><b>${S.tickets}</b> vé xe về nhà</div><div><b>${(S.bun.weight || 1).toFixed(2).replace('.', ',')} kg</b> ${B.nutri.condition().label.toLowerCase()}</div><div><b>${B.nutri.health()}</b> điểm sức khỏe</div></div>
-      ${S.pets.length ? `<div class="tags">${S.pets.map((p) => `<span>${esc(p.name)}: ${B.pets.bondName(p.bond || 0)}</span>`).join('')}</div>` : ''}
-      <p class="hint">${B.rest.activeAt(B.now()) ? 'Bà đang trông Bun, mọi chỉ số được giữ ổn định.' : limit ? `Lần chăm sóc gần nhất: ${U.fmtAway(B.now() - S.lastCareAt)} trước. Nếu vắng quá ${limit} giờ, Bun sẽ về quê ở với ông bà.` : 'Chế độ Thong thả: Bun luôn ở đây chờ bạn.'}</p>
+      ${petTags}
+      <p class="hint">${careMessage}</p>
     </div></div>` });
     const inp = $('#bunName', m.body);
     inp.addEventListener('change', () => { const v = inp.value.trim().slice(0, 16); if (v) { S.bun.name = v; B.store.save(); B.emit('change'); } });
@@ -290,11 +363,14 @@
   function hourLabel(h) { return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`; }
   function settingsHTML() {
     const S = B.S, r = S.settings.rest, restOn = B.rest.activeAt(B.now());
+    const restUntil = r.until ? ' đến ' + U.fmtDateTime(r.until) : '';
+    const restRow = restOn
+      ? `<div class="row"><span class="tags"><span>Bà đang trông Bun${restUntil}</span></span><span class="grow"></span><button class="btn primary sm" data-rest="off">Mình về rồi</button></div>`
+      : '<div class="row"><select id="restDays" aria-label="Thời gian nghỉ"><option value="0">Đến khi mình quay lại</option><option value="1">1 ngày</option><option value="3">3 ngày</option><option value="7">7 ngày</option><option value="14">14 ngày</option></select><span class="grow"></span><button class="btn soft sm" data-rest="on">Nhờ bà trông Bun</button></div>';
     return `<div class="set-sec"><h3>Nhịp độ chăm sóc</h3><p>Chọn mức phù hợp với cuộc sống của bạn. Có thể đổi bất cứ lúc nào.</p>
         <div class="opts">${Object.keys(B.DIFF).map((k) => `<button class="opt ${S.settings.difficulty === k ? 'on' : ''}" data-diff="${k}"><strong>${B.DIFF[k].label}</strong><small>${B.DIFF[k].desc}</small></button>`).join('')}</div></div>
       <div class="set-sec"><h3>Chế độ nghỉ</h3><p>Khi bạn bận, đi xa hoặc cần nghỉ, bà sẽ sang trông Bun. Chỉ số được giữ ổn định, chuỗi ngày không bị đứt.</p>
-        ${restOn ? `<div class="row"><span class="tags"><span>Bà đang trông Bun${r.until ? ` đến ${U.fmtDateTime(r.until)}` : ''}</span></span><span class="grow"></span><button class="btn primary sm" data-rest="off">Mình về rồi</button></div>`
-        : `<div class="row"><select id="restDays" aria-label="Thời gian nghỉ"><option value="0">Đến khi mình quay lại</option><option value="1">1 ngày</option><option value="3">3 ngày</option><option value="7">7 ngày</option><option value="14">14 ngày</option></select><span class="grow"></span><button class="btn soft sm" data-rest="on">Nhờ bà trông Bun</button></div>`}</div>
+        ${restRow}</div>
       <div class="set-sec"><h3>Sao lưu dữ liệu</h3><p>Dữ liệu được lưu ngay trong trình duyệt của máy này. Hãy xuất một tệp sao lưu thỉnh thoảng, nhất là trước khi xóa dữ liệu trình duyệt hoặc đổi máy.</p>
         <div class="row"><button class="btn soft sm" data-export>${ic('download')}Xuất tệp sao lưu</button><button class="btn soft sm" data-import>${ic('upload')}Nhập từ tệp</button></div></div>
       <div class="set-sec"><h3>Hiển thị</h3>
@@ -312,24 +388,27 @@
       a.download = `hien-nha-bun-${B.time.today()}.json`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-      toast(`Đã xuất tệp sao lưu vào thư mục Tải xuống${photos.length ? `, kèm ${photos.length} ảnh trên tường` : ''}.`, { icon: 'download' });
-    });
+      const photoText = photos.length ? `, kèm ${photos.length} ảnh trên tường` : '';
+      toast(`Đã xuất tệp sao lưu vào thư mục Tải xuống${photoText}.`, { icon: 'download' });
+    }).catch(() => toast('Không thể tạo tệp sao lưu. Hãy thử lại.', { icon: 'x' }));
   }
-  function importFromText(text) {
+  async function importFromText(text) {
     let s, photos = [];
     try { s = B.store.parseImport(text); photos = JSON.parse(text).photos || []; } catch (err) { return toast(esc(err.message), { icon: 'x', ms: 6000 }); }
-    return confirmBox('Nhập dữ liệu từ tệp?', `Tệp này có ${s.tasks.length} việc đang mở, ${s.coins || 0} xu, Bun đời thứ ${(s.bun && s.bun.gen) || 1}${photos.length ? `, ${photos.length} ảnh` : ''}. Dữ liệu hiện tại trên máy sẽ bị thay thế.`, 'Thay thế', true).then((ok) => {
-      if (!ok) return;
-      if (!B.store.applyImport(s)) return toast('Không lưu được dữ liệu vừa nhập.', { icon: 'x' });
-      B.skipSave = true;
-      return B.photos.importAll(photos).then(() => location.reload());
-    });
+    const photoText = photos.length ? `, ${photos.length} ảnh` : '';
+    const summary = `Tệp này có ${s.tasks.length} việc đang mở, ${s.coins || 0} xu, Bun đời thứ ${(s.bun?.gen) || 1}${photoText}. Dữ liệu hiện tại trên máy sẽ bị thay thế.`;
+    const ok = await confirmBox('Nhập dữ liệu từ tệp?', summary, 'Thay thế', true);
+    if (!ok) return;
+    if (!B.store.applyImport(s)) return toast('Không lưu được dữ liệu vừa nhập.', { icon: 'x' });
+    B.skipSave = true;
+    await B.photos.importAll(photos);
+    location.reload();
   }
   function openSettings() {
     const m = modal({ title: 'Cài đặt', onClose() { /* giữ nguyên chế độ xem thử cho tới khi bấm "Về giờ thật" */ } });
     const draw = () => m.render(settingsHTML());
     draw();
-    m.body.addEventListener('click', (e) => {
+    m.body.addEventListener('click', async (e) => {
       const t = e.target, d = t.closest('[data-diff]'), rest = t.closest('[data-rest]');
       if (d) { B.S.settings.difficulty = d.dataset.diff; B.S.lastCareAt = Math.max(B.S.lastCareAt, B.now() - 24 * HOUR); B.store.save(); B.emit('change'); return draw(); }
       if (rest) {
@@ -341,7 +420,14 @@
       if (t.closest('[data-export]')) return doExport();
       if (t.closest('[data-import]')) return $('#importFile').click();
       if (t.closest('[data-realtime]')) { B.time.preview = null; B.time.weatherPreview = null; B.scene.updateLight(); renderHud(); return draw(); }
-      if (t.closest('[data-reset]')) confirmBox('Xóa toàn bộ dữ liệu?', 'Mọi thứ sẽ trở về ngày đầu tiên và không thể khôi phục, trừ khi bạn đã xuất tệp sao lưu.', 'Xóa hết', true).then((ok) => { if (ok) { B.skipSave = true; B.store.reset(); B.photos.clearAll().then(() => location.reload()); } });
+      if (t.closest('[data-reset]')) {
+        try {
+          const ok = await confirmBox('Xóa toàn bộ dữ liệu?', 'Mọi thứ sẽ trở về ngày đầu tiên và không thể khôi phục, trừ khi bạn đã xuất tệp sao lưu.', 'Xóa hết', true);
+          if (!ok) return;
+          B.skipSave = true; B.store.reset();
+          await B.photos.clearAll(); location.reload();
+        } catch (error) { toast(`Không thể xóa dữ liệu đã lưu: ${esc(error.message || 'Hãy thử lại.')}`, { icon: 'x' }); }
+      }
     });
     m.body.addEventListener('input', (e) => {
       if (e.target.id === 'hourPrev') { B.time.preview = +e.target.value; $('#hourLbl', m.body).textContent = hourLabel(B.time.preview); B.scene.updateLight(); renderHud(); }
@@ -355,12 +441,18 @@
   /* ---------- Nghi thức sáng, tối ---------- */
   function openSummary() {
     const S = B.S, s = B.tasks.summary(), tips = B.tasks.suggestions(s), pct = Math.round(s.rate * 100), h = B.time.hour(), late = h >= 19 || h < 4;
-    const line = !s.total ? 'Một ngày thong thả cũng là một ngày tốt.' : pct === 100 ? 'Bạn đã làm xong tất cả. Bun rất tự hào.' : pct >= 60 ? 'Một ngày khá ổn. Phần còn lại để mai làm tiếp.' : 'Có ngày chậm một chút cũng không sao. Mai mình thử lại.';
+    let line = 'Có ngày chậm một chút cũng không sao. Mai mình thử lại.';
+    if (!s.total) line = 'Một ngày thong thả cũng là một ngày tốt.';
+    else if (pct === 100) line = 'Bạn đã làm xong tất cả. Bun rất tự hào.';
+    else if (pct >= 60) line = 'Một ngày khá ổn. Phần còn lại để mai làm tiếp.';
+    const tipsHTML = tips.length ? tips.map((t) => `<li>${ic('arrow')}<span>${esc(t)}</span></li>`).join('') : `<li>${ic('arrow')}<span>Cứ giữ nhịp như hôm nay.</span></li>`;
+    let nightAction = '<button class="btn primary" data-night data-autofocus>' + ic('moon') + (late ? 'Tắt đèn, chúc Bun ngủ ngon' : 'Ghi vào nhật ký hôm nay') + ' (+5 xu)</button>';
+    if (S.day.eveningDone) nightAction = '<p class="hint" style="margin:0;text-align:center">Bạn đã chúc Bun ngủ ngon hôm nay rồi.</p>';
     const m = modal({ title: 'Tổng kết hôm nay', html: `<div class="sum-top"><div class="ring" style="--p:${pct}"><span>${pct}<small>%</small></span></div><div><strong style="font:700 17px var(--font-h);color:var(--brown-d)">${s.done}/${s.total} việc hoàn thành</strong><p style="margin:2px 0 0">${line}</p></div></div>
       <div class="sum-grid"><div class="card"><b>${s.am[0]}/${s.am[1]}</b><span>Ca sáng</span></div><div class="card"><b>${s.pm[0]}/${s.pm[1]}</b><span>Ca chiều tối</span></div><div class="card"><b>${s.coins}</b><span>Xu kiếm được</span></div></div>
-      <h3 class="sec-title" style="margin-top:0">Gợi ý cho ngày mai</h3><ul class="tips">${tips.map((t) => `<li>${ic('arrow')}<span>${esc(t)}</span></li>`).join('') || `<li>${ic('arrow')}<span>Cứ giữ nhịp như hôm nay.</span></li>`}</ul>
+      <h3 class="sec-title" style="margin-top:0">Gợi ý cho ngày mai</h3><ul class="tips">${tipsHTML}</ul>
       <div class="col-btns"><button class="btn soft" data-plan>${ic('list')}Lên kế hoạch ngày mai</button>
-        ${S.day.eveningDone ? '<p class="hint" style="margin:0;text-align:center">Bạn đã chúc Bun ngủ ngon hôm nay rồi.</p>' : `<button class="btn primary" data-night data-autofocus>${ic('moon')}${late ? 'Tắt đèn, chúc Bun ngủ ngon' : 'Ghi vào nhật ký hôm nay'} (+5 xu)</button>`}</div>` });
+        ${nightAction}</div>` });
     m.body.addEventListener('click', (e) => {
       if (e.target.closest('[data-plan]')) { m.close(); setTab('tomorrow'); }
       if (e.target.closest('[data-night]')) {
@@ -380,8 +472,13 @@
     if (S.day.morningDone || ui.morningShown || ui.modals.length) return;
     ui.morningShown = true;
     const y = S.history[U.addDays(B.time.today(), -1)], list = B.tasks.list(B.time.today());
-    const m = modal({ title: 'Chào buổi sáng', html: `<div class="hello">${A.avatar(S.bun.outfit)}<div><p>${y && y.total ? `Hôm qua bạn xong ${y.done}/${y.total} việc.` : 'Một ngày mới bắt đầu.'} ${list.length ? `Hôm nay có ${list.length} việc đang chờ:` : 'Hôm nay chưa có kế hoạch. Thử chọn ba việc chính nhé.'}</p>
-        ${list.length ? `<ol class="plain-list">${list.slice(0, 4).map((t) => `<li>${esc(t.title)}</li>`).join('')}${list.length > 4 ? `<li>và ${list.length - 4} việc nữa</li>` : ''}</ol>` : ''}</div></div>
+    const yesterday = y?.total ? `Hôm qua bạn xong ${y.done}/${y.total} việc.` : 'Một ngày mới bắt đầu.';
+    const today = list.length ? `Hôm nay có ${list.length} việc đang chờ:` : 'Hôm nay chưa có kế hoạch. Thử chọn ba việc chính nhé.';
+    const taskItems = list.slice(0, 4).map((t) => `<li>${esc(t.title)}</li>`).join('');
+    const extraTask = list.length > 4 ? '<li>và ' + (list.length - 4) + ' việc nữa</li>' : '';
+    const taskList = list.length ? '<ol class="plain-list">' + taskItems + extraTask + '</ol>' : '';
+    const m = modal({ title: 'Chào buổi sáng', html: `<div class="hello">${A.avatar(S.bun.outfit)}<div><p>${yesterday} ${today}</p>
+        ${taskList}</div></div>
       <div class="row end"><button class="btn ghost" data-close>Để sau</button><button class="btn primary" data-open data-autofocus>${ic('sun')}Kéo rèm đón ngày mới (+5 xu)</button></div>` });
     m.body.addEventListener('click', (e) => { if (e.target.closest('[data-open]')) { m.close(); doMorning(); } });
   }
@@ -425,9 +522,9 @@
   /* ---------- Quà bất ngờ ---------- */
   function surprise() {
     const S = B.S, now = B.now(), bs = B.bun.state;
-    if (S.bun.away || S.focus || (B.walk && B.walk.state.on) || ui.modals.length || now - S.lastSurprise < 4 * HOUR || bs.pose === 'sleep' || bs.busy) return false;
+    if (S.bun.away || S.focus || (B.walk?.state.on) || ui.modals.length || now - S.lastSurprise < 4 * HOUR || bs.pose === 'sleep' || bs.busy) return false;
     S.lastSurprise = now;
-    const pool = B.TREASURES.filter((t) => S.treasures.indexOf(t.id) < 0);
+    const pool = B.TREASURES.filter((t) => !S.treasures.includes(t.id));
     if (pool.length && Math.random() < 0.55) {
       const t = U.pick(pool);
       S.treasures.push(t.id);
@@ -466,21 +563,18 @@
     $('#btnJournal').addEventListener('click', openJournal);
     $('#btnSettings').addEventListener('click', openSettings);
     $('#btnProfile').addEventListener('click', openProfile);
-    $('#focusBar').addEventListener('click', (e) => { if (e.target.closest('[data-stopfocus]')) confirmBox('Dừng phiên tập trung?', 'Phiên dừng giữa chừng sẽ không được tính thưởng, nhưng cũng không bị trừ gì cả.', 'Dừng', false).then((ok) => ok && B.focus.cancel()); });
+    $('#focusBar').addEventListener('click', (e) => { if (e.target.closest('[data-stopfocus]')) confirmBox('Dừng phiên tập trung?', 'Phiên dừng giữa chừng sẽ không được tính thưởng, nhưng cũng không bị trừ gì cả.', 'Dừng', false).then((ok) => { if (ok) B.focus.cancel(); }).catch(() => toast('Không thể dừng phiên tập trung. Hãy thử lại.', { icon: 'x' })); });
     $('#notice').addEventListener('click', () => ($('#notice').hidden = true));
     $('#importFile').addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
+      const file = e.target.files?.[0];
       if (!file) return;
-      const rd = new FileReader();
-      rd.onload = () => importFromText(String(rd.result));
-      rd.onerror = () => toast('Không đọc được tệp.', { icon: 'x' });
-      rd.readAsText(file);
+      file.text().then(importFromText).catch(() => toast('Không đọc được tệp.', { icon: 'x' }));
       e.target.value = '';
     });
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       if (!$('#popover').hidden) return closePopover();
-      const top = ui.modals[ui.modals.length - 1];
+      const top = ui.modals.at(-1);
       if (top) { if (!top.locked) top.close(); } else if (B.planui.state.form || B.planui.state.menu) { B.planui.state.form = null; B.planui.state.menu = null; renderTabs(); }
     });
     B.on('tasks', () => { renderTabs(); renderHud(); B.scene.updateJar(); });

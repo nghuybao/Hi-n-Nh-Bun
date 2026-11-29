@@ -4,19 +4,24 @@
   const B = window.B, U = B.util, A = B.art;
   let L = null;
 
-  const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const rgb = (h) => { const n = Number.parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
-  const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; };
+  const hash = (str) => { let h = 2166136261; for (const char of str) { h ^= char.codePointAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; };
   const el = (id) => document.getElementById(id);
 
   function weather() {
     if (B.time.weatherPreview) return B.time.weatherPreview;
     const d = new Date(B.now()), r = hash(U.dateKey(d) + ':' + Math.floor(d.getHours() / 6));
-    return r < 0.16 ? 'rain' : r < 0.4 ? 'cloudy' : 'clear';
+    if (r < 0.16) return 'rain';
+    if (r < 0.4) return 'cloudy';
+    return 'clear';
   }
   function season() {
     const m = new Date(B.now()).getMonth() + 1;
-    return m >= 2 && m <= 4 ? 'spring' : m >= 5 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
+    if (m >= 2 && m <= 4) return 'spring';
+    if (m >= 5 && m <= 8) return 'summer';
+    if (m >= 9 && m <= 11) return 'autumn';
+    return 'winter';
   }
 
   /* ---------- Bố cục co giãn theo tỉ lệ khung nhìn ---------- */
@@ -45,15 +50,14 @@
       floor: { x1: 80, x2: W - 80, y1: 592, y2: 768 },
     };
     // Vị trí người dùng đã kéo thả (lưu trong house.pos) đè lên vị trí mặc định
-    const ov = B.S.house.pos || {}, at = (k) => ov[k] && isFinite(ov[k].x) && isFinite(ov[k].y) ? { x: U.clamp(ov[k].x, 40, W - 40), y: U.clamp(ov[k].y, 560, 790) } : null;
-    let o;
-    if ((o = at('bed'))) { lay.bed.cx = o.x; lay.bed.cy = o.y; }
-    if ((o = at('rug'))) { lay.rug.cx = o.x; lay.rug.cy = o.y; }
-    if ((o = at('plant'))) { lay.plant.x = o.x; lay.plant.y = o.y; }
-    if ((o = at('lamp'))) { lay.lamp.x = o.x; lay.lamp.y = o.y; }
-    if ((o = at('bowlFood'))) { lay.bowls.fx = o.x; lay.bowls.fy = o.y; }
-    if ((o = at('bowlWater'))) { lay.bowls.wx = o.x; lay.bowls.wy = o.y; }
-    Object.keys(lay.toys).forEach((k) => { if ((o = at(k))) lay.toys[k] = { x: o.x, y: o.y }; });
+    const ov = B.S.house.pos || {}, at = (k) => ov[k] && Number.isFinite(+ov[k].x) && Number.isFinite(+ov[k].y) ? { x: U.clamp(ov[k].x, 40, W - 40), y: U.clamp(ov[k].y, 560, 790) } : null;
+    const bed = at('bed'); if (bed) { lay.bed.cx = bed.x; lay.bed.cy = bed.y; }
+    const rug = at('rug'); if (rug) { lay.rug.cx = rug.x; lay.rug.cy = rug.y; }
+    const plant = at('plant'); if (plant) { lay.plant.x = plant.x; lay.plant.y = plant.y; }
+    const lamp = at('lamp'); if (lamp) { lay.lamp.x = lamp.x; lay.lamp.y = lamp.y; }
+    const foodBowl = at('bowlFood'); if (foodBowl) { lay.bowls.fx = foodBowl.x; lay.bowls.fy = foodBowl.y; }
+    const waterBowl = at('bowlWater'); if (waterBowl) { lay.bowls.wx = waterBowl.x; lay.bowls.wy = waterBowl.y; }
+    Object.keys(lay.toys).forEach((k) => { const toy = at(k); if (toy) lay.toys[k] = { x: toy.x, y: toy.y }; });
     return lay;
   }
 
@@ -219,13 +223,13 @@
     }
     if (p.lamp) s += `<g id="floorLamp" ${tf('lamp', L.lamp.x, L.lamp.y)}>${A.lamp(p.lamp)}</g>`;
     s += `<g id="bowlFood" ${tf('bowlFood', L.bowls.fx, L.bowls.fy)}></g><g id="bowlWater" ${tf('bowlWater', L.bowls.wx, L.bowls.wy)}></g>`;
-    S.house.owned.filter((id) => id.indexOf('toy_') === 0 && stored.indexOf(id) < 0).forEach((id) => {
+    S.house.owned.filter((id) => id.startsWith('toy_') && !stored.includes(id)).forEach((id) => {
       const q = L.toys[id];
       if (q) s += `<g class="toy" data-toy="${id}" ${tf(id, q.x, q.y)}>${A.toy(id)}</g>`;
     });
     if (p.plant) s += `<g ${tf('plant', L.plant.x, L.plant.y)}>${A.plant(p.plant)}</g>`;
     // Đồ riêng của các bạn, mỗi bạn một góc
-    if (B.pets && B.pets.objects) B.pets.objects(L).forEach((o) => (s += `<g class="pet-obj" data-owner="${o.pet.id}" ${tf(o.key, o.x, o.y)}>${o.html}</g>`));
+    if (B.pets?.objects) B.pets.objects(L).forEach((o) => (s += `<g class="pet-obj" data-owner="${o.pet.id}" ${tf(o.key, o.x, o.y)}>${o.html}</g>`));
     s += (B.friends ? B.friends.svg() : '') + A.bun({ id: 'bun', outfit: S.bun.outfit }) + '</g>';
     return s;
   }
@@ -276,28 +280,76 @@
     return h >= 22.5 || h < 5 || (S.day.eveningDone && h >= 19) || (!S.day.morningDone && h < 12);
   }
   let lightState = {};
+  function updateSky(h, wx, k, w) {
+    let top = k.top, bot = k.bot;
+    if (wx === 'rain') { top = mix(top, '#6F7C8C', 0.6); bot = mix(bot, '#A9B4BE', 0.6); }
+    else if (wx === 'cloudy') { top = mix(top, '#9AA9B8', 0.35); bot = mix(bot, '#D5DCE0', 0.35); }
+    el('skyTop').setAttribute('stop-color', top); el('skyBot').setAttribute('stop-color', bot);
+    const dp = (h - 5.6) / 13, np = (((h - 18.6) % 24) + 24) % 24 / 11;
+    updateSun(dp, wx, w); updateMoon(np, wx, w);
+    el('stars').setAttribute('opacity', (k.star * (wx === 'clear' ? 1 : 0.15)).toFixed(2));
+    U.$$('#svgBg .dim').forEach((e) => e.setAttribute('fill', mix(e.dataset.c, '#0C1430', k.dark)));
+    let overcast = 0;
+    if (wx === 'rain') overcast = 0.5;
+    else if (wx === 'cloudy') overcast = 0.22;
+    el('overcast').setAttribute('opacity', overcast);
+    el('rain').style.display = wx === 'rain' ? '' : 'none';
+    el('clouds').setAttribute('opacity', wx === 'clear' ? 0.9 : 0.5);
+  }
+  function updateSun(dp, wx, w) {
+    const sun = el('sun');
+    if (dp <= 0 || dp >= 1 || wx === 'rain') { sun.style.display = 'none'; return; }
+    sun.style.display = '';
+    sun.setAttribute('cx', (w.x1 + dp * w.w).toFixed(1));
+    sun.setAttribute('cy', (w.bot - 40 - Math.sin(Math.PI * dp) * (w.bot - w.top) * 0.95).toFixed(1));
+    sun.setAttribute('opacity', wx === 'cloudy' ? 0.45 : 1);
+    sun.setAttribute('fill', mix('#FFEFB0', '#FFB36B', Math.pow(Math.abs(dp - 0.5) * 2, 3)));
+  }
+  function updateMoon(np, wx, w) {
+    const moon = el('moon');
+    if (np <= 0 || np >= 1 || wx !== 'clear') { moon.style.display = 'none'; return; }
+    moon.style.display = '';
+    moon.setAttribute('transform', `translate(${(w.x1 + 20 + np * (w.w - 40)).toFixed(1)},${(w.bot - 70 - Math.sin(Math.PI * np) * (w.bot - w.top) * 0.55).toFixed(1)})`);
+  }
+  function lampSources(S, lampOn) {
+    const src = [];
+    if (!lampOn) return src;
+    src.push({ x: L.deskLamp.x, y: L.deskLamp.y + 30, r: 440, a: 1, halo: 64, hy: L.deskLamp.y });
+    const lamp = S.house.placed.lamp;
+    if (lamp) { const y = L.lamp.y - (lamp === 'lamp1' ? 250 : 170); src.push({ x: L.lamp.x, y: y + 40, r: 420, a: 1, halo: lamp === 'lamp1' ? 70 : 84, hy: y }); }
+    if (S.house.placed.lights) for (let x = 85; x < L.W; x += 190) src.push({ x, y: 100, r: 170, a: 0.75, halo: 0 });
+    return src;
+  }
+  function effectSources(S, lampOn, fireOn, dark) {
+    const src = [];
+    if (fireOn) src.push({ x: L.shelf.cx, y: 500, r: lampOn ? 340 : 280, a: 1, halo: 78, hy: 500, cls: 'flick' });
+    if (!lampOn && dark) src.push({ x: L.jar.x, y: L.jar.y, r: 110, a: 0.55, halo: 26, hy: L.jar.y });
+    return src;
+  }
+  function drawLightSources(S, lampOn, fireOn, dark) {
+    const sources = lampSources(S, lampOn).concat(effectSources(S, lampOn, fireOn, dark));
+    el('cuts').innerHTML = sources.map((source) => `<circle class="${source.cls || ''}" cx="${source.x}" cy="${source.y}" r="${source.r}" fill="url(#cut)" opacity="${source.a}"/>`).join('');
+    el('halos').innerHTML = sources.filter((source) => source.halo).map((source) => `<circle class="${source.cls || ''}" cx="${source.x}" cy="${source.hy}" r="${source.halo * 1.7}" fill="url(#halo)" opacity=".55"/>`).join('');
+  }
+  function updateBeam(h, wx, k, w, lampOn, closed) {
+    let weatherFactor = 1;
+    if (wx === 'rain') weatherFactor = 0.08;
+    else if (wx === 'cloudy') weatherFactor = 0.45;
+    let ba = k.beam * weatherFactor, bc = k.bc, dx = -150 + 300 * U.clamp((h - 6) / 12, 0, 1);
+    if (ba < 0.02 && (h >= 20 || h < 4.6) && wx === 'clear' && !lampOn) { ba = 0.3; bc = '#C9D6FF'; dx = 70; }
+    if (closed) ba *= 0.12;
+    const beam = el('beam'), patch = el('patch');
+    if (ba <= 0.015) { beam.setAttribute('opacity', 0); patch.setAttribute('opacity', 0); return; }
+    const p1 = w.x1 + dx, p2 = w.x2 + dx, q1 = p1 + dx * 0.45 - 12, q2 = p2 + dx * 0.45 + 12;
+    beam.setAttribute('points', `${w.x1},${w.top} ${w.x2},${w.top} ${q2},736 ${q1},736`);
+    patch.setAttribute('points', `${p1},604 ${p2},604 ${q2},736 ${q1},736`);
+    patch.setAttribute('fill', bc); el('beamC1').setAttribute('stop-color', bc); el('beamC2').setAttribute('stop-color', bc);
+    beam.setAttribute('opacity', (ba * 0.42).toFixed(3)); patch.setAttribute('opacity', (ba * 0.62).toFixed(3));
+  }
   function updateLight() {
     if (!L) return;
     const S = B.S, h = B.time.visualHour(), wx = weather(), k = sample(h), w = L.win, scene = el('scene');
-    let top = k.top, bot = k.bot;
-    if (wx === 'rain') { top = mix(top, '#6F7C8C', 0.6); bot = mix(bot, '#A9B4BE', 0.6); } else if (wx === 'cloudy') { top = mix(top, '#9AA9B8', 0.35); bot = mix(bot, '#D5DCE0', 0.35); }
-    el('skyTop').setAttribute('stop-color', top); el('skyBot').setAttribute('stop-color', bot);
-
-    const sun = el('sun'), moon = el('moon'), dp = (h - 5.6) / 13, np = (((h - 18.6) % 24) + 24) % 24 / 11;
-    if (dp > 0 && dp < 1 && wx !== 'rain') {
-      sun.style.display = '';
-      sun.setAttribute('cx', (w.x1 + dp * w.w).toFixed(1)); sun.setAttribute('cy', (w.bot - 40 - Math.sin(Math.PI * dp) * (w.bot - w.top) * 0.95).toFixed(1));
-      sun.setAttribute('opacity', wx === 'cloudy' ? 0.45 : 1); sun.setAttribute('fill', mix('#FFEFB0', '#FFB36B', Math.pow(Math.abs(dp - 0.5) * 2, 3)));
-    } else sun.style.display = 'none';
-    if (np > 0 && np < 1 && wx === 'clear') {
-      moon.style.display = '';
-      moon.setAttribute('transform', `translate(${(w.x1 + 20 + np * (w.w - 40)).toFixed(1)},${(w.bot - 70 - Math.sin(Math.PI * np) * (w.bot - w.top) * 0.55).toFixed(1)})`);
-    } else moon.style.display = 'none';
-    el('stars').setAttribute('opacity', (k.star * (wx === 'clear' ? 1 : 0.15)).toFixed(2));
-    U.$$('#svgBg .dim').forEach((e) => e.setAttribute('fill', mix(e.dataset.c, '#0C1430', k.dark)));
-    el('overcast').setAttribute('opacity', wx === 'rain' ? 0.5 : wx === 'cloudy' ? 0.22 : 0);
-    el('rain').style.display = wx === 'rain' ? '' : 'none';
-    el('clouds').setAttribute('opacity', wx === 'clear' ? 0.9 : 0.5);
+    updateSky(h, wx, k, w);
 
     const dark = h >= 17.7 || h < 6.6;
     const lightsOff = (S.day.eveningDone && B.time.preview == null && (h >= 19 || h < 5)) || h >= 23.5 || h < 5;
@@ -308,30 +360,10 @@
     if (lampOn) amb = mix(amb, '#DDBB96', 0.36);
     el('amb').setAttribute('fill', amb);
 
-    const src = [];
-    if (lampOn) {
-      src.push({ x: L.deskLamp.x, y: L.deskLamp.y + 30, r: 440, a: 1, halo: 64, hy: L.deskLamp.y });
-      const lp = S.house.placed.lamp;
-      if (lp) { const ly = L.lamp.y - (lp === 'lamp1' ? 250 : 170); src.push({ x: L.lamp.x, y: ly + 40, r: 420, a: 1, halo: lp === 'lamp1' ? 70 : 84, hy: ly }); }
-      if (S.house.placed.lights) for (let x = 85; x < L.W; x += 190) src.push({ x, y: 100, r: 170, a: 0.75, halo: 0 });
-    }
-    if (fireOn) src.push({ x: L.shelf.cx, y: 500, r: lampOn ? 340 : 280, a: 1, halo: 78, hy: 500, cls: 'flick' });
-    if (!lampOn && dark) src.push({ x: L.jar.x, y: L.jar.y, r: 110, a: 0.55, halo: 26, hy: L.jar.y });
-    el('cuts').innerHTML = src.map((s) => `<circle class="${s.cls || ''}" cx="${s.x}" cy="${s.y}" r="${s.r}" fill="url(#cut)" opacity="${s.a}"/>`).join('');
-    el('halos').innerHTML = src.filter((s) => s.halo).map((s) => `<circle class="${s.cls || ''}" cx="${s.x}" cy="${s.hy}" r="${s.halo * 1.7}" fill="url(#halo)" opacity=".55"/>`).join('');
+    drawLightSources(S, lampOn, fireOn, dark);
 
     const closed = curtainsClosed(h);
-    let ba = k.beam * (wx === 'rain' ? 0.08 : wx === 'cloudy' ? 0.45 : 1), bc = k.bc, dx = -150 + 300 * U.clamp((h - 6) / 12, 0, 1);
-    if (ba < 0.02 && (h >= 20 || h < 4.6) && wx === 'clear' && !lampOn) { ba = 0.3; bc = '#C9D6FF'; dx = 70; }
-    if (closed) ba *= 0.12;
-    const beam = el('beam'), patch = el('patch');
-    if (ba > 0.015) {
-      const p1 = w.x1 + dx, p2 = w.x2 + dx, q1 = p1 + dx * 0.45 - 12, q2 = p2 + dx * 0.45 + 12;
-      beam.setAttribute('points', `${w.x1},${w.top} ${w.x2},${w.top} ${q2},736 ${q1},736`);
-      patch.setAttribute('points', `${p1},604 ${p2},604 ${q2},736 ${q1},736`);
-      patch.setAttribute('fill', bc); el('beamC1').setAttribute('stop-color', bc); el('beamC2').setAttribute('stop-color', bc);
-      beam.setAttribute('opacity', (ba * 0.42).toFixed(3)); patch.setAttribute('opacity', (ba * 0.62).toFixed(3));
-    } else { beam.setAttribute('opacity', 0); patch.setAttribute('opacity', 0); }
+    updateBeam(h, wx, k, w, lampOn, closed);
 
     scene.classList.toggle('lamp-on', lampOn);
     scene.classList.toggle('fire-on', fireOn);
@@ -349,7 +381,12 @@
 
   function updateBowls() {
     if (!L) return;
-    const st = B.S.bun.stats, lv = (v) => (v > 60 ? 2 : v > 28 ? 1 : 0);
+    const st = B.S.bun.stats;
+    const lv = (v) => {
+      if (v > 60) return 2;
+      if (v > 28) return 1;
+      return 0;
+    };
     if (el('bowlFood')) el('bowlFood').innerHTML = A.bowl('food', lv(st.hunger));
     if (el('bowlWater')) el('bowlWater').innerHTML = A.bowl('water', lv(st.thirst));
   }
@@ -366,7 +403,7 @@
   function sortAll() {
     const g = el('sorted'), bun = el('bun');
     Array.from(g.children).filter((c) => c !== bun).sort((a, b) => +a.dataset.y - +b.dataset.y).forEach((c) => g.appendChild(c));
-    placeBun(bun && bun._y != null ? bun._y : 700);
+    placeBun(bun?._y ?? 700);
   }
   function placeBun(y) {
     const g = el('sorted'), bun = el('bun');
@@ -374,7 +411,7 @@
     bun._y = y;
     let before = null;
     for (const c of g.children) { if (c !== bun && +c.dataset.y > y) { before = c; break; } }
-    if (bun.nextElementSibling !== before) g.insertBefore(bun, before);
+    if (bun.nextElementSibling !== before) before ? before.before(bun) : g.append(bun);
   }
   function moveToy(id, x, y) {
     const t = U.$(`#sorted .toy[data-toy="${id}"]`);

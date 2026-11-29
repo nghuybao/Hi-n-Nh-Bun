@@ -147,30 +147,51 @@
     lie: { d: 'M-56,-70 C-30,-72 10,-69 44,-67 C50,-50 50,-20 44,-2 L-56,-2 C-62,-24 -62,-50 -56,-70Z', box: [-64, -74, 116, 74], trim: [[-64, -74, 13, 74], [37, -74, 15, 74]], wing: [-8, -68], along: 'x' },
     back: { d: 'M-28,-91 C-10,-100 10,-100 28,-91 C44,-78 54,-50 51,-22 L-51,-22 C-54,-50 -44,-78 -28,-91Z', box: [-56, -102, 112, 82], trim: [[-56, -33, 112, 11]], wing: [0, -84], along: 'y' },
   };
+  function stripePattern(g, T, box) {
+    const { x, y, w, h } = box, bands = g.pat === 'bands', step = bands ? 26 : 14, thickness = bands ? 12 : 5;
+    let pattern = '';
+    if (T.along === 'x') for (let xx = x + 16; xx < x + w - 12; xx += step) pattern += `<rect x="${xx}" y="${y}" width="${thickness}" height="${h}" fill="${g.pc}"/>`;
+    else for (let yy = y + 12; yy < y + h - 12; yy += step) pattern += `<rect x="${x}" y="${yy}" width="${w}" height="${thickness}" fill="${g.pc}"/>`;
+    return pattern;
+  }
+  function knitPattern(g, box) {
+    const { x, y, w, h } = box;
+    let pattern = '';
+    for (let yy = y + 10; yy < y + h; yy += 13) {
+      let path = `M${x},${yy}`;
+      for (let xx = x; xx < x + w; xx += 12) path += ' l6,5 l6,-5';
+      pattern += `<path d="${path}" stroke="${g.pc}" stroke-width="1.8" fill="none"/>`;
+    }
+    return pattern;
+  }
+  function zigPattern(g, box) {
+    const { x, y, w, h } = box, middle = y + h * 0.5;
+    let path = `M${x},${middle}`;
+    for (let xx = x; xx < x + w; xx += 16) path += ' l8,-9 l8,9';
+    let pattern = `<path d="${path}" stroke="${g.pc}" stroke-width="4" fill="none" stroke-linejoin="round"/>`;
+    for (let xx = x + 12; xx < x + w; xx += 20) pattern += `<circle cx="${xx}" cy="${middle - 22}" r="2.6" fill="${g.pc}"/><circle cx="${xx + 10}" cy="${middle + 18}" r="2.6" fill="${g.pc}"/>`;
+    return pattern;
+  }
+  function flowerPattern(g, box) {
+    const { x, y, w, h } = box;
+    let pattern = '', row = 0;
+    for (let yy = y + 14; yy < y + h - 6; yy += 22) {
+      for (let xx = x + 18 + (row++ % 2) * 12; xx < x + w - 10; xx += 28) {
+        pattern += `<circle cx="${xx - 3.4}" cy="${yy}" r="3" fill="${g.pc}"/><circle cx="${xx + 3.4}" cy="${yy}" r="3" fill="${g.pc}"/><circle cx="${xx}" cy="${yy - 3.4}" r="3" fill="${g.pc}"/><circle cx="${xx}" cy="${yy + 3.4}" r="3" fill="${g.pc}"/><circle cx="${xx}" cy="${yy}" r="1.8" fill="#fff"/>`;
+      }
+    }
+    return pattern;
+  }
+  function pocketPattern(g, box) {
+    const { x, y, w, h } = box, px = x + w * 0.42, py = y + h * 0.5;
+    return `<rect x="${px}" y="${py}" width="24" height="18" rx="3" fill="${g.pc}"/><path d="M${px + 2},${py + 5} h20" stroke="${g.trim}" stroke-width="1.5" stroke-dasharray="3 2"/><path d="M${x + w * 0.5},${y} v${h}" stroke="${g.trim}" stroke-width="1.4" stroke-dasharray="4 3" opacity=".6"/>`;
+  }
+  const PATTERNS = { stripes: stripePattern, bands: stripePattern, knit: knitPattern, zig: zigPattern, flowers: flowerPattern, pocket: pocketPattern };
   function garment(id, pose) {
     const g = GARMENTS[id], T = TORSO[pose];
     if (!g || !T) return '';
     const cid = 'gc' + ++gid, x = T.box[0], y = T.box[1], w = T.box[2], h = T.box[3];
-    let pat = '';
-    if (g.pat === 'stripes' || g.pat === 'bands') {
-      const step = g.pat === 'bands' ? 26 : 14, th = g.pat === 'bands' ? 12 : 5;
-      if (T.along === 'x') for (let xx = x + 16; xx < x + w - 12; xx += step) pat += `<rect x="${xx}" y="${y}" width="${th}" height="${h}" fill="${g.pc}"/>`;
-      else for (let yy = y + 12; yy < y + h - 12; yy += step) pat += `<rect x="${x}" y="${yy}" width="${w}" height="${th}" fill="${g.pc}"/>`;
-    } else if (g.pat === 'knit') {
-      for (let yy = y + 10; yy < y + h; yy += 13) { let d = `M${x},${yy}`; for (let xx = x; xx < x + w; xx += 12) d += ' l6,5 l6,-5'; pat += `<path d="${d}" stroke="${g.pc}" stroke-width="1.8" fill="none"/>`; }
-    } else if (g.pat === 'zig') {
-      const my = y + h * 0.5;
-      let d = `M${x},${my}`;
-      for (let xx = x; xx < x + w; xx += 16) d += ' l8,-9 l8,9';
-      pat += `<path d="${d}" stroke="${g.pc}" stroke-width="4" fill="none" stroke-linejoin="round"/>`;
-      for (let xx = x + 12; xx < x + w; xx += 20) pat += `<circle cx="${xx}" cy="${my - 22}" r="2.6" fill="${g.pc}"/><circle cx="${xx + 10}" cy="${my + 18}" r="2.6" fill="${g.pc}"/>`;
-    } else if (g.pat === 'flowers') {
-      let n = 0;
-      for (let yy = y + 14; yy < y + h - 6; yy += 22) for (let xx = x + 18 + (n++ % 2) * 12; xx < x + w - 10; xx += 28) pat += `<circle cx="${xx - 3.4}" cy="${yy}" r="3" fill="${g.pc}"/><circle cx="${xx + 3.4}" cy="${yy}" r="3" fill="${g.pc}"/><circle cx="${xx}" cy="${yy - 3.4}" r="3" fill="${g.pc}"/><circle cx="${xx}" cy="${yy + 3.4}" r="3" fill="${g.pc}"/><circle cx="${xx}" cy="${yy}" r="1.8" fill="#fff"/>`;
-    } else if (g.pat === 'pocket') {
-      const px = x + w * 0.42, py = y + h * 0.5;
-      pat += `<rect x="${px}" y="${py}" width="24" height="18" rx="3" fill="${g.pc}"/><path d="M${px + 2},${py + 5} h20" stroke="${g.trim}" stroke-width="1.5" stroke-dasharray="3 2"/><path d="M${x + w * 0.5},${y} v${h}" stroke="${g.trim}" stroke-width="1.4" stroke-dasharray="4 3" opacity=".6"/>`;
-    }
+    const pat = PATTERNS[g.pat]?.(g, T, { x, y, w, h }) || '';
     const trim = T.trim.map((r) => `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" fill="${g.trim}"/>`).join('');
     const wings = g.wings ? `<ellipse cx="${T.wing[0] - 12}" cy="${T.wing[1] - 12}" rx="20" ry="12" fill="#fff" opacity=".85" transform="rotate(-24 ${T.wing[0] - 12} ${T.wing[1] - 12})"/><ellipse cx="${T.wing[0] + 14}" cy="${T.wing[1] - 12}" rx="20" ry="12" fill="#fff" opacity=".85" transform="rotate(24 ${T.wing[0] + 14} ${T.wing[1] - 12})"/>` : '';
     return `${wings}<clipPath id="${cid}"><path d="${T.d}"/></clipPath><g clip-path="url(#${cid})"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${g.base}"/>${pat}${trim}</g><path d="${T.d}" fill="none" stroke="#3A2616" stroke-opacity=".12" stroke-width="2"/>`;
@@ -227,9 +248,10 @@
   // Bun đầy đủ (dùng cho cả diễn viên trong phòng lẫn chân dung tĩnh)
   function bun(opts) {
     const o = opts || {};
-    return `<g class="bun ${o.cls || ''}" ${o.id ? `id="${o.id}"` : ''} data-pose="${o.pose || 'stand'}" data-eyes="${o.eyes || 'open'}" data-mouth="${o.mouth || 'open'}" data-mood="${o.mood || 'happy'}">
+    const idAttr = o.id ? `id="${o.id}"` : '';
+    return `<g class="bun ${o.cls || ''}" ${idAttr} data-pose="${o.pose || 'stand'}" data-eyes="${o.eyes || 'open'}" data-mouth="${o.mouth || 'open'}" data-mood="${o.mood || 'happy'}">
       <ellipse class="bun-shadow" cx="0" cy="0" rx="84" ry="11"/>
-      <g class="bun-flip"><g class="bun-inner">${poses(o.outfit && o.outfit.body)}<g class="head-anchor">${head(o.outfit)}</g></g></g>
+      <g class="bun-flip"><g class="bun-inner">${poses(o.outfit?.body)}<g class="head-anchor">${head(o.outfit)}</g></g></g>
       <g class="bun-fx"></g>
     </g>`;
   }
@@ -383,13 +405,15 @@
   }
 
   // level: 0 trống, 1 vơi, 2 đầy
+  function bowlFill(kind, level) {
+    if (level <= 0) return `<ellipse cx="0" cy="-19" rx="25" ry="5" fill="#4A3A30" opacity=".35"/>`;
+    const full = level > 1;
+    if (kind === 'food') return `<ellipse cx="0" cy="${full ? -21 : -19}" rx="${full ? 25 : 20}" ry="${full ? 8 : 4.5}" fill="#8A5A36"/><circle cx="-8" cy="-23" r="3" fill="#A06B42"/><circle cx="6" cy="-24" r="3" fill="#A06B42"/><circle cx="14" cy="-20" r="2.6" fill="#A06B42"/>`;
+    return `<ellipse cx="0" cy="-19" rx="${full ? 25 : 19}" ry="${full ? 5 : 3.5}" fill="#D4ECF5"/><path d="M-12,-20 q6,-3 12,0" stroke="#fff" stroke-width="1.5" fill="none" opacity=".8"/>`;
+  }
   function bowl(kind, level) {
     const body = kind === 'food' ? '#D98B58' : '#8FB7C9', rim = kind === 'food' ? '#E7A374' : '#A9CAD8';
-    let fill = `<ellipse cx="0" cy="-19" rx="25" ry="5" fill="#4A3A30" opacity=".35"/>`;
-    if (level > 0) {
-      if (kind === 'food') fill = `<ellipse cx="0" cy="${level > 1 ? -21 : -19}" rx="${level > 1 ? 25 : 20}" ry="${level > 1 ? 8 : 4.5}" fill="#8A5A36"/><circle cx="-8" cy="-23" r="3" fill="#A06B42"/><circle cx="6" cy="-24" r="3" fill="#A06B42"/><circle cx="14" cy="-20" r="2.6" fill="#A06B42"/>`;
-      else fill = `<ellipse cx="0" cy="-19" rx="${level > 1 ? 25 : 19}" ry="${level > 1 ? 5 : 3.5}" fill="#D4ECF5"/><path d="M-12,-20 q6,-3 12,0" stroke="#fff" stroke-width="1.5" fill="none" opacity=".8"/>`;
-    }
+    const fill = bowlFill(kind, level);
     const mark = kind === 'food' ? `<path d="M-7,-9 h14 M-9,-11 v4 M9,-11 v4" stroke="#FFF2DC" stroke-width="3" stroke-linecap="round"/>` : `<path d="M0,-14 c3,4 4,5 4,7 a4,4 0 0 1 -8,0 c0,-2 1,-3 4,-7z" fill="#EAF6FA"/>`;
     return `<ellipse cx="0" cy="0" rx="30" ry="5" fill="#000" opacity=".13"/><path d="M-31,-19 L31,-19 L24,0 C16,3 -16,3 -24,0Z" fill="${body}"/><ellipse cx="0" cy="-19" rx="31" ry="7" fill="${rim}"/>${fill}${mark}`;
   }
@@ -447,7 +471,10 @@
     const wrap = (vb, inner) => `<svg viewBox="${vb}" aria-hidden="true">${inner}</svg>`;
     if (s === 'bed') { const b = bed(item.id); return wrap('-150 -112 300 160', b.back + b.front); }
     if (s === 'rug') return wrap('-130 -62 260 124', rug(item.id, 112, 44));
-    if (s === 'plant') return wrap(item.id === 'plant1' ? '-70 -120 140 132' : item.id === 'plant2' ? '-110 -196 220 210' : '-120 -310 240 324', plant(item.id));
+    if (s === 'plant') {
+      const viewBoxes = { plant1: '-70 -120 140 132', plant2: '-110 -196 220 210' };
+      return wrap(viewBoxes[item.id] || '-120 -310 240 324', plant(item.id));
+    }
     if (s === 'lamp') return wrap('-110 -292 220 304', lamp(item.id));
     if (s === 'wall') return wrap('-70 -64 140 128', wall(item.id, outfit));
     if (s === 'toy') return wrap('-40 -46 80 54', toy(item.id));

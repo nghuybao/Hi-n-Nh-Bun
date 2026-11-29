@@ -72,7 +72,7 @@
       if (steps.length) steps.forEach((s) => out.push({ key: t.id + ':' + s.id, task: t, step: s, est: s.est }));
       else {
         let est = t.spent > 0 ? Math.max(10, round5(t.est - t.spent)) : t.est;
-        if (shrink && shrink[t.id]) est = Math.min(est, shrink[t.id]);
+      if (shrink?.[t.id]) { est = Math.min(est, shrink[t.id]); }
         out.push({ key: t.id, task: t, step: null, est });
       }
     });
@@ -82,96 +82,199 @@
   function baseScore(u, date) {
     const t = u.task;
     let s = PW[t.priority] || 25;
-    s += t.diff === 'hard' ? 18 : t.diff === 'med' ? 8 : 0;
+    if (t.diff === 'hard') s += 18;
+    else if (t.diff === 'med') s += 8;
     if (t.load === 'deep') s += 10;
-    if (t.deadline) { const g = dayGap(date, t.deadline); s += g < 0 ? 50 : g === 0 ? 40 : g === 1 ? 20 : g <= 3 ? 8 : 0; }
+    if (t.deadline) {
+      const g = dayGap(date, t.deadline);
+      if (g < 0) s += 50;
+      else if (g === 0) s += 40;
+      else if (g === 1) s += 20;
+      else if (g <= 3) s += 8;
+    }
     return s + Math.min(12, (t.carried || 0) * 4);
+  }
+
+  function manualCandidate(list, order, date) {
+    const idx = (key) => { const i = order.indexOf(key); return i < 0 ? 1e6 : i; };
+    list.sort((a, b) => idx(a.key) - idx(b.key) || baseScore(b, date) - baseScore(a, date));
+    return { u: list[0], reason: 'Theo thứ tự bạn đã sắp' };
+  }
+
+  function essentialCandidates(list, remaining, date, freeTime, maxLen) {
+    const essentialUnits = remaining.filter((unit) => essential(unit, date));
+    if (maxLen || !essentialUnits.length || freeTime >= essentialUnits.reduce((sum, unit) => sum + unit.est, 0) + 15) return list;
+    const urgent = list.filter((unit) => essential(unit, date));
+    return urgent.length ? urgent : list;
+  }
+
+  function balancedCandidates(list, deepStreak, lightLeft, target) {
+    if (deepStreak < target || !lightLeft) return list;
+    const lightTasks = list.filter((unit) => unit.task.load !== 'deep');
+    return lightTasks.length ? lightTasks : list;
+  }
+
+  function loadAdjustment(unit, context, target, deepLeft, lightLeft) {
+    const deep = unit.task.load === 'deep';
+    if (deep && context.deepStreak >= target && lightLeft) return { score: essential(unit, context.date) ? -32 : -48 };
+    if (deep && context.prev?.task.load === 'light') return { score: 10 };
+    if (!deep && context.deepStreak >= target) return { score: 48, reason: 'Việc nhẹ xen giữa để đầu óc hồi sức' };
+    if (!deep && deepLeft && context.cursor < 780) return { score: -18 };
+    return { score: 0 };
+  }
+
+  function continuityAdjustment(unit, prev) {
+    if (!prev) return { score: 0 };
+    if (prev.task.id === unit.task.id) return { score: 6 };
+    if (prev.task.cat !== unit.task.cat) return { score: 0 };
+    const shortLightPair = unit.task.load !== 'deep' && prev.task.load === 'light' && unit.est <= 20 && prev.est <= 20;
+    return shortLightPair
+      ? { score: 10, reason: 'Gom việc vặt cùng lĩnh vực, đỡ phải đổi ngữ cảnh' }
+      : { score: -12 };
+  }
+
+  function shiftAdjustment(task, cursor, noon) {
+    if (task.shiftPref === 'am') return { score: cursor < noon ? 45 : 20, reason: cursor < noon ? 'Bạn đã chọn làm việc này vào ca sáng' : null, overrideReason: cursor < noon };
+    if (task.shiftPref === 'pm' && cursor >= noon) return { score: 25, reason: 'Bạn đã chọn làm việc này vào ca chiều tối' };
+    return { score: 0, reason: null };
+  }
+
+  function timeAdjustment(unit, context) {
+    const { task } = unit, deep = task.load === 'deep', cursor = context.cursor;
+    const shift = shiftAdjustment(task, cursor, context.noon);
+    let score = shift.score, reason = shift.reason;
+    if (cursor < 720 && deep) score += task.diff === 'hard' ? 18 : 12;
+    if (cursor >= 780 && cursor < 870 && !deep) score += 12;
+    if (cursor >= 1200 && deep) score -= 20;
+    if (context.energy === 'low' && deep && !essential(unit, context.date)) score -= 18;
+    return { score, reason, overrideReason: shift.overrideReason || false };
+  }
+
+  function scoreCandidate(unit, context, target, deepLeft, lightLeft) {
+    const load = loadAdjustment(unit, context, target, deepLeft, lightLeft);
+    const continuity = continuityAdjustment(unit, context.prev);
+    const time = timeAdjustment(unit, context);
+    return {
+      u: unit,
+      s: baseScore(unit, context.date) + load.score + continuity.score + time.score,
+      why: time.overrideReason ? time.reason : continuity.reason || load.reason || time.reason,
+    };
+  }
+
+  function chooseCandidate(list, context, maxLen) {
+    if (!list.length) return null;
+    if (context.manual) return manualCandidate(list, context.order, context.date);
+    list = essentialCandidates(list, context.remaining, context.date, context.free, maxLen);
+    const deepLeft = context.remaining.filter((unit) => unit.task.load === 'deep').length;
+    const lightLeft = context.remaining.length - deepLeft;
+    let target = 99;
+    if (lightLeft) target = context.energy === 'low' ? 1 : U.clamp(Math.round(deepLeft / (lightLeft + 1)), 1, 2);
+    list = balancedCandidates(list, context.deepStreak, lightLeft, target);
+    let best = null;
+    list.forEach((unit) => {
+      const candidate = scoreCandidate(unit, context, target, deepLeft, lightLeft);
+      if (!best || candidate.s > best.s) best = candidate;
+    });
+    return { u: best.u, reason: best.why || context.reasonFor(best.u) };
+  }
+
+  function dayWindow(options, plan, dp, isToday) {
+    const energy = options.energy || (isToday ? dp.energy : 'normal') || 'normal';
+    const focusLen = energy === 'low' ? Math.min(plan.focusLen, 30) : plan.focusLen;
+    let from = toMin(plan.dayStart);
+    if (options.from != null) from = options.from;
+    else if (isToday) from = Math.max(toMin(plan.dayStart), ceil5(nowMin()));
+    if (isToday && dp.endMin != null && dp.endMin < from + 30) dp.endMin = null;
+    let endMin = toMin(plan.dayEnd);
+    if (options.endMin != null) endMin = options.endMin;
+    else if (isToday && dp.endMin != null) endMin = dp.endMin;
+    return { energy, focusLen, breakLen: plan.breakLen, from, endMin, order: dp.order, manual: !!(dp.order?.length) && !options.auto };
+  }
+
+  function initialObservations(plan, dp, options, remaining, cursor, endMin) {
+    const obs = [];
+    if (plan.lunchMin > 0) obs.push({ type: 'meal', title: 'Ăn trưa và nghỉ', s: toMin(plan.lunchAt), e: toMin(plan.lunchAt) + plan.lunchMin });
+    if (plan.dinnerMin > 0) obs.push({ type: 'meal', title: 'Ăn tối', s: toMin(plan.dinnerAt), e: toMin(plan.dinnerAt) + plan.dinnerMin });
+    (dp.busy || []).concat(options.busy || []).forEach((busy) => obs.push({ type: 'busy', id: busy.id, title: busy.title || 'Việc riêng', s: busy.s, e: busy.e }));
+    const scheduled = remaining.filter((unit) => {
+      if (unit.step || !unit.task.prefTime) return true;
+      const preferred = toMin(unit.task.prefTime);
+      if (preferred < cursor - 5 || preferred + unit.est > endMin + 90) return true;
+      const start = Math.max(preferred, cursor);
+      obs.push({ type: 'task', u: unit, s: start, e: start + unit.est });
+      return false;
+    });
+    obs.sort((a, b) => a.s - b.s);
+    return { obs, remaining: scheduled };
+  }
+
+  function planSummary(taskBlocks, stats, overflow, manual) {
+    const summary = [];
+    if (taskBlocks.length) {
+      const firstTask = B.tasks.get(taskBlocks[0].taskId), reason = taskBlocks[0].reason;
+      summary.push(manual ? 'Lịch đang theo thứ tự bạn tự sắp.' : `Bắt đầu bằng "${firstTask.title}": ${reason.charAt(0).toLowerCase() + reason.slice(1)}.`);
+      if (!manual && stats.deep && stats.light) summary.push('Việc sâu và việc nhẹ được xen kẽ để bạn không bị quá tải.');
+      appendBreakSummary(stats, summary);
+    }
+    if (overflow.length) summary.push(`${new Set(overflow.map((unit) => unit.taskId)).size} việc không vừa quỹ thời gian còn lại, nên dời hoặc rút gọn.`);
+    return summary;
+  }
+
+  function appendBreakSummary(stats, summary) {
+    if (!stats.breaks && stats.free <= 20) return;
+    let freeTime = '';
+    if (stats.free > 20) {
+      const hours = Math.floor(stats.free / 60), hourText = hours ? `${hours} giờ ` : '';
+      freeTime = ` và còn trống ${hourText}${stats.free % 60} phút cuối ngày`;
+    }
+    summary.push(`Có ${stats.breaks} quãng nghỉ${freeTime}, không xếp kín từng phút.`);
+  }
+
+  function planMetrics(blocks, overflow, manual, endMin, from) {
+    const taskBlocks = blocks.filter((block) => block.type === 'task');
+    const lastEnd = taskBlocks.reduce((end, block) => Math.max(end, block.e), from);
+    const stats = { work: taskBlocks.reduce((sum, block) => sum + block.est, 0), deep: 0, light: 0, breaks: blocks.filter((block) => block.type === 'break').length, end: lastEnd, free: Math.max(0, endMin - lastEnd) };
+    taskBlocks.forEach((block) => { const task = B.tasks.get(block.taskId); stats[task?.load === 'deep' ? 'deep' : 'light'] += block.est; });
+    const summary = planSummary(taskBlocks, stats, overflow, manual);
+    return { stats, summary, lastEnd };
   }
 
   /* ---------- Xếp lịch ---------- */
   function build(date, o) {
     o = o || {};
     const S = B.S, P = S.plan, today = B.time.today(), isToday = date === today, dp = dayState(date);
-    const energy = o.energy || (isToday ? dp.energy : 'normal') || 'normal';
-    const focusLen = energy === 'low' ? Math.min(P.focusLen, 30) : P.focusLen, breakLen = P.breakLen;
-    const from = o.from != null ? o.from : isToday ? Math.max(toMin(P.dayStart), ceil5(nowMin())) : toMin(P.dayStart);
-    // Giới hạn "còn ít thời gian" chỉ có hiệu lực khi còn đủ chỗ để xếp việc; hết hạn rồi thì quay về giờ kết thúc ngày
-    if (isToday && dp.endMin != null && dp.endMin < from + 30) dp.endMin = null;
-    const endMin = o.endMin != null ? o.endMin : isToday && dp.endMin != null ? dp.endMin : toMin(P.dayEnd);
+    const window = dayWindow(o, P, dp, isToday);
+    const { energy, focusLen, breakLen, from, endMin, order, manual } = window;
     let cursor = from;
-    const order = dp.order, manual = !!(order && order.length) && !o.auto;
-
-    const obs = [];
-    if (P.lunchMin > 0) obs.push({ type: 'meal', title: 'Ăn trưa và nghỉ', s: toMin(P.lunchAt), e: toMin(P.lunchAt) + P.lunchMin });
-    if (P.dinnerMin > 0) obs.push({ type: 'meal', title: 'Ăn tối', s: toMin(P.dinnerAt), e: toMin(P.dinnerAt) + P.dinnerMin });
-    (dp.busy || []).concat(o.busy || []).forEach((b) => obs.push({ type: 'busy', id: b.id, title: b.title || 'Việc riêng', s: b.s, e: b.e }));
-    let remaining = units(date, o.shrink);
-    // Việc có giờ cố định đứng yên tại chỗ, các việc khác chảy quanh nó
-    remaining = remaining.filter((u) => {
-      if (u.step || !u.task.prefTime) return true;
-      const pt = toMin(u.task.prefTime);
-      if (pt < cursor - 5 || pt + u.est > endMin + 90) return true;
-      obs.push({ type: 'task', u, s: Math.max(pt, cursor), e: Math.max(pt, cursor) + u.est });
-      return false;
-    });
-    obs.sort((a, b) => a.s - b.s);
+    const { obs, remaining: scheduledUnits } = initialObservations(P, dp, o, units(date, o.shrink), cursor, endMin);
+    let remaining = scheduledUnits;
 
     const blocks = [], overflow = [];
-    let prev = null, deepStreak = 0, workRun = 0, guard = 0;
+    let prev = null, deepStreak = 0, workRun = 0;
     const withBreaks = (est) => (est > focusLen + 10 ? est + (Math.ceil(est / focusLen) - 1) * breakLen : est);
     const nextObs = () => obs.find((x) => !x.used && x.e > cursor);
     const free = () => { let f = Math.max(0, endMin - cursor); obs.forEach((x) => { const s = Math.max(x.s, cursor), e = Math.min(x.e, endMin); if (e > s) f -= e - s; }); return Math.max(0, f); };
     const NOON = toMin(P.noonAt);
     // Việc chọn "Ca chiều tối" không bao giờ bắt đầu trước giờ trưa
     const shiftOk = (u) => u.task.shiftPref !== 'pm' || cursor >= NOON;
-    const cands = (maxLen) => { const seen = {}; return remaining.filter((u) => { if (!shiftOk(u)) return false; if (u.step) { if (seen[u.task.id]) return false; seen[u.task.id] = 1; } return !maxLen || withBreaks(u.est) <= maxLen; }); };
+    const cands = (maxLen) => { const seen = {}; return remaining.filter((u) => { if (!shiftOk(u)) { return false; } if (u.step) { if (seen[u.task.id]) { return false; } seen[u.task.id] = 1; } return !maxLen || withBreaks(u.est) <= maxLen; }); };
     function reasonFor(u) {
       const t = u.task, deep = t.load === 'deep';
       if (t.deadline && t.deadline < date) return 'Đã quá hạn, nên xử lý sớm';
       if (t.deadline === date) return 'Có hạn trong hôm nay';
-      if (!prev && deep && (t.priority === 'ui' || t.priority === 'i')) return t.diff === 'hard' ? 'Việc khó và quan trọng nhất, làm khi đầu óc còn tỉnh' : 'Việc quan trọng làm trước, khi năng lượng còn cao';
+      if (!prev && deep && (t.priority === 'ui' || t.priority === 'i')) {
+        if (t.diff === 'hard') return 'Việc khó và quan trọng nhất, làm khi đầu óc còn tỉnh';
+        return 'Việc quan trọng làm trước, khi năng lượng còn cao';
+      }
       if (prev && prev.task.id === t.id) return 'Làm tiếp bước kế của cùng một việc';
-      if (prev && prev.task.load === 'light' && deep) return 'Quay lại việc cần tập trung sau quãng nhẹ';
-      if (prev && prev.task.cat !== t.cat) return 'Đổi lĩnh vực để đỡ nhàm';
+      if (prev?.task.load === 'light' && deep) { return 'Quay lại việc cần tập trung sau quãng nhẹ'; }
+      if (prev && prev.task.cat !== t.cat) { return 'Đổi lĩnh vực để đỡ nhàm'; }
       if (t.priority === 'ui') return 'Gấp và quan trọng';
       return deep ? 'Việc cần tập trung' : 'Việc nhẹ, làm nhanh gọn';
     }
     function pick(maxLen) {
-      let list = cands(maxLen);
-      if (!list.length) return null;
-      if (manual) {
-        const idx = (k) => { const i = order.indexOf(k); return i < 0 ? 1e6 : i; };
-        list.sort((a, b) => idx(a.key) - idx(b.key) || baseScore(b, date) - baseScore(a, date));
-        return { u: list[0], reason: 'Theo thứ tự bạn đã sắp' };
-      }
-      const ess = remaining.filter((u) => essential(u, date));
-      if (!maxLen && ess.length && free() < ess.reduce((a, u) => a + u.est, 0) + 15) { const only = list.filter((u) => essential(u, date)); if (only.length) list = only; }
-      // Rải đều việc nhẹ vào giữa các khối việc sâu: cứ k khối sâu thì chen một việc nhẹ
-      const dLeft = remaining.filter((u) => u.task.load === 'deep').length, lLeft = remaining.length - dLeft;
-      const k = !lLeft ? 99 : energy === 'low' ? 1 : U.clamp(Math.round(dLeft / (lLeft + 1)), 1, 2);
-      if (deepStreak >= k && lLeft) { const lights = list.filter((u) => u.task.load !== 'deep'); if (lights.length) list = lights; }
-      let best = null;
-      list.forEach((u) => {
-        const t = u.task, deep = t.load === 'deep', isEss = essential(u, date);
-        let s = baseScore(u, date), why = null;
-        if (deep) { if (deepStreak >= k && lLeft) s -= isEss ? 32 : 48; else if (prev && prev.task.load === 'light') s += 10; }
-        else if (deepStreak >= k) { s += 48; why = 'Việc nhẹ xen giữa để đầu óc hồi sức'; }
-        else if (dLeft && cursor < 780) s -= 18;
-        if (prev) {
-          if (prev.task.id === t.id) s += 6;
-          else if (prev.task.cat === t.cat) {
-            if (!deep && prev.task.load === 'light' && u.est <= 20 && prev.est <= 20) { s += 10; why = 'Gom việc vặt cùng lĩnh vực, đỡ phải đổi ngữ cảnh'; } else s -= 12;
-          }
-        }
-        if (cursor < 720 && deep) s += t.diff === 'hard' ? 18 : 12;
-        if (t.shiftPref === 'am') { s += cursor < NOON ? 45 : 20; if (cursor < NOON) why = 'Bạn đã chọn làm việc này vào ca sáng'; }
-        if (t.shiftPref === 'pm' && cursor >= NOON) { s += 25; why = why || 'Bạn đã chọn làm việc này vào ca chiều tối'; }
-        if (cursor >= 780 && cursor < 870 && !deep) s += 12;
-        if (cursor >= 1200 && deep) s -= 20;
-        if (energy === 'low' && deep && !isEss) s -= 18;
-        if (!best || s > best.s) best = { u, s, why };
-      });
-      return { u: best.u, reason: best.why || reasonFor(best.u) };
+      const context = { remaining, date, manual, order, free: !manual && !maxLen ? free() : 0, energy, deepStreak, prev, cursor, noon: NOON, reasonFor };
+      return chooseCandidate(cands(maxLen), context, maxLen);
     }
     function put(u, reason, fixedAt) {
       const s = fixedAt != null ? fixedAt : cursor, dur = withBreaks(u.est), deep = u.task.load === 'deep';
@@ -180,7 +283,9 @@
       remaining = remaining.filter((x) => x !== u);
       deepStreak = deep ? deepStreak + 1 : 0;
       workRun += u.est;
-      let rest = deep ? (u.est >= 45 ? breakLen : 5) : u.est >= 25 ? 5 : 0, long = false;
+      let rest = 0, long = false;
+      if (deep) rest = u.est >= 45 ? breakLen : 5;
+      else if (u.est >= 25) rest = 5;
       if (workRun >= 110) { rest = Math.max(rest, 15); workRun = 0; long = true; }
       const ob = nextObs();
       if (ob && cursor + rest >= ob.s - 5) rest = 0; // sắp tới giờ ăn hoặc giờ hẹn thì không cần chèn nghỉ
@@ -195,44 +300,51 @@
       cursor = Math.max(cursor, ob.e);
       workRun = 0; deepStreak = 0;
     }
-    while ((remaining.length || obs.some((x) => !x.used && x.type === 'task')) && guard++ < 300) {
+    function hasScheduledWork() { return remaining.length || obs.some((x) => !x.used && x.type === 'task'); }
+    function scheduleNext() {
       const ob = nextObs();
-      if (ob && cursor >= ob.s) { useObs(ob); continue; }
-      if (!remaining.length) { if (ob) { cursor = ob.s; useObs(ob); continue; } break; }
+      if (ob && cursor >= ob.s) { useObs(ob); return true; }
+      if (!remaining.length) { if (ob) { cursor = ob.s; useObs(ob); return true; } return false; }
       const gap = ob ? ob.s - cursor : Infinity;
       let p = pick();
       if (!p) {
         // Chỉ còn việc của ca chiều tối: nhảy tới giờ trưa rồi xếp tiếp
-        if (cursor < NOON && remaining.some((u) => u.task.shiftPref === 'pm')) { cursor = NOON; prev = null; deepStreak = 0; continue; }
-        break;
+        if (cursor < NOON && remaining.some((u) => u.task.shiftPref === 'pm')) { cursor = NOON; prev = null; deepStreak = 0; return true; }
+        return false;
       }
-      if (withBreaks(p.u.est) > gap) {
-        const filler = gap >= 15 ? pick(gap) : null;
-        if (filler) p = { u: filler.u, reason: manual ? filler.reason : 'Vừa khít khoảng trống trước ' + (ob.type === 'meal' ? 'giờ ăn' : 'việc đã hẹn') };
-        else { cursor = ob.s; useObs(ob); continue; }
-      }
-      if (cursor + withBreaks(p.u.est) > endMin) {
-        const small = pick(endMin - cursor);
-        if (small && endMin - cursor >= 10) p = small; else break;
-      }
+      p = fitBeforeObservation(p, gap, ob);
+      if (!p) return true;
+      p = fitBeforeEnd(p);
+      if (!p) return false;
       put(p.u, p.reason);
+      return true;
     }
+    function fitBeforeObservation(candidate, gap, ob) {
+      if (withBreaks(candidate.u.est) <= gap) return candidate;
+      const filler = gap >= 15 ? pick(gap) : null;
+      if (!filler) { cursor = ob.s; useObs(ob); return null; }
+      if (manual) return filler;
+      const context = ob.type === 'meal' ? 'giờ ăn' : 'việc đã hẹn';
+      return { u: filler.u, reason: `Vừa khít khoảng trống trước ${context}` };
+    }
+    function fitBeforeEnd(candidate) {
+      if (cursor + withBreaks(candidate.u.est) <= endMin) return candidate;
+      const remainingTime = endMin - cursor, smaller = pick(remainingTime);
+      return smaller && remainingTime >= 10 ? smaller : null;
+    }
+    function fillSchedule() {
+      let guard = 0;
+      while (hasScheduledWork() && guard++ < 300) {
+        if (!scheduleNext()) break;
+      }
+    }
+    fillSchedule();
     remaining.forEach((u) => overflow.push({ key: u.key, taskId: u.task.id, stepId: u.step ? u.step.id : null, est: u.est }));
     const lastEnd = blocks.reduce((a, b) => (b.type === 'task' ? Math.max(a, b.e) : a), from);
     obs.forEach((ob) => { if (!ob.used && ob.type !== 'task' && ob.e > from && ob.s < lastEnd) blocks.push({ type: ob.type, id: ob.id, s: Math.max(ob.s, from), e: ob.e, title: ob.title }); });
     blocks.sort((a, b) => a.s - b.s || (a.type === 'task' ? 1 : -1));
 
-    const tb = blocks.filter((b) => b.type === 'task');
-    const stats = { work: tb.reduce((a, b) => a + b.est, 0), deep: 0, light: 0, breaks: blocks.filter((b) => b.type === 'break').length, end: lastEnd, free: Math.max(0, endMin - lastEnd) };
-    tb.forEach((b) => { const t = B.tasks.get(b.taskId); stats[t && t.load === 'deep' ? 'deep' : 'light'] += b.est; });
-    const summary = [];
-    if (tb.length) {
-      const t0 = B.tasks.get(tb[0].taskId);
-      summary.push(manual ? 'Lịch đang theo thứ tự bạn tự sắp.' : `Bắt đầu bằng "${t0.title}": ${tb[0].reason.charAt(0).toLowerCase() + tb[0].reason.slice(1)}.`);
-      if (!manual && stats.deep && stats.light) summary.push('Việc sâu và việc nhẹ được xen kẽ để bạn không bị quá tải.');
-      if (stats.breaks || stats.free > 20) summary.push(`Có ${stats.breaks} quãng nghỉ${stats.free > 20 ? ` và còn trống ${Math.floor(stats.free / 60) ? Math.floor(stats.free / 60) + ' giờ ' : ''}${stats.free % 60} phút cuối ngày` : ''}, không xếp kín từng phút.`);
-    }
-    if (overflow.length) summary.push(`${new Set(overflow.map((x) => x.taskId)).size} việc không vừa quỹ thời gian còn lại, nên dời hoặc rút gọn.`);
+    const { stats, summary } = planMetrics(blocks, overflow, manual, endMin, from);
     return { date, blocks, overflow, stats, summary, energy, endMin, from, madeAt: B.now(), manual };
   }
   function signature(date) {
@@ -248,7 +360,7 @@
     dp.plan.blocks.forEach((b) => { if (b.type === 'task') { const t = B.tasks.get(b.taskId); if (t) t.shift = b.s < noonAt ? 'am' : 'pm'; } });
     if (date === B.time.today()) {
       const noon = noonAt;
-      dp.plan.blocks.forEach((b) => { if (b.type === 'task' && b.s < noon && dp.amIds.indexOf(b.taskId) < 0) dp.amIds.push(b.taskId); });
+      dp.plan.blocks.forEach((b) => { if (b.type === 'task' && b.s < noon && !dp.amIds.includes(b.taskId)) dp.amIds.push(b.taskId); });
     }
     return dp.plan;
   }
@@ -302,7 +414,11 @@
   }
 
   /* ---------- Thao tác trên từng việc ---------- */
-  const remainingOf = (t) => (t.steps && t.steps.some((s) => !s.done) ? t.steps.filter((s) => !s.done).reduce((a, s) => a + s.est, 0) : t.spent > 0 ? Math.max(10, round5(t.est - t.spent)) : t.est);
+    const remainingOf = (t) => {
+      if (t.steps?.some((s) => !s.done)) return t.steps.filter((s) => !s.done).reduce((a, s) => a + s.est, 0);
+      if (t.spent > 0) return Math.max(10, round5(t.est - t.spent));
+      return t.est;
+    };
   // Làm "minutes" phút hôm nay, phần còn lại thành một việc nối tiếp cho ngày mai. Tiến độ đã có được giữ nguyên.
   function splitTask(id, minutes, silent) {
     const t = B.tasks.get(id);
@@ -312,7 +428,7 @@
     let moved = [];
     if (t.steps.some((s) => !s.done)) {
       let acc = 0;
-      t.steps = t.steps.filter((s) => { if (s.done) return true; if (acc < minutes) { acc += s.est; return true; } moved.push(s); return false; });
+      t.steps = t.steps.filter((s) => { if (s.done) { return true; } if (acc < minutes) { acc += s.est; return true; } moved.push(s); return false; });
       if (!moved.length) return null;
       t.est = round5(t.steps.reduce((a, s) => a + s.est, 0));
     } else {
@@ -355,7 +471,7 @@
     B.store.save(); B.emit('tasks');
   }
   function stepToggle(taskId, stepId) {
-    const t = B.tasks.get(taskId), s = t && t.steps.find((x) => x.id === stepId);
+      const t = B.tasks.get(taskId), s = t?.steps.find((x) => x.id === stepId);
     if (!s || t.done) return null;
     // Đang đếm giờ cho đúng bước này thì khép phiên lại, thời gian đã làm được cộng vào việc
     const f = B.S.focus;
@@ -408,25 +524,32 @@
     const d0 = U.parseKey(today), noonTs = d0.getTime() + noonM * 60000;
     const list = S.tasks.filter((t) => t.date === today).map(norm);
     const doneAm = list.filter((t) => t.done && t.doneAt < noonTs);
-    doneAm.forEach((t) => { if (dp.amIds.indexOf(t.id) < 0) dp.amIds.push(t.id); });
-    list.forEach((t) => { if (!t.plan && t.shift === 'am' && t.createdAt < noonTs && !t.auto && dp.amIds.indexOf(t.id) < 0) dp.amIds.push(t.id); });
-    const planned = list.filter((t) => dp.amIds.indexOf(t.id) >= 0);
+    doneAm.forEach((t) => { if (!dp.amIds.includes(t.id)) dp.amIds.push(t.id); });
+    list.forEach((t) => { if (!t.plan && t.shift === 'am' && t.createdAt < noonTs && !t.auto && !dp.amIds.includes(t.id)) dp.amIds.push(t.id); });
+    const planned = list.filter((t) => dp.amIds.includes(t.id));
     const left = list.filter((t) => !t.done);
     const minutes = doneAm.reduce((a, t) => a + (t.actual || t.spent || 0), 0) + left.reduce((a, t) => a + (t.spent || 0), 0);
     const acc = accuracy(doneAm), insights = [];
-    if (acc) insights.push(acc.ratio > 1.2 ? `Sáng nay các việc mất khoảng ${Math.round(acc.ratio * 100)}% thời gian dự kiến. Buổi chiều nên ước lượng rộng tay hơn một chút.` : acc.ratio < 0.85 ? `Bạn làm nhanh hơn dự kiến (${Math.round(acc.ratio * 100)}% thời gian). Có thể rút ngắn ước lượng cho các việc tương tự.` : 'Bạn ước lượng thời gian khá sát với thực tế sáng nay.');
+      if (acc) {
+        if (acc.ratio > 1.2) insights.push(`Sáng nay các việc mất khoảng ${Math.round(acc.ratio * 100)}% thời gian dự kiến. Buổi chiều nên ước lượng rộng tay hơn một chút.`);
+        else if (acc.ratio < 0.85) insights.push(`Bạn làm nhanh hơn dự kiến (${Math.round(acc.ratio * 100)}% thời gian). Có thể rút ngắn ước lượng cho các việc tương tự.`);
+        else insights.push('Bạn ước lượng thời gian khá sát với thực tế sáng nay.');
+      }
     const deepDone = doneAm.filter((t) => t.load === 'deep').length;
     if (deepDone) insights.push(`Bạn đã xong ${deepDone} việc cần tập trung sâu trước buổi trưa, đúng lúc đầu óc tỉnh táo nhất.`);
     else if (doneAm.length) insights.push('Sáng nay bạn chủ yếu xử lý việc nhẹ. Buổi chiều hãy dành một phiên cho việc cần tập trung.');
     if (!doneAm.length && planned.length) insights.push('Buổi sáng trôi qua mà chưa khép được việc nào. Thử bắt đầu buổi chiều bằng một phiên 25 phút thật gọn.');
     if (!planned.length && !doneAm.length) insights.push('Sáng nay chưa có kế hoạch. Chỉ cần chọn một việc quan trọng cho buổi chiều là đủ.');
-    return { planned, doneAm, important: doneAm.filter((t) => t.priority === 'ui' || t.priority === 'i'), left, minutes, acc, insights, rate: planned.length ? doneAm.filter((t) => dp.amIds.indexOf(t.id) >= 0).length / planned.length : doneAm.length ? 1 : 0 };
+    let rate = 0;
+    if (planned.length) rate = doneAm.filter((t) => dp.amIds.includes(t.id)).length / planned.length;
+    else if (doneAm.length) rate = 1;
+    return { planned, doneAm, important: doneAm.filter((t) => t.priority === 'ui' || t.priority === 'i'), left, minutes, acc, insights, rate };
   }
   // Việc quan trọng nhất còn lại
   function mit(plan) {
     const date = B.time.today();
     let best = null;
-    (plan || get()).blocks.forEach((b) => { if (b.type !== 'task') return; const t = B.tasks.get(b.taskId); if (!t) return; const s = baseScore({ task: t }, date); if (!best || s > best.s) best = { s, block: b, task: t }; });
+      (plan || get()).blocks.forEach((b) => { if (b.type !== 'task') { return; } const t = B.tasks.get(b.taskId); if (!t) { return; } const s = baseScore({ task: t }, date); if (!best || s > best.s) best = { s, block: b, task: t }; });
     return best;
   }
 

@@ -70,7 +70,11 @@
 
   /* ---------- Sự kiện nội bộ ---------- */
   const subs = {};
-  B.on = (evt, fn) => ((subs[evt] = subs[evt] || []).push(fn), fn);
+  B.on = (evt, fn) => {
+    if (!subs[evt]) subs[evt] = [];
+    subs[evt].push(fn);
+    return fn;
+  };
   B.emit = (evt, data) => (subs[evt] || []).forEach((fn) => { try { fn(data); } catch (e) { console.error(e); } });
 
   /* ---------- Trạng thái mặc định ---------- */
@@ -131,10 +135,10 @@
     load() {
       let S = null, raw = null;
       try { raw = localStorage.getItem(KEY); } catch (e) { /* trình duyệt chặn lưu trữ */ }
-      if (raw) { try { S = JSON.parse(raw); } catch (e) { S = null; } }
+      if (raw) { try { S = JSON.parse(raw); } catch (e) { /* dữ liệu hỏng sẽ được khôi phục từ bản sao lưu */ S = null; } }
       if (!S || typeof S !== 'object' || !S.bun) {
         S = null;
-        try { const b = localStorage.getItem(BACKUP); if (b) { S = JSON.parse(b); B.restoredFromBackup = true; } } catch (e) { S = null; }
+        try { const b = localStorage.getItem(BACKUP); if (b) { S = JSON.parse(b); B.restoredFromBackup = true; } } catch (error) { console.warn('Could not restore the backup; starting with fresh state.', error); S = null; }
       }
       B.isFirstRun = !S;
       B.S = merge(S || {}, defaults());
@@ -156,15 +160,15 @@
     },
     // photos: ảnh trên tường (dạng data URL) để tệp sao lưu mang theo được cả ảnh
     exportText(photos) {
-      return JSON.stringify({ app: 'hien-nha-bun', v: 2, exportedAt: new Date().toISOString(), state: B.S, photos: photos || [] }, null, photos && photos.length ? 0 : 2);
+      return JSON.stringify({ app: 'hien-nha-bun', v: 2, exportedAt: new Date().toISOString(), state: B.S, photos: photos || [] }, null, photos?.length ? 0 : 2);
     },
     // Trả về trạng thái đã kiểm tra; ném lỗi tiếng Việt nếu tệp không hợp lệ
     parseImport(text) {
       let obj;
       try { obj = JSON.parse(text); } catch (e) { throw new Error('Tệp không phải là JSON hợp lệ.'); }
-      if (!obj || obj.app !== 'hien-nha-bun' || !obj.state) throw new Error('Đây không phải tệp sao lưu của Hiên Nhà Bun.');
+      if (obj?.app !== 'hien-nha-bun' || !obj.state) throw new Error('Đây không phải tệp sao lưu của Hiên Nhà Bun.');
       const s = obj.state;
-      if (typeof s !== 'object' || !s.bun || !s.bun.stats || !Array.isArray(s.tasks) || !s.house || !Array.isArray(s.house.owned)) throw new Error('Tệp sao lưu bị thiếu dữ liệu.');
+      if (typeof s !== 'object' || !s.bun?.stats || !Array.isArray(s.tasks) || !s.house || !Array.isArray(s.house.owned)) throw new Error('Tệp sao lưu bị thiếu dữ liệu.');
       return s;
     },
     applyImport(s) {
@@ -284,18 +288,28 @@
 
   /* ---------- Mô phỏng theo thời gian thật ---------- */
   function step(t, dt, live) {
-    const S = B.S, st = S.bun.stats;
     if (B.rest.activeAt(t)) {
-      // Bà trông giúp: chỉ số được giữ ở mức dễ chịu, đồng hồ vắng mặt dừng lại
-      S.lastCareAt += dt;
-      S.restDays[U.dateKey(new Date(t))] = 1;
-      const k = Math.min(1, (dt / HOUR) * 0.5);
-      ['hunger', 'thirst', 'joy', 'energy'].forEach((n) => (st[n] += (72 - st[n]) * k));
-      S.bun.stress = (S.bun.stress || 0) + (10 - (S.bun.stress || 0)) * k;
-      if (B.nutri) B.nutri.simStep(dt / HOUR, true);
-      if (B.pets && B.pets.sim) B.pets.sim(dt / HOUR, true);
+      const until = B.S.settings.rest.until;
+      const careMs = until ? Math.min(dt, Math.max(0, until - t)) : dt;
+      if (careMs) stepWithCare(t, careMs);
+      if (careMs < dt) stepWithoutCare(t + careMs, dt - careMs, live);
       return;
     }
+    stepWithoutCare(t, dt, live);
+  }
+  function stepWithCare(t, dt) {
+    const S = B.S, st = S.bun.stats;
+    // Bà trông giúp: chỉ số được giữ ở mức dễ chịu, đồng hồ vắng mặt dừng lại
+    S.lastCareAt += dt;
+    S.restDays[U.dateKey(new Date(t))] = 1;
+    const k = Math.min(1, (dt / HOUR) * 0.5);
+    ['hunger', 'thirst', 'joy', 'energy'].forEach((n) => (st[n] += (72 - st[n]) * k));
+    S.bun.stress = (S.bun.stress || 0) + (10 - (S.bun.stress || 0)) * k;
+    if (B.nutri) B.nutri.simStep(dt / HOUR, true);
+    if (B.pets?.sim) B.pets.sim(dt / HOUR, true);
+  }
+  function stepWithoutCare(t, dt, live) {
+    const S = B.S, st = S.bun.stats;
     const h = dt / HOUR, k = B.DIFF[S.settings.difficulty].decay;
     const d = new Date(t), hr = d.getHours() + d.getMinutes() / 60, night = hr >= 22.5 || hr < 6;
     let asleep;
@@ -309,14 +323,11 @@
     st.hunger -= 2.8 * k * slow * h;
     st.thirst -= 3.6 * k * slow * h;
     // Đói dưới 50% thì niềm vui giảm nhanh hơn; đói, khát nặng thì càng nhanh
-    st.joy -= 2.1 * k * (asleep ? 0.3 : 1) * (st.hunger < 20 || st.thirst < 20 ? 1.9 : st.hunger < 50 ? 1.5 : 1) * h;
+    const joyDrain = joyDrainFactor(st);
+    st.joy -= 2.1 * k * (asleep ? 0.3 : 1) * joyDrain * h;
     // Căng thẳng: tăng dần khi niềm vui thấp kéo dài, giảm khi Bun được chăm sóc đầy đủ
     const b = S.bun, joy = st.joy;
-    let sx = b.stress || 0;
-    if (joy < 35) sx += (1.0 + 2.2 * (35 - joy) / 35) * (asleep ? 0.5 : 1) * h;
-    else if (joy >= 55 && st.hunger >= 50 && st.thirst >= 40) sx -= (asleep ? 3 : 2.4) * h;
-    else sx -= 0.4 * h;
-    b.stress = U.clamp(sx, 0, 100);
+    b.stress = U.clamp((b.stress || 0) + stressDelta(joy, st, asleep, h), 0, 100);
     // Căng thẳng cao làm Bun ngủ kém hồi sức và hao năng lượng hơn khi thức
     st.energy += (asleep ? 13 * (1 - b.stress / 250) : -4.2 * (1 + b.stress / 160)) * h;
     // Căng thẳng cao kéo dài làm Bun gầy đi từ từ (thang cân nặng của trò chơi)
@@ -324,7 +335,17 @@
     ['thirst', 'joy', 'energy'].forEach((n) => (st[n] = U.clamp(st[n], 0, 100)));
     st.hunger = U.clamp(st.hunger, 0, 125); // trên 100 là "quá no", dùng cho thể trạng
     if (B.nutri) B.nutri.simStep(h, false);
-    if (B.pets && B.pets.sim) B.pets.sim(h, false);
+    if (B.pets?.sim) B.pets.sim(h, false);
+  }
+  function joyDrainFactor(stats) {
+    if (stats.hunger < 20 || stats.thirst < 20) return 1.9;
+    if (stats.hunger < 50) return 1.5;
+    return 1;
+  }
+  function stressDelta(joy, stats, asleep, hours) {
+    if (joy < 35) return (1.0 + 2.2 * (35 - joy) / 35) * (asleep ? 0.5 : 1) * hours;
+    if (joy >= 55 && stats.hunger >= 50 && stats.thirst >= 40) return -(asleep ? 3 : 2.4) * hours;
+    return -0.4 * hours;
   }
   B.sim = {
     // Tiến đồng hồ tới "now". Trả về số mili giây đã trôi qua.
@@ -392,7 +413,7 @@
       const S = B.S, st = S.bun.stats;
       if (st.energy < 15) return { ok: false, reason: 'tired' };
       if (st.hunger < 30) return { ok: false, reason: 'hungry' }; // đói quá thì không còn sức chơi
-      const toys = S.house.owned.filter((id) => id.indexOf('toy_') === 0).length;
+      const toys = S.house.owned.filter((id) => id.startsWith('toy_')).length;
       st.joy = U.clamp(st.joy + (22 + toys * 3) * (st.hunger < 50 ? 0.5 : 1), 0, 100); // đói thì chơi kém hăng
       B.calm(8);
       st.energy = U.clamp(st.energy - 9, 0, 100);
@@ -417,11 +438,11 @@
 
   /* ---------- Mua sắm ---------- */
   B.shop = {
-    owns: (id) => B.S.house.owned.indexOf(id) >= 0,
+    owns: (id) => B.S.house.owned.includes(id),
     placed(item) {
       const S = B.S;
       if (item.slot === 'toy') return B.shop.owns(item.id);
-      if (B.WEAR_SLOTS.indexOf(item.slot) >= 0) return S.bun.outfit[item.slot] === item.id;
+      if (B.WEAR_SLOTS.includes(item.slot)) return S.bun.outfit[item.slot] === item.id;
       return S.house.placed[item.slot] === item.id;
     },
     buy(id) {
@@ -429,10 +450,10 @@
       if (!it || B.shop.owns(id)) return { ok: false };
       if (it.level && S.house.level < it.level) return { ok: false, reason: 'level' };
       if (!B.spend(it.price)) return { ok: false, reason: 'coins' };
-      if (B.ledgerAdd) B.ledgerAdd(B.WEAR_SLOTS.indexOf(it.slot) >= 0 ? 'wear' : 'item', it.name, it.price);
+      if (B.ledgerAdd) B.ledgerAdd(B.WEAR_SLOTS.includes(it.slot) ? 'wear' : 'item', it.name, it.price);
       S.house.owned.push(id);
       B.shop.use(id, true);
-      const isWear = B.WEAR_SLOTS.indexOf(it.slot) >= 0;
+      const isWear = B.WEAR_SLOTS.includes(it.slot);
       B.mem.add({ key: 'buy_' + id, icon: isWear ? 'paw' : 'gift', title: `${it.name} về nhà`, text: it.desc });
       S.bun.stats.joy = U.clamp(S.bun.stats.joy + 8, 0, 100);
       B.store.save(); B.emit('change'); B.emit('house', { item: it, bought: true });
@@ -442,7 +463,7 @@
     use(id, silent) {
       const S = B.S, it = B.item(id);
       if (!it || !B.shop.owns(id) || it.slot === 'toy') return;
-      const wear = B.WEAR_SLOTS.indexOf(it.slot) >= 0;
+      const wear = B.WEAR_SLOTS.includes(it.slot);
       const box = wear ? S.bun.outfit : S.house.placed;
       const required = it.slot === 'bed' || it.slot === 'rug' || it.slot === 'curtain';
       box[it.slot] = box[it.slot] === id && !required ? null : id;
@@ -475,7 +496,7 @@
         const r = a.reward || {};
         if (r.coins) B.earn(r.coins);
         if (r.ticket) S.tickets = Math.min(3, S.tickets + r.ticket);
-        if (r.trophy && S.house.trophies.indexOf(r.trophy) < 0) S.house.trophies.push(r.trophy);
+        if (r.trophy && !S.house.trophies.includes(r.trophy)) S.house.trophies.push(r.trophy);
         B.mem.add({ key: 'ach_' + a.id, icon: 'star', title: `Thành tích: ${a.name}`, text: a.desc + '.' });
         got.push(a);
       });
@@ -514,9 +535,9 @@
       const S = B.S, old = S.bun, now = B.now();
       const mems = S.memories.filter((m) => m.gen === old.gen);
       S.generations.push({
-        gen: old.gen, name: old.name, bornAt: old.bornAt, endedAt: (old.away && old.away.at) || now, days: B.gen.daysTogether(),
+        gen: old.gen, name: old.name, bornAt: old.bornAt, endedAt: (old.away?.at) || now, days: B.gen.daysTogether(),
         tasks: old.counters.tasks, focusMin: old.counters.focusMin, bond: B.bond(old.bondXp).name, traits: B.traits().map((t) => t.name),
-        outfit: Object.assign({}, old.outfit), weight: old.weight, highlights: mems.slice(-60).filter((m) => !/^Nhật ký/.test(m.title)).slice(-6).map((m) => m.title),
+        outfit: { ...old.outfit }, weight: old.weight, highlights: mems.slice(-60).filter((m) => !m.title.startsWith('Nhật ký')).slice(-6).map((m) => m.title),
       });
       const fresh = defaults().bun;
       fresh.gen = old.gen + 1; fresh.bornAt = now; fresh.name = old.name;

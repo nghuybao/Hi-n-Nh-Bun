@@ -3,15 +3,15 @@
   'use strict';
   const B = window.B, U = B.util, $ = U.$, $$ = U.$$, esc = U.esc, ic = B.icon;
   const st = { on: false, sel: null, drag: null };
-  const SLOTS = ['bed', 'rug', 'plant', 'lamp'];
+  const SLOTS = new Set(['bed', 'rug', 'plant', 'lamp']);
 
   /* ---------- Thông tin về từng món trong phòng ---------- */
   function info(key) {
     const S = B.S, p = S.house.placed;
-    if (SLOTS.indexOf(key) >= 0) { const it = B.item(p[key]); return it ? { key, name: it.name, owner: 'Bun', type: 'slot', slot: key, id: it.id, store: true, del: true } : null; }
+    if (SLOTS.has(key)) { const it = B.item(p[key]); return it ? { key, name: it.name, owner: 'Bun', type: 'slot', slot: key, id: it.id, store: true, del: true } : null; }
     if (key === 'bowlFood' || key === 'bowlWater') return { key, name: key === 'bowlFood' ? 'Bát ăn của Bun' : 'Bát nước của Bun', owner: 'Bun', type: 'bowl', store: false, del: false };
-    if (/^toy_/.test(key)) { const it = B.item(key); return it ? { key, name: it.name, owner: 'Bun', type: 'toy', id: key, store: true, del: true } : null; }
-    if (/^pi:/.test(key)) {
+    if (key.startsWith('toy_')) { const it = B.item(key); return it ? { key, name: it.name, owner: 'Bun', type: 'toy', id: key, store: true, del: true } : null; }
+    if (key.startsWith('pi:')) {
       const uid = key.slice(3);
       for (const pet of B.pets.list()) {
         const x = pet.items.find((y) => y.uid === uid);
@@ -22,17 +22,20 @@
   }
   const els = (key) => $$(`#svgActors [data-obj="${key}"]`);
   const posOf = (key) => { const m = /translate\(([-\d.]+),([-\d.]+)\)/.exec((els(key)[0] || { getAttribute: () => '' }).getAttribute('transform') || ''); return m ? { x: +m[1], y: +m[2] } : null; };
-  const cur = (key) => Object.assign({ s: 1, f: 0 }, (B.S.house.pos || {})[key] || {});
+  const cur = (key) => {
+    const p = B.S.house.pos?.[key];
+    return { s: p?.s ?? 1, f: p?.f ?? 0 };
+  };
   function savePos(key, patch) {
     const S = B.S, pos = (S.house.pos = S.house.pos || {}), p = posOf(key) || { x: 0, y: 0 };
-    pos[key] = Object.assign({ x: p.x, y: p.y }, pos[key] || {}, patch);
+    pos[key] = { ...(pos[key] || { x: p.x, y: p.y }), ...patch };
     B.store.save();
   }
 
   /* ---------- Giao diện chỉnh sửa ---------- */
   function enter() {
     if (st.on) return;
-    if (B.walk && B.walk.state.on) return;
+    if (B.walk?.state.on) return;
     st.on = true; st.sel = null;
     document.body.classList.add('room-edit');
     B.ui.closePopover();
@@ -51,26 +54,31 @@
   }
   function stored() {
     const S = B.S, out = [];
-    B.ITEMS.filter((it) => SLOTS.indexOf(it.slot) >= 0 && B.shop.owns(it.id) && S.house.placed[it.slot] !== it.id).forEach((it) => out.push({ owner: 'Bun', name: it.name, ref: 'slot:' + it.id, thumb: B.art.thumb(it, S.bun.outfit) }));
+    B.ITEMS.filter((it) => SLOTS.has(it.slot) && B.shop.owns(it.id) && S.house.placed[it.slot] !== it.id).forEach((it) => out.push({ owner: 'Bun', name: it.name, ref: 'slot:' + it.id, thumb: B.art.thumb(it, S.bun.outfit) }));
     (S.house.stored || []).forEach((id) => { const it = B.item(id); if (it) out.push({ owner: 'Bun', name: it.name, ref: 'toy:' + id, thumb: B.art.thumb(it, S.bun.outfit) }); });
     B.pets.list().forEach((p) => p.items.filter((x) => !x.placed).forEach((x) => { const it = B.pets.item(x.id); if (it) out.push({ owner: p.name, name: it.name, ref: `pet:${p.id}:${x.uid}`, thumb: B.pets.thumb(x.id) }); }));
     return out;
   }
   function renderBar() {
     const n = stored().length;
+    const count = n ? ` (${n})` : '';
     $('#roomEdit').innerHTML = `<div class="re-bar"><div class="re-text"><strong>Sắp xếp phòng</strong><span>Kéo để đổi chỗ · chọn một món để xem tùy chọn</span></div>
-      <button class="btn soft sm" data-re="inv">${ic('shop')}Kho đồ${n ? ` (${n})` : ''}</button><button class="btn primary sm" data-re="done">${ic('check')}Xong</button></div>`;
+      <button class="btn soft sm" data-re="inv">${ic('shop')}Kho đồ${count}</button><button class="btn primary sm" data-re="done">${ic('check')}Xong</button></div>`;
   }
   function select(key) {
     st.sel = key;
     const i = key && info(key), sel = $('#reSel'), tools = $('#reTools');
     if (!i) { sel.hidden = true; tools.hidden = true; return; }
     const o = cur(key);
+    const swapButton = i.type !== 'bowl' ? '<button class="mini" data-re="swap">Đổi món</button>' : '';
+    const storeButton = i.store ? `<button class="mini" data-re="store">${ic('shop')}Cất vào kho</button>` : '';
+    const deleteButton = i.del ? `<button class="mini danger" data-re="del">${ic('trash')}Xóa hẳn</button>` : '';
+    const note = i.type === 'bowl' || i.role === 'food' || i.role === 'water' ? 'Bát ăn và bát nước là đồ thiết yếu nên chỉ đổi chỗ được, không cất hay xóa.' : '';
+    const noteHtml = i.store ? '' : `<p class="re-note">${note}</p>`;
     tools.innerHTML = `<div class="re-name"><strong>${esc(i.name)}</strong><small>của ${esc(i.owner)}</small></div>
       <div class="re-btns"><button class="mini" data-re="flip" title="Lật ngang">${ic('arrow')}Lật</button><button class="mini" data-re="smaller" ${o.s <= 0.71 ? 'disabled' : ''} aria-label="Nhỏ hơn">−</button><span class="re-scale">${Math.round(o.s * 100)}%</span><button class="mini" data-re="bigger" ${o.s >= 1.29 ? 'disabled' : ''} aria-label="To hơn">+</button>
-        <button class="mini" data-re="reset">Về chỗ cũ</button>${i.type !== 'bowl' ? '<button class="mini" data-re="swap">Đổi món</button>' : ''}
-        ${i.store ? `<button class="mini" data-re="store">${ic('shop')}Cất vào kho</button>` : ''}${i.del ? `<button class="mini danger" data-re="del">${ic('trash')}Xóa hẳn</button>` : ''}</div>
-      ${!i.store ? `<p class="re-note">${i.type === 'bowl' || i.role === 'food' || i.role === 'water' ? 'Bát ăn và bát nước là đồ thiết yếu nên chỉ đổi chỗ được, không cất hay xóa.' : ''}</p>` : ''}`;
+        <button class="mini" data-re="reset">Về chỗ cũ</button>${swapButton}${storeButton}${deleteButton}</div>
+      ${noteHtml}`;
     sel.hidden = false; tools.hidden = false;
     frame();
   }
@@ -93,12 +101,12 @@
   function onDown(e) {
     if (!st.on || e.button > 0) return;
     const g = e.target.closest('[data-obj]');
-    if (!g) { if (!e.target.closest('#reTools')) select(null); return; }
+    if (!g) { if (!e.target.closest('#reTools')) { select(null); } return; }
     e.preventDefault();
     const key = g.dataset.obj, p = B.scene.fromScreen(e.clientX, e.clientY), at = posOf(key);
     if (!at) return;
     st.drag = { key, id: e.pointerId, dx: p.x - at.x, dy: p.y - at.y, sx: e.clientX, sy: e.clientY, moved: false, x: at.x, y: at.y };
-    try { $('#svgActors').setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+    try { $('#svgActors').setPointerCapture(e.pointerId); } catch (error_) { /* bỏ qua */ }
     select(key);
     els(key).forEach((el) => el.classList.add('re-grab'));
   }
@@ -128,20 +136,38 @@
     if (a === 'inv') return openInventory();
     if (!i) return;
     const o = cur(key);
-    if (a === 'flip') { savePos(key, { f: o.f ? 0 : 1 }); B.scene.build(); return select(key); }
-    if (a === 'smaller' || a === 'bigger') { savePos(key, { s: +U.clamp(o.s + (a === 'bigger' ? 0.1 : -0.1), 0.7, 1.3).toFixed(2) }); B.scene.build(); return select(key); }
-    if (a === 'reset') { delete (S.house.pos || {})[key]; B.store.save(); B.scene.build(); return select(key); }
-    if (a === 'swap') { if (i.type === 'pet') B.ui.state.shopPet = i.petId; exit(); return B.ui.openShop(i.type === 'pet' ? 'friends' : i.type === 'toy' ? 'toy' : 'furn'); }
-    if (a === 'store') { storeIt(i); B.ui.toast(`Đã cất ${esc(i.name.toLowerCase())} vào kho. Mở Kho đồ để đặt lại vào phòng.`, { icon: 'shop', ms: 4500 }); return; }
+    if (a === 'flip') return flip(key, o);
+    if (a === 'smaller' || a === 'bigger') return resize(key, o, a);
+    if (a === 'reset') return resetPosition(key, S);
+    if (a === 'swap') {
+      if (i.type === 'pet') B.ui.state.shopPet = i.petId;
+      let tab = 'furn';
+      if (i.type === 'pet') tab = 'friends';
+      else if (i.type === 'toy') tab = 'toy';
+      exit();
+      return B.ui.openShop(tab);
+    }
+    if (a === 'store') return storeSelected(i);
     if (a === 'del') {
       B.ui.confirm(`Xóa vĩnh viễn ${esc(i.name.toLowerCase())}?`, `Món này của ${esc(i.owner)} sẽ biến mất khỏi phòng và khỏi kho, không được hoàn lại xu và không thể hoàn tác. Nếu chỉ muốn dọn khỏi phòng, hãy chọn "Cất vào kho".`, 'Xóa vĩnh viễn', true)
         .then((ok) => { if (ok) { deleteIt(i); B.ui.toast(`Đã xóa ${esc(i.name.toLowerCase())}.`, { icon: 'trash', ms: 3500 }); } });
     }
   }
+  function flip(key, o) { savePos(key, { f: o.f ? 0 : 1 }); B.scene.build(); select(key); }
+  function resize(key, o, action) {
+    const delta = action === 'bigger' ? 0.1 : -0.1;
+    savePos(key, { s: +U.clamp(o.s + delta, 0.7, 1.3).toFixed(2) });
+    B.scene.build(); select(key);
+  }
+  function resetPosition(key, S) { delete S.house.pos?.[key]; B.store.save(); B.scene.build(); select(key); }
+  function storeSelected(item) {
+    storeIt(item);
+    B.ui.toast(`Đã cất ${esc(item.name.toLowerCase())} vào kho. Mở Kho đồ để đặt lại vào phòng.`, { icon: 'shop', ms: 4500 });
+  }
   function storeIt(i) {
     const S = B.S;
     if (i.type === 'slot') S.house.placed[i.slot] = null;
-    else if (i.type === 'toy') { S.house.stored = S.house.stored || []; if (S.house.stored.indexOf(i.id) < 0) S.house.stored.push(i.id); }
+    else if (i.type === 'toy') { S.house.stored = S.house.stored || []; if (!S.house.stored.includes(i.id)) S.house.stored.push(i.id); }
     else if (i.type === 'pet') B.pets.place(i.petId, i.uid, false);
     B.store.save(); B.scene.build(); select(null); renderBar();
   }
@@ -150,7 +176,7 @@
     if (i.type === 'slot') { S.house.owned = S.house.owned.filter((x) => x !== i.id); if (S.house.placed[i.slot] === i.id) S.house.placed[i.slot] = null; }
     else if (i.type === 'toy') { S.house.owned = S.house.owned.filter((x) => x !== i.id); S.house.stored = (S.house.stored || []).filter((x) => x !== i.id); }
     else if (i.type === 'pet') B.pets.removeItem(i.petId, i.uid);
-    delete (S.house.pos || {})[i.key];
+    delete S.house.pos?.[i.key];
     B.store.save(); B.scene.build(); select(null); renderBar();
   }
 
@@ -159,9 +185,13 @@
     const m = B.ui.modal({ title: 'Kho đồ', cls: 'wide' });
     const draw = () => {
       const list = stored();
-      m.render(list.length ? `<p class="hint" style="margin:0 0 10px">Đồ đã cất khỏi phòng. Đồ của ai vẫn thuộc về người đó.</p><div class="shop-grid">${list.map((x) => `<div class="item"><div class="thumb">${x.thumb}</div><span class="tag">Của ${esc(x.owner)}</span><strong>${esc(x.name)}</strong>
-          <button class="btn primary sm" data-inv="put" data-ref="${x.ref}">Đặt vào phòng</button><button class="btn ghost sm" data-inv="del" data-ref="${x.ref}" style="color:#C0483E">${ic('trash')}Xóa hẳn</button></div>`).join('')}</div>`
-        : '<p class="empty">Kho đang trống. Món nào được cất khỏi phòng sẽ nằm ở đây.</p>');
+      if (!list.length) {
+        m.render('<p class="empty">Kho đang trống. Món nào được cất khỏi phòng sẽ nằm ở đây.</p>');
+        return;
+      }
+      const items = list.map((x) => `<div class="item"><div class="thumb">${x.thumb}</div><span class="tag">Của ${esc(x.owner)}</span><strong>${esc(x.name)}</strong>
+          <button class="btn primary sm" data-inv="put" data-ref="${x.ref}">Đặt vào phòng</button><button class="btn ghost sm" data-inv="del" data-ref="${x.ref}" style="color:#C0483E">${ic('trash')}Xóa hẳn</button></div>`).join('');
+      m.render(`<p class="hint" style="margin:0 0 10px">Đồ đã cất khỏi phòng. Đồ của ai vẫn thuộc về người đó.</p><div class="shop-grid">${items}</div>`);
     };
     draw();
     m.body.addEventListener('click', (e) => {

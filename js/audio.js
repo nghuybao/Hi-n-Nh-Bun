@@ -23,7 +23,7 @@
     if (!Array.isArray(a.favs)) a.favs = ['builtin:rain'];
     if (!a.trackId) a.trackId = 'builtin:rain';
     // Gộp âm lượng âm thanh nền cũ của Góc tập trung vào kênh môi trường
-    if (S.music && S.music.ambVol != null && !a.migrated) { a.ch.ambience.vol = S.music.ambVol; a.migrated = true; }
+    if (S.music?.ambVol != null && !a.migrated) { a.ch.ambience.vol = S.music.ambVol; a.migrated = true; }
     return a;
   }
   const level = (k) => { const c = cfg().ch[k]; return c.on ? c.vol / 100 : 0; };
@@ -45,7 +45,7 @@
     for (let i = 0; i < b.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; b[i] = last * 3.5; }
     return ctx;
   }
-  const ready = () => cfg().enabled && ctx && ctx.state === 'running';
+  const ready = () => cfg().enabled && ctx?.state === 'running';
   // Trình duyệt chỉ cho phát tiếng sau một lần người dùng bấm: gọi hàm này trong sự kiện bấm
   function unlock() {
     const a = cfg();
@@ -53,7 +53,7 @@
     if (!ensure()) return;
     if (ctx.state === 'suspended') ctx.resume().then(afterUnlock).catch(() => {}); else afterUnlock();
   }
-  function afterUnlock() { applyLevels(); startScene(); if (level('music') > 0 && !st.ytPlaying) playMusic(); renderBtn(); }
+  function afterUnlock() { applyLevels(); startScene(); if (level('music') > 0 && !st.ytPlaying) { void playMusic(); } renderBtn(); }
   function applyLevels() {
     // Đặt âm lượng tức thì: không phụ thuộc đồng hồ âm thanh (có thể đứng yên khi thẻ bị ẩn)
     if (ctx) Object.keys(bus).forEach((k) => { const g = bus[k].gain; g.cancelScheduledValues(0); g.value = level(k); });
@@ -62,13 +62,15 @@
 
   /* ---------- Tiếng động tự tạo ---------- */
   function env(g, t, a, peak, dcy) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dcy); }
-  function noise(t, dur, type, freq, q, peak, out, a) {
+  function noise(t, dur, ...args) {
+    const [type, freq, q, peak, out, a] = args;
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noiseBuf; f.type = type; f.frequency.value = freq; f.Q.value = q || 1;
     env(g, t, a || 0.005, peak, dur);
     s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * 1.5, dur + 0.05);
   }
-  function tone(t, dur, wave, f0, f1, peak, out, filt, a) {
+  function tone(t, dur, ...args) {
+    const [wave, f0, f1, peak, out, filt, a] = args;
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = wave; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
     env(g, t, a || 0.01, peak, dur);
@@ -132,9 +134,12 @@
   function startScene() {
     if (!ctx || !cfg().enabled) return;
     const want = {};
-    const rain = B.scene && B.scene.weather() === 'rain', musicIsRain = cfg().trackId === 'builtin:rain' && level('music') > 0;
+    const rain = B.scene?.weather() === 'rain', musicIsRain = cfg().trackId === 'builtin:rain' && level('music') > 0;
     if (st.scene === 'outdoor') { want.birds = 1; want.wind = 1; if (rain && !musicIsRain) want.rain = 1; }
-    else { if (rain && !musicIsRain) want.rain = 1; if (B.scene && B.scene.light().fireOn) want.fire = 1; }
+    else {
+      if (rain && !musicIsRain) { want.rain = 1; }
+      if (B.scene?.light().fireOn) { want.fire = 1; }
+    }
     Object.keys(st.amb).forEach((k) => { if (!want[k]) { st.amb[k].stop(); delete st.amb[k]; } });
     Object.keys(want).forEach((k) => {
       if (st.amb[k]) return;
@@ -147,50 +152,56 @@
   function setScene(s) { st.scene = s; startScene(); }
 
   /* ---------- Nhạc nền ---------- */
-  const tracks = () => BUILTIN.concat(cfg().tracks.map((t) => Object.assign({ src: null }, t)));
+  const tracks = () => BUILTIN.concat(cfg().tracks.map((t) => ({ src: null, ...t })));
   const trackOf = (id) => tracks().find((t) => t.id === id);
   const urls = {};
   function srcOf(t) {
     if (t.src) return Promise.resolve(t.src);
     if (urls[t.id]) return Promise.resolve(urls[t.id]);
-    return B.idb.get('audio', t.id).then((blob) => { if (!blob) throw new Error('missing'); urls[t.id] = URL.createObjectURL(blob); return urls[t.id]; });
+    return B.idb.get('audio', t.id).then((blob) => { if (!blob) { throw new Error('missing'); } urls[t.id] = URL.createObjectURL(blob); return urls[t.id]; });
   }
-  function playMusic(id) {
+  async function playMusic(id) {
     const a = cfg();
     if (id) a.trackId = id;
     const t = trackOf(a.trackId) || BUILTIN[0];
-    if (!a.enabled || level('music') === 0) return Promise.resolve(false);
-    return srcOf(t).then((src) => {
-      if (!st.music) { st.music = new Audio(); st.music.loop = true; st.music.preload = 'auto'; }
-      const el = st.music;
-      if (el.dataset.id !== t.id) { el.src = src; el.dataset.id = t.id; }
-      el.volume = level('music');
-      return el.play().then(() => { renderBtn(); startScene(); return true; }).catch(() => false);
-    }).catch(() => { B.ui.toast('Không tìm thấy tệp nhạc này trong bộ nhớ của trình duyệt.', { icon: 'x' }); return false; });
+    if (!a.enabled || level('music') === 0) return false;
+    let src;
+    try { src = await srcOf(t); } catch (error) { B.ui.toast('Không tìm thấy tệp nhạc này trong bộ nhớ của trình duyệt.', { icon: 'x' }); return false; }
+    if (!st.music) { st.music = new Audio(); st.music.loop = true; st.music.preload = 'auto'; }
+    const el = st.music;
+    if (el.dataset.id !== t.id) { el.src = src; el.dataset.id = t.id; }
+    el.volume = level('music');
+    try { await el.play(); renderBtn(); startScene(); return true; } catch (error) {
+      if (error.name !== 'NotAllowedError') B.ui.toast('Không phát được nhạc này trong trình duyệt.', { icon: 'x' });
+      return false;
+    }
   }
-  function pauseMusic() { if (st.music) st.music.pause(); renderBtn(); }
+  function pauseMusic() { if (st.music) { st.music.pause(); } renderBtn(); }
   const musicPlaying = () => !!(st.music && !st.music.paused);
   function nextFav() {
     const a = cfg(), list = a.favs.filter((id) => trackOf(id));
     if (!list.length) return;
     const i = list.indexOf(a.trackId);
-    playMusic(list[(i + 1) % list.length]);
+    void playMusic(list[(i + 1) % list.length]);
   }
-  function importFiles(files) {
+  async function importFiles(files) {
     const a = cfg();
-    return files.reduce((p, f) => p.then(() => {
-      if (!/^audio\//.test(f.type) && !/\.(mp3|m4a|aac|ogg|oga|wav|flac|webm)$/i.test(f.name)) throw new Error(`"${f.name}" không phải tệp âm thanh.`);
+    const tracks = files.map((f) => {
+      if (!f.type.startsWith('audio/') && !/\.(mp3|m4a|aac|ogg|oga|wav|flac|webm)$/i.test(f.name)) throw new Error(`"${f.name}" không phải tệp âm thanh.`);
       if (f.size > MAX_MB * 1048576) throw new Error(`"${f.name}" lớn hơn ${MAX_MB} MB.`);
       const id = 'user:' + U.uid();
-      return B.idb.put('audio', id, f).then(() => { a.tracks.push({ id, name: f.name.replace(/\.[^.]+$/, '').slice(0, 60), size: f.size, addedAt: B.now() }); B.store.save(); });
-    }), Promise.resolve());
+      return { id, file: f, name: f.name.replace(/\.[^.]+$/, '').slice(0, 60), size: f.size, addedAt: B.now() };
+    });
+    await Promise.all(tracks.map((t) => B.idb.put('audio', t.id, t.file)));
+    a.tracks.push(...tracks.map(({ file, ...t }) => t));
+    B.store.save();
   }
   function removeTrack(id) {
     const a = cfg();
     a.tracks = a.tracks.filter((t) => t.id !== id);
     a.favs = a.favs.filter((x) => x !== id);
     if (urls[id]) { URL.revokeObjectURL(urls[id]); delete urls[id]; }
-    if (a.trackId === id) { a.trackId = 'builtin:rain'; if (musicPlaying()) playMusic(); }
+    if (a.trackId === id) { a.trackId = 'builtin:rain'; if (musicPlaying()) void playMusic(); }
     B.store.save();
     return B.idb.del('audio', id).catch(() => {});
   }
@@ -217,10 +228,10 @@
 
   /* ---------- Tiếng động lúc rảnh: thưa thớt, theo đúng trạng thái ---------- */
   function idle() {
-    if (!ready() || !cfg().idle || (B.walk && B.walk.state.on) || document.hidden) return;
+    if (!ready() || !cfg().idle || (B.walk?.state.on) || document.hidden) return;
     const S = B.S, bs = B.bun.state, m = B.mood();
     if (S.bun.away) return;
-    if (bs.pose === 'sleep') { if (Math.random() < 0.5) play('sleep'); return; }
+    if (bs.pose === 'sleep') { if (Math.random() < 0.5) { play('sleep'); } return; }
     if ((m === 'hungry' || m === 'needy') && Math.random() < 0.25) play('whine');
     else if (m === 'sad' || m === 'stressed') { if (Math.random() < 0.18) play('sigh'); }
     else if (m === 'happy' && Math.random() < 0.08) play('pant');
@@ -237,40 +248,74 @@
   }
   let modal = null;
   function html() {
-    const a = cfg(), list = tracks().sort((x, y) => (a.favs.indexOf(y.id) >= 0) - (a.favs.indexOf(x.id) >= 0));
-    const row = (k) => `<div class="au-row"><button class="pill ${a.ch[k].on ? 'on' : ''}" data-au="toggle" data-ch="${k}" aria-pressed="${a.ch[k].on}">${a.ch[k].on ? 'Bật' : 'Tắt'}</button><label for="auv-${k}">${CH[k]}</label>
-      <input type="range" id="auv-${k}" data-vol="${k}" min="0" max="100" value="${a.ch[k].vol}" aria-label="Âm lượng ${CH[k].toLowerCase()}"><span class="au-num">${a.ch[k].vol}</span>${k === 'music' ? '' : `<button class="mini" data-au="test" data-ch="${k}">Nghe thử</button>`}</div>`;
-    return `${!a.enabled || !ctx || ctx.state !== 'running' ? `<div class="au-unlock"><div><strong>${a.enabled ? 'Bấm để tiếp tục âm thanh' : 'Âm thanh đang tắt'}</strong><span>Trình duyệt chỉ cho phát tiếng sau khi bạn bấm. Bấm một lần để bật.</span></div><button class="btn primary" data-au="enable" data-autofocus>${ic('speaker')}Bật âm thanh</button></div>` : `<div class="row" style="margin-bottom:6px"><span class="tags"><span>Âm thanh đang bật</span></span><span class="grow"></span><button class="btn ghost sm" data-au="disable">${ic('mute')}Tắt hết</button></div>`}
+    const a = cfg(), list = tracks().sort((x, y) => Number(a.favs.includes(y.id)) - Number(a.favs.includes(x.id)));
+    const row = (k) => {
+      const test = k === 'music' ? '' : `<button class="mini" data-au="test" data-ch="${k}">Nghe thử</button>`;
+      return `<div class="au-row"><button class="pill ${a.ch[k].on ? 'on' : ''}" data-au="toggle" data-ch="${k}" aria-pressed="${a.ch[k].on}">${a.ch[k].on ? 'Bật' : 'Tắt'}</button><label for="auv-${k}">${CH[k]}</label>
+        <input type="range" id="auv-${k}" data-vol="${k}" min="0" max="100" value="${a.ch[k].vol}" aria-label="Âm lượng ${CH[k].toLowerCase()}"><span class="au-num">${a.ch[k].vol}</span>${test}</div>`;
+    };
+    let status = '<div class="row" style="margin-bottom:6px"><span class="tags"><span>Âm thanh đang bật</span></span><span class="grow"></span><button class="btn ghost sm" data-au="disable">' + ic('mute') + 'Tắt hết</button></div>';
+    if (!a.enabled || ctx?.state !== 'running') {
+      const title = a.enabled ? 'Bấm để tiếp tục âm thanh' : 'Âm thanh đang tắt';
+      status = `<div class="au-unlock"><div><strong>${title}</strong><span>Trình duyệt chỉ cho phát tiếng sau khi bạn bấm. Bấm một lần để bật.</span></div><button class="btn primary" data-au="enable" data-autofocus>${ic('speaker')}Bật âm thanh</button></div>`;
+    }
+    const currentTrack = trackOf(a.trackId);
+    const playbackStatus = musicPlaying() ? 'đang phát: ' + esc(currentTrack?.name || '') : 'đang dừng';
+    const playbackAction = musicPlaying() ? 'pause' : 'play';
+    const playbackIcon = musicPlaying() ? 'pause' : 'play';
+    const playbackLabel = musicPlaying() ? 'Tạm dừng nhạc' : 'Phát nhạc nền';
+    const trackRows = list.map((t) => {
+      const favorite = a.favs.includes(t.id) ? ' <small class="chip-c ok">yêu thích</small>' : '';
+      const note = t.note ? esc(t.note) : `Bạn nhập · ${(t.size / 1048576).toFixed(1).replace('.', ',')} MB`;
+      const selected = t.id === a.trackId ? ' · đang chọn' : '';
+      const previewAction = st.previewId === t.id ? 'stopprev' : 'prev';
+      const previewLabel = st.previewId === t.id ? 'Dừng nghe thử' : 'Nghe thử';
+      const useButton = t.id === a.trackId ? '' : `<button class="mini" data-au="use" data-id="${t.id}">Dùng làm nhạc nền</button>`;
+      const deleteButton = t.src ? '' : `<button class="mini danger" data-au="del" data-id="${t.id}" aria-label="Xóa">${ic('trash')}</button>`;
+      return `<li class="${t.id === a.trackId ? 'au-cur' : ''}"><button class="mini" data-au="fav" data-id="${t.id}" aria-label="Yêu thích" title="Yêu thích">${ic('star')}</button><div><strong>${esc(t.name)}${favorite}</strong><small>${note}${selected}</small></div>
+        <button class="mini" data-au="${previewAction}" data-id="${t.id}">${previewLabel}</button>${useButton}${deleteButton}</li>`;
+    }).join('');
+    return `${status}
       <h3 class="sec-title" style="margin-top:4px">Các kênh</h3>${Object.keys(CH).map(row).join('')}
       <label class="check" style="margin:6px 0 0"><input type="checkbox" id="auIdle" ${a.idle ? 'checked' : ''}>Thỉnh thoảng Bun phát tiếng khi rảnh (thở lúc ngủ, rên khi đói)</label>
-      <h3 class="sec-title">Thư viện nhạc nền <small>${musicPlaying() ? 'đang phát: ' + esc((trackOf(a.trackId) || {}).name || '') : 'đang dừng'}</small></h3>
-      <div class="row" style="margin-bottom:8px"><button class="btn primary sm" data-au="${musicPlaying() ? 'pause' : 'play'}">${ic(musicPlaying() ? 'pause' : 'play')}${musicPlaying() ? 'Tạm dừng nhạc' : 'Phát nhạc nền'}</button><button class="btn soft sm" data-au="next">Bài yêu thích tiếp theo</button><button class="btn soft sm" data-au="import">${ic('upload')}Nhập tệp nhạc</button></div>
-      <ul class="hlist">${list.map((t) => `<li class="${t.id === a.trackId ? 'au-cur' : ''}"><button class="mini" data-au="fav" data-id="${t.id}" aria-label="Yêu thích" title="Yêu thích">${ic('star')}</button><div><strong>${esc(t.name)}${a.favs.indexOf(t.id) >= 0 ? ' <small class="chip-c ok">yêu thích</small>' : ''}</strong><small>${t.note ? esc(t.note) : `Bạn nhập · ${(t.size / 1048576).toFixed(1).replace('.', ',')} MB`}${t.id === a.trackId ? ' · đang chọn' : ''}</small></div>
-        <button class="mini" data-au="${st.previewId === t.id ? 'stopprev' : 'prev'}" data-id="${t.id}">${st.previewId === t.id ? 'Dừng nghe thử' : 'Nghe thử'}</button>${t.id !== a.trackId ? `<button class="mini" data-au="use" data-id="${t.id}">Dùng làm nhạc nền</button>` : ''}${t.src ? '' : `<button class="mini danger" data-au="del" data-id="${t.id}" aria-label="Xóa">${ic('trash')}</button>`}</li>`).join('')}</ul>
+      <h3 class="sec-title">Thư viện nhạc nền <small>${playbackStatus}</small></h3>
+      <div class="row" style="margin-bottom:8px"><button class="btn primary sm" data-au="${playbackAction}">${ic(playbackIcon)}${playbackLabel}</button><button class="btn soft sm" data-au="next">Bài yêu thích tiếp theo</button><button class="btn soft sm" data-au="import">${ic('upload')}Nhập tệp nhạc</button></div>
+      <ul class="hlist">${trackRows}</ul>
       <p class="hint">Nhạc nhập vào chỉ lưu trong trình duyệt trên máy này (không có trong tệp sao lưu). Mỗi tệp tối đa ${MAX_MB} MB. Khi nhạc YouTube đang phát, nhạc nền tự tạm dừng.</p>
       <input type="file" id="auFile" accept="audio/*" multiple hidden>`;
   }
   function render() { if (modal && !modal.closed) modal.render(html()); }
+  function reportPlayError() { B.ui.toast('Không thể phát nhạc này.', { icon: 'x' }); render(); }
+  function playAndRender(id) { void playMusic(id).then(render).catch(reportPlayError); }
+  function handleAction(action, settings, channel, id) {
+    const actions = {
+      enable() { settings.enabled = true; B.store.save(); unlock(); setTimeout(() => { play('happy'); render(); }, 120); },
+      disable() { settings.enabled = false; B.store.save(); pauseMusic(); Object.keys(st.amb).forEach((name) => { st.amb[name].stop(); delete st.amb[name]; }); if (ctx) { ctx.suspend(); } renderBtn(); render(); },
+      toggle() { settings.ch[channel].on = !settings.ch[channel].on; B.store.save(); applyLevels(); if (channel === 'music') { if (settings.ch[channel].on) void playMusic(); else pauseMusic(); } render(); },
+      test() {
+        const sample = { ambience: null, animals: 'bark', sfx: 'squeak' }[channel];
+        if (channel === 'ambience') { setScene(st.scene); B.ui.toast('Âm thanh môi trường tự đổi theo cảnh: mưa, lò sưởi, chim hót khi đi dạo.', { icon: 'speaker', ms: 4000 }); }
+        else { st.last[sample] = 0; play(sample); }
+      },
+      play() { playAndRender(); },
+      pause() { pauseMusic(); render(); },
+      next() { nextFav(); setTimeout(render, 300); },
+      import() { $('#auFile', modal.body).click(); },
+      fav() { const i = settings.favs.indexOf(id); if (i >= 0) { settings.favs.splice(i, 1); } else { settings.favs.push(id); } B.store.save(); render(); },
+      prev() { preview(id); },
+      stopprev() { stopPreview(); render(); },
+      use() { stopPreview(); settings.trackId = id; B.store.save(); if (settings.enabled && level('music') > 0) { playAndRender(id); } else { render(); } },
+      del() { B.ui.confirm('Xóa tệp nhạc này?', `"${esc(trackOf(id)?.name || '')}" sẽ bị xóa khỏi bộ nhớ trình duyệt. Tệp gốc trên máy bạn không bị ảnh hưởng.`, 'Xóa', true).then(async (ok) => { if (ok) { await removeTrack(id); render(); } }); },
+    };
+    if (actions[action]) { actions[action](); }
+  }
   function open() {
     modal = B.ui.modal({ title: 'Âm thanh', cls: 'wide', onClose: stopPreview });
     render();
     modal.body.addEventListener('click', (e) => {
       const b = e.target.closest('[data-au]');
       if (!b) return;
-      const a = cfg(), k = b.dataset.ch, id = b.dataset.id, x = b.dataset.au;
-      if (x === 'enable') { a.enabled = true; B.store.save(); unlock(); setTimeout(() => { play('happy'); render(); }, 120); return; }
-      if (x === 'disable') { a.enabled = false; B.store.save(); pauseMusic(); Object.keys(st.amb).forEach((n) => { st.amb[n].stop(); delete st.amb[n]; }); if (ctx) ctx.suspend(); renderBtn(); return render(); }
-      if (x === 'toggle') { a.ch[k].on = !a.ch[k].on; B.store.save(); applyLevels(); if (k === 'music') { if (a.ch[k].on) playMusic(); else pauseMusic(); } return render(); }
-      if (x === 'test') { const sample = { ambience: null, animals: 'bark', sfx: 'squeak' }[k]; if (k === 'ambience') { setScene(st.scene); B.ui.toast('Âm thanh môi trường tự đổi theo cảnh: mưa, lò sưởi, chim hót khi đi dạo.', { icon: 'speaker', ms: 4000 }); } else { st.last[sample] = 0; play(sample); } return; }
-      if (x === 'play') { playMusic().then(render); return; }
-      if (x === 'pause') { pauseMusic(); return render(); }
-      if (x === 'next') { nextFav(); setTimeout(render, 300); return; }
-      if (x === 'import') return $('#auFile', modal.body).click();
-      if (x === 'fav') { const i = a.favs.indexOf(id); if (i >= 0) a.favs.splice(i, 1); else a.favs.push(id); B.store.save(); return render(); }
-      if (x === 'prev') return preview(id);
-      if (x === 'stopprev') { stopPreview(); return render(); }
-      if (x === 'use') { stopPreview(); a.trackId = id; B.store.save(); if (a.enabled && level('music') > 0) playMusic(id).then(render); else render(); return; }
-      if (x === 'del') B.ui.confirm('Xóa tệp nhạc này?', `"${esc((trackOf(id) || {}).name || '')}" sẽ bị xóa khỏi bộ nhớ trình duyệt. Tệp gốc trên máy bạn không bị ảnh hưởng.`, 'Xóa', true).then((ok) => ok && removeTrack(id).then(render));
+      handleAction(b.dataset.au, cfg(), b.dataset.ch, b.dataset.id);
     });
     modal.body.addEventListener('input', (e) => {
       const k = e.target.dataset.vol;
@@ -279,7 +324,7 @@
       const n = e.target.parentElement.querySelector('.au-num'); if (n) n.textContent = e.target.value;
     });
     modal.body.addEventListener('change', (e) => {
-      if (e.target.dataset.vol) { B.store.save(); if (e.target.dataset.vol === 'music' && cfg().enabled && !musicPlaying() && level('music') > 0) playMusic().then(render); }
+      if (e.target.dataset.vol) { B.store.save(); if (e.target.dataset.vol === 'music' && cfg().enabled && !musicPlaying() && level('music') > 0) void playMusic().then(render).catch(() => { B.ui.toast('Không thể phát nhạc này.', { icon: 'x' }); render(); }); }
       if (e.target.id === 'auIdle') { cfg().idle = e.target.checked; B.store.save(); }
       if (e.target.id === 'auFile') {
         const files = Array.from(e.target.files || []);
@@ -301,10 +346,10 @@
     B.on('focus', (d) => { if (d.type === 'done') play('chime'); });
     setInterval(idle, 25000);
     setInterval(() => { if (ready()) startScene(); }, 60000);
-    document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (cfg().enabled) ctx.resume(); });
+    document.addEventListener('visibilitychange', () => { if (!ctx) { return; } if (document.hidden) { ctx.suspend(); } else if (cfg().enabled) { ctx.resume(); } });
   }
 
-  B.audio = { init, play, unlock, setScene, open, playMusic, pauseMusic, musicPlaying, importFiles, removeTrack, tracks, cfg, level, ensure: () => (ensure(), ctx), bus: (k) => (ensure(), bus[k]), noise: () => (ensure(), noiseBuf), applyLevels,
+  B.audio = { init, play, unlock, setScene, open, playMusic, pauseMusic, musicPlaying, importFiles, removeTrack, tracks, cfg, level, ensure: () => { ensure(); return ctx; }, bus: (k) => { ensure(); return bus[k]; }, noise: () => { ensure(); return noiseBuf; }, applyLevels,
     // YouTube đang phát thì tạm dừng nhạc nền để không chồng tiếng
     youtube(on) { st.ytPlaying = !!on; if (on && musicPlaying()) pauseMusic(); }, state: st };
 })();

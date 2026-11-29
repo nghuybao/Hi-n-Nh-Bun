@@ -1,2 +1,6 @@
 ﻿.claude/
 css/.Rhistory
+
+.scannerwork/
+node_modules/
+coverage/
