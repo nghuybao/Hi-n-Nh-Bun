@@ -188,6 +188,40 @@ test('task priority cap and daily summary reflect saved work', () => {
   assert.equal(summary.pri.ui[1], 3);
 });
 
+test('task rollover preserves future work and carries unfinished work into the new day', () => {
+  const B = loadTaskApp(), today = '2026-11-30', yesterday = '2026-11-29';
+  B.time.today = () => today;
+  const unfinished = task({ id: 'unfinished', date: yesterday, skipped: yesterday, carried: 1 });
+  const completed = task({ id: 'completed', date: yesterday, done: true });
+  const planned = task({ id: 'planned', date: today, planned: true });
+  const future = task({ id: 'future', date: '2026-12-02' });
+  B.S.tasks = [unfinished, completed, planned, future];
+  B.S.day.date = yesterday;
+  B.S.streak.lastDate = yesterday;
+  B.S.streak.current = 2;
+  let backups = 0;
+  B.store.backup = () => { backups++; };
+  B.store.saveNow = () => true;
+
+  assert.equal(B.tasks.ensureDay(), true);
+  assert.equal(backups, 1);
+  assert.deepEqual(Array.from(B.S.tasks, (item) => item.id), ['unfinished', 'planned', 'future']);
+  assert.equal(unfinished.date, today);
+  assert.equal(unfinished.carried, 2);
+  assert.equal(unfinished.planned, true);
+  assert.equal(unfinished.skipped, null);
+  assert.equal(planned.date, today);
+  assert.equal(B.S.totals.plannedDays, 1);
+  assert.equal(B.S.history[yesterday].total, 2);
+  assert.equal(B.S.history[yesterday].done, 1);
+  assert.equal(B.S.day.date, today);
+  assert.equal(B.tasks.ensureDay(), false);
+
+  B.time.today = () => yesterday;
+  assert.equal(B.tasks.ensureDay(), true);
+  assert.equal(B.S.day.date, yesterday);
+});
+
 test('task planning can resize, split, move and skip unfinished work', () => {
   const B = loadTaskApp();
   const today = B.time.today();
