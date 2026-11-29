@@ -320,6 +320,48 @@ test('coin rewards repay debt and refunds cannot create coins', () => {
   assert.equal(B.S.totals.coinsEarned, 0);
 });
 
+test('Bun state selects moods, traits, memories, rewards and the next generation', () => {
+  const B = loadTaskApp();
+  const stats = B.S.bun.stats;
+  Object.assign(stats, { hunger: 10, thirst: 80, joy: 80, energy: 80 });
+  assert.equal(B.mood(), 'needy');
+  Object.assign(stats, { hunger: 80, joy: 80 }); B.S.bun.stress = 70;
+  assert.equal(B.mood(), 'stressed');
+  B.S.bun.stress = 0; stats.joy = 20;
+  assert.equal(B.mood(), 'sad');
+  stats.joy = 80; stats.hunger = 45;
+  assert.equal(B.mood(), 'hungry');
+  stats.hunger = 80; stats.energy = 10;
+  assert.equal(B.mood(), 'sleepy');
+  stats.energy = 80;
+  assert.equal(B.mood(), 'happy');
+  Object.assign(stats, { hunger: 60, thirst: 60, joy: 50, energy: 60 });
+  assert.equal(B.mood(), 'ok');
+
+  const bun = B.S.bun;
+  bun.counters.play = 10; bun.counters.pet = 30; bun.counters.treat = 8;
+  B.S.habit.hours.fill(0); B.S.habit.hours[6] = 5; B.S.habit.hours[7] = 5; B.S.habit.hours[8] = 5;
+  assert.deepEqual([...B.traits()].map((trait) => trait.name), ['Ham chơi', 'Quấn chủ', 'Háu ăn']);
+  const memory = B.mem.add({ key: 'first-note', title: 'Một kỷ niệm', text: 'Bun ở bên cửa sổ.' });
+  assert.ok(memory.id);
+  assert.equal(B.mem.add({ key: 'first-note', title: 'Trùng lặp' }), null);
+
+  B.ACH = [{ id: 'first', name: 'Bắt đầu', desc: 'Một bước nhỏ', check: () => true, reward: { coins: 2, ticket: 1, trophy: 'paw' } }];
+  B.TROPHIES = { paw: 'Cúp dấu chân' };
+  B.S.achievements = {}; B.S.house.trophies = []; B.S.tickets = 1;
+  assert.equal(B.ach.check().length, 1);
+  assert.equal(B.S.tickets, 2);
+  assert.deepEqual([...B.S.house.trophies], ['paw']);
+  assert.equal(B.ach.rewardText(B.ACH[0]), '2 xu · Cúp dấu chân · 1 vé xe về nhà');
+
+  bun.name = 'Mây';
+  B.store.saveNow = () => true;
+  const fresh = B.gen.next();
+  assert.equal(fresh.gen, 2);
+  assert.equal(fresh.name, 'Mây');
+  assert.equal(B.S.generations[0].name, 'Mây');
+});
+
 test('simulation applies caretaker rest, ends expired rest and ignores clock rollback', () => {
   const B = loadTaskApp(), base = Date.parse('2026-01-01T10:00:00'), ended = [];
   B.S.lastTick = base;
