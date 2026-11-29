@@ -633,3 +633,26 @@ test('life menu, shop cards and weight chip show current pet care state', () => 
   assert.match(weightChip.innerHTML, /1,25 kg/);
   assert.deepEqual(weightChip.warning, ['warn', false]);
 });
+
+test('health journal renders body, care, form and spending tabs', () => {
+  const handlers = {};
+  const modal = { html: '', render(html) { this.html = html; }, body: { addEventListener: (type, handler) => { handlers[type] = handler; } } };
+  const B = loadPureModule('js/worldui.js', {
+    util: { $: () => null, $$: () => [], esc: String, clamp: (n, min, max) => Math.max(min, Math.min(max, n)), fmtDate: (date) => date, fmtDateTime: () => 'hôm nay', addDays: (date) => date },
+    S: { bun: { name: 'Bun', weight: 1.5, bcs: 4.5, diet: 1, stress: 0, wlog: [{ w: 1 }, { w: 1.5 }] }, day: { walks: 1, treats: 0 }, ledger: [] },
+    HEALTH_KINDS: { vaccine: { label: 'Tiêm phòng', cost: 60, icon: 'shield' } },
+    VACCINE_NAMES: ['Vắc-xin lõi'],
+    healthcare: { list: () => [] },
+    nutri: { condition: () => ({ id: 'ideal', label: 'Cân đối', tip: 'Ổn' }), health: () => 100 },
+    time: { today: () => '2026-11-29' }, now: () => Date.parse('2026-11-29T12:00:00'), icon: () => '', ui: { modal: () => modal },
+  });
+
+  B.worldui.openHealth('body');
+  assert.match(modal.html, /Cân nặng theo ngày/);
+  handlers.click({ target: { closest: (selector) => selector === '[data-htab]' ? { dataset: { htab: 'care' } } : null } });
+  assert.match(modal.html, /Sổ tiêm|Chưa có lịch nào/);
+  handlers.click({ target: { closest: (selector) => selector === '[data-hadd]' ? {} : null } });
+  assert.match(modal.html, /data-hform/);
+  handlers.click({ target: { closest: (selector) => selector === '[data-htab]' ? { dataset: { htab: 'spend' } } : null } });
+  assert.match(modal.html, /Chưa có khoản chi nào/);
+});
