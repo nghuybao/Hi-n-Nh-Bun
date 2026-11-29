@@ -833,6 +833,41 @@ test('room inspector identifies Bun items, bowls and pet-owned equipment', () =>
   assert.deepEqual([...B.room.stored()].map((entry) => entry.ref), ['toy:toy_ball', 'pet:cat-1:item-1']);
 });
 
+test('room editing flips and resizes furniture, then restores the room', () => {
+  const builds = { scene: 0, save: 0, nudge: 0 };
+  const actor = {
+    transform: 'translate(120,220) scale(1)',
+    getAttribute: () => actor.transform,
+    setAttribute: (_name, value) => { actor.transform = value; },
+    getBoundingClientRect: () => ({ left: 100, top: 200, right: 200, bottom: 300 }),
+    classList: { add() {}, remove() {} },
+  };
+  const element = () => ({ hidden: false, innerHTML: '', style: {}, events: {}, offsetWidth: 180, offsetHeight: 90, appendChild() {}, addEventListener(type, fn) { this.events[type] = fn; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) });
+  const elements = Object.fromEntries(['roomEdit', 'reSel', 'reTools', 'world', 'svgActors', 'btnRoom'].map((id) => [id, element()]));
+  const item = { id: 'bed1', name: 'Nệm', slot: 'bed' };
+  const B = loadPureModule('js/room.js', {
+    util: { $: (selector) => elements[selector.slice(1)], $$: () => [actor], esc: String, clamp: (v, min, max) => Math.max(min, Math.min(max, v)) },
+    S: { house: { placed: { bed: 'bed1' }, pos: { bed: { x: 120, y: 220, s: 1, f: 0 } }, stored: [], owned: [] }, bun: { outfit: {} } },
+    item: () => item, ITEMS: [], pets: { list: () => [] }, shop: { owns: () => false }, art: { thumb: () => '' }, icon: () => '',
+    store: { save: () => { builds.save++; } },
+    ui: { closePopover() {}, toast() {}, state: {}, openShop() {} }, on() {},
+    scene: { build: () => { builds.scene++; } }, bun: { nudge: () => { builds.nudge++; } },
+  }, { document: { body: { classList: { add() {}, remove() {} } }, createElement: element, addEventListener() {} } });
+  B.room.init();
+  B.room.enter();
+  B.room.select('bed');
+  const click = (action) => elements.world.events.click({ target: { closest: () => ({ dataset: { re: action } }) } });
+  click('flip');
+  assert.equal(B.S.house.pos.bed.f, 1);
+  click('bigger');
+  assert.equal(B.S.house.pos.bed.s, 1.1);
+  click('done');
+  assert.equal(B.room.state.on, false);
+  assert.equal(builds.save, 2);
+  assert.equal(builds.scene, 3);
+  assert.equal(builds.nudge, 1);
+});
+
 test('audio settings migrate ambience level and expose channel controls', () => {
   const B = loadPureModule('js/audio.js', {
     util: { $: () => null, esc: String }, S: { music: { ambVol: 25 } }, icon: () => '',
