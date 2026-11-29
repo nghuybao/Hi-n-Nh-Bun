@@ -1572,6 +1572,53 @@ test('audio engine generates pet sounds and follows indoor and outdoor scenes', 
   assert.equal(B.audio.play('whine'), false);
 });
 
+test('audio library previews tracks, cycles favorites and removes imported music', async () => {
+  const handlers = {}, timers = [], files = new Map(), saved = [], removed = [];
+  const modal = { body: { addEventListener: (name, handler) => { handlers[name] = handler; } }, render(html) { this.html = html; } };
+  class Audio {
+    constructor(src = '') { this.src = src; this.dataset = {}; this.paused = true; }
+    play() { this.paused = false; return Promise.resolve(); }
+    pause() { this.paused = true; }
+  }
+  const B = loadPureModule('js/audio.js', {
+    util: { $: (selector) => selector === '#auFile' ? { click() { this.clicked = true; } } : null, esc: String, uid: () => 'one', },
+    S: { audio: { enabled: true, tracks: [], favs: ['builtin:rain'], trackId: 'builtin:rain', ch: {} } },
+    icon: () => '', store: { save: () => saved.push('save') },
+    now: () => 123,
+    idb: { put: async (_store, id, blob) => files.set(id, blob), get: async (_store, id) => files.get(id), del: async (_store, id) => removed.push(id) },
+    scene: { weather: () => 'clear', light: () => ({ fireOn: false }) },
+    ui: { modal: () => modal, confirm: async () => true, toast: () => {} },
+  }, { Audio, setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout() {} });
+  const click = (action, id) => handlers.click({ target: { closest: () => ({ dataset: { au: action, id } }) } });
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+  B.audio.open();
+  click('prev', 'builtin:rain');
+  await flush();
+  assert.equal(B.audio.state.previewId, 'builtin:rain');
+  click('stopprev', 'builtin:rain');
+  assert.equal(B.audio.state.preview, null);
+  click('fav', 'builtin:rain');
+  assert.deepEqual(B.audio.cfg().favs, []);
+  click('fav', 'builtin:rain');
+  click('play');
+  await flush();
+  assert.equal(B.audio.musicPlaying(), true);
+  click('pause');
+  assert.equal(B.audio.musicPlaying(), false);
+
+  await B.audio.importFiles([{ name: 'Bun.mp3', type: 'audio/mpeg', size: 12 }]);
+  click('use', 'user:one');
+  await flush();
+  assert.equal(B.audio.cfg().trackId, 'user:one');
+  click('del', 'user:one');
+  await flush();
+  assert.deepEqual(removed, ['user:one']);
+  assert.equal(B.audio.cfg().tracks.length, 0);
+  assert.ok(timers.length > 0);
+  assert.ok(saved.length > 0);
+});
+
 test('audio library validates imports and removes custom tracks from storage', async () => {
   const saved = [];
   const deleted = [];
