@@ -855,6 +855,46 @@ test('YouTube player starts, saves favorites, handles errors and closes cleanly'
   assert.equal(B.focusui.state.cur, null);
 });
 
+test('focus ambience starts and fades out its Web Audio nodes', () => {
+  const timers = [], calls = [], node = () => ({
+    gain: { value: 1, linearRampToValueAtTime() {}, cancelScheduledValues() {}, setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+    frequency: { value: 0 }, connect() {}, disconnect() {}, start() { calls.push('start'); }, stop() { calls.push('stop'); },
+  });
+  const ctx = {
+    state: 'running', currentTime: 1, sampleRate: 8, resume() {},
+    createGain: node, createBiquadFilter: node, createOscillator: node,
+    createBuffer: (_channels, length) => ({ getChannelData: () => new Float32Array(length) }),
+    createBufferSource: () => ({ ...node(), loop: false, buffer: null }),
+  };
+  const mini = { addEventListener() {} };
+  const B = loadPureModule('js/focusui.js', {
+    util: { $: (selector) => selector === '#miniPlayer' ? mini : null, esc: String },
+    icon: () => '', S: { music: { favs: [], vol: 50, ambVol: 40 } },
+    ui: { toast: (message) => calls.push(message), renderTabs() {}, state: { tab: 'home' } },
+    audio: { cfg: () => ({ enabled: true }), unlock() {}, ensure: () => ctx, bus: () => node(), noise: () => ({}) },
+    store: { save() {} },
+  }, { setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout() {} });
+  const toggle = (amb) => B.focusui.onClick({ target: { closest: (selector) => selector === '[data-amb]' ? { dataset: { amb } } : null } });
+
+  toggle('rain');
+  assert.ok(B.focusui.state.amb.rain);
+  toggle('rain');
+  timers.at(-1)();
+  assert.ok(calls.includes('stop'));
+
+  toggle('brown');
+  assert.ok(B.focusui.state.amb.brown);
+  toggle('brown');
+  timers.at(-1)();
+
+  toggle('fire');
+  assert.ok(B.focusui.state.amb.fire);
+  timers.at(-2)();
+  toggle('fire');
+  timers.at(-1)();
+  assert.equal(B.focusui.state.amb.fire, undefined);
+});
+
 test('focus panel renders setup, session history and break states', async () => {
   const B = loadTaskApp();
   B.util.$ = () => null;
@@ -967,6 +1007,60 @@ test('photo library handles empty imports, missing photos and capacity limits', 
   assert.deepEqual([...(await B.photos.exportAll())], []);
   await B.photos.remove('missing');
   assert.equal(B.S.photos.length, 0);
+});
+
+test('photo storage creates image records, exports and clears both IndexedDB stores', async () => {
+  const records = new Map(), revoked = [], Blob = require('node:buffer').Blob;
+  const names = new Set();
+  const database = {
+    objectStoreNames: { contains: (name) => names.has(name) },
+    createObjectStore(name) { names.add(name); records.set(name, new Map()); },
+    transaction(name) {
+      const tx = {
+        objectStore(store = name) {
+          const entries = records.get(store);
+          return {
+            put: (value, id) => ({ result: (entries.set(id, value), id) }),
+            get: (id) => ({ result: entries.get(id) }),
+            delete: (id) => ({ result: entries.delete(id) }),
+            clear: () => ({ result: entries.clear() }),
+          };
+        },
+      };
+      setImmediate(() => tx.oncomplete?.());
+      return tx;
+    },
+  };
+  const canvas = {
+    getContext: () => ({ drawImage() {} }),
+    toBlob: (callback) => callback(new Blob(['image'], { type: 'image/jpeg' })),
+  };
+  class Image {
+    set src(value) { this._src = value; setImmediate(() => { this.width = 2200; this.height = 1000; this.onload(); }); }
+  }
+  const B = loadPureModule('js/photos.js', {
+    util: { clamp: (n, min, max) => Math.max(min, Math.min(max, n)), uid: () => 'photo-1', rand: () => 1, esc: String },
+    S: { photos: [] }, time: { today: () => '2026-11-29' }, store: { save() {} }, scene: { build() {} },
+  }, {
+    window: { indexedDB: { open: () => { const request = { result: database }; setImmediate(() => { request.onupgradeneeded(); request.onsuccess(); }); return request; } } },
+    indexedDB: { open: () => { const request = { result: database }; setImmediate(() => { request.onupgradeneeded(); request.onsuccess(); }); return request; } },
+    Image, Blob, document: { createElement: () => canvas }, setTimeout, clearTimeout, atob: (value) => Buffer.from(value, 'base64').toString('binary'),
+    URL: { createObjectURL: () => 'blob:photo', revokeObjectURL: (url) => revoked.push(url) },
+    FileReader: class { readAsDataURL() { this.result = 'data:image/jpeg;base64,aW1n'; this.onload(); } },
+  });
+  const photo = await B.photos.add({ type: 'image/jpeg' });
+  assert.deepEqual({ id: photo.id, ar: photo.ar, date: photo.date }, { id: 'photo-1', ar: 2, date: '2026-11-29' });
+  assert.equal(JSON.stringify(await B.photos.exportAll()), JSON.stringify([{ id: 'photo-1', data: 'data:image/jpeg;base64,aW1n' }]));
+
+  await B.photos.replace(photo.id, { type: 'image/png' });
+  assert.equal(revoked.length, 3);
+  await B.photos.importAll([{ id: 'imported', data: 'data:image/png;base64,aW1n' }]);
+  assert.equal((await B.idb.get('photos', 'imported')).type, 'image/png');
+  await B.photos.init();
+  await B.photos.remove(photo.id);
+  await B.photos.clearAll();
+  assert.equal(records.get('photos').size, 0);
+  assert.equal(records.get('audio').size, 0);
 });
 
 test('illustration helpers return SVG for Bun, furniture and room thumbnails', () => {
@@ -1439,6 +1533,43 @@ test('audio settings migrate ambience level and expose channel controls', () => 
   assert.equal(B.audio.tracks()[0].id, 'builtin:rain');
   B.audio.youtube(true);
   assert.equal(B.audio.state.ytPlaying, true);
+});
+
+test('audio engine generates pet sounds and follows indoor and outdoor scenes', () => {
+  const timers = [], started = [];
+  const node = () => ({
+    gain: { value: 1, cancelScheduledValues() {}, setValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} },
+    frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, Q: { value: 0 },
+    connect() {}, start() { started.push('start'); }, stop() { started.push('stop'); },
+  });
+  class AudioContext {
+    constructor() { this.state = 'running'; this.currentTime = 1; this.sampleRate = 8; this.destination = {}; }
+    createGain() { return node(); }
+    createBuffer() { return { getChannelData: () => new Float32Array(16) }; }
+    createBufferSource() { return { ...node(), buffer: null, loop: false }; }
+    createBiquadFilter() { return { ...node(), type: '' }; }
+    createOscillator() { return { ...node(), type: '' }; }
+  }
+  const B = loadPureModule('js/audio.js', {
+    util: { $: () => null, esc: String },
+    S: { audio: { enabled: true, idle: false, tracks: [], favs: ['builtin:rain'], trackId: 'user:track', ch: {} } },
+    icon: () => '', scene: { weather: () => 'rain', light: () => ({ fireOn: true }) },
+  }, { window: { AudioContext }, document: { hidden: false }, setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout() {}, performance: { now: () => 1000 } });
+
+  assert.equal(B.audio.ensure().state, 'running');
+  assert.equal(B.audio.play('bark'), true);
+  assert.equal(B.audio.play('bark'), false);
+  assert.equal(B.audio.play('unknown'), false);
+  assert.ok(started.includes('start'));
+
+  B.audio.setScene('outdoor');
+  assert.ok(timers.length > 0);
+  B.audio.setScene('home');
+  assert.ok(B.audio.state.amb.fire);
+  assert.ok(B.audio.state.amb.rain);
+  B.audio.setScene('home');
+  B.S.audio.ch.animals.on = false;
+  assert.equal(B.audio.play('whine'), false);
 });
 
 test('audio library validates imports and removes custom tracks from storage', async () => {
