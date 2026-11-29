@@ -1230,6 +1230,7 @@ test('room inspector identifies Bun items, bowls and pet-owned equipment', () =>
 
 test('room editing flips and resizes furniture, then restores the room', () => {
   const builds = { scene: 0, save: 0, nudge: 0 };
+  const inventory = { html: '', body: { addEventListener(_name, handler) { this.click = handler; } }, render(html) { this.html = html; } };
   const actor = {
     dataset: { obj: 'bed' },
     transform: 'translate(120,220) scale(1)',
@@ -1243,10 +1244,10 @@ test('room editing flips and resizes furniture, then restores the room', () => {
   const item = { id: 'bed1', name: 'Nệm', slot: 'bed' };
   const B = loadPureModule('js/room.js', {
     util: { $: (selector) => elements[selector.slice(1)], $$: () => [actor], esc: String, clamp: (v, min, max) => Math.max(min, Math.min(max, v)) },
-    S: { house: { placed: { bed: 'bed1' }, pos: { bed: { x: 120, y: 220, s: 1, f: 0 } }, stored: [], owned: [] }, bun: { outfit: {} } },
-    item: () => item, ITEMS: [], pets: { list: () => [] }, shop: { owns: () => false }, art: { thumb: () => '' }, icon: () => '',
+    S: { house: { placed: { bed: 'bed1' }, pos: { bed: { x: 120, y: 220, s: 1, f: 0 } }, stored: [], owned: ['bed1'] }, bun: { outfit: {} } },
+    item: () => item, ITEMS: [item], pets: { list: () => [] }, shop: { owns: () => true }, art: { thumb: () => '<svg/>' }, icon: () => '',
     store: { save: () => { builds.save++; } },
-    ui: { closePopover() {}, toast() {}, state: {}, openShop() {} }, on() {},
+    ui: { closePopover() {}, toast() {}, state: {}, openShop() {}, modal: () => inventory }, on() {},
     scene: { build: () => { builds.scene++; }, fromScreen: (x, y) => ({ x, y }), layout: () => ({ W: 800 }) }, bun: { nudge: () => { builds.nudge++; } },
   }, { document: { body: { classList: { add() {}, remove() {} } }, createElement: element, addEventListener() {} } });
   B.room.init();
@@ -1262,10 +1263,17 @@ test('room editing flips and resizes furniture, then restores the room', () => {
   elements.svgActors.events.pointermove(dragEvent(400, 600));
   elements.svgActors.events.pointerup(dragEvent(400, 600));
   assert.deepEqual({ ...B.S.house.pos.bed }, { x: 395, y: 593, s: 1.1, f: 1 });
+  B.room.select('bed');
+  click('store');
+  assert.equal(B.S.house.placed.bed, null);
+  click('inv');
+  assert.match(inventory.html, /data-ref="slot:bed1"/);
+  inventory.body.click({ target: { closest: (selector) => selector === '[data-inv]' ? { dataset: { inv: 'put', ref: 'slot:bed1' } } : null } });
+  assert.equal(B.S.house.placed.bed, 'bed1');
   click('done');
   assert.equal(B.room.state.on, false);
-  assert.equal(builds.save, 3);
-  assert.equal(builds.scene, 4);
+  assert.equal(builds.save, 5);
+  assert.equal(builds.scene, 6);
   assert.equal(builds.nudge, 1);
 });
 
