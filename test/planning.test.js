@@ -386,7 +386,7 @@ function uiModalDom() {
       const body = { innerHTML: '', handlers: {}, addEventListener(name, handler) { this.handlers[name] = handler; } };
       const element = {
         className: '', innerHTML: '', classList: { add() {} }, querySelector: () => body,
-        addEventListener() {}, remove() {},
+        addEventListener() {}, click() { this.clicked = true; }, remove() {},
       };
       created.push({ body, element });
       return element;
@@ -394,7 +394,7 @@ function uiModalDom() {
   };
   const modalRoot = { appendChild(element) { dialogs.push(created.find((entry) => entry.element === element)); } };
   const toasts = { items: [], appendChild(element) { this.items.push(element); } };
-  return { dialogs, document, modalRoot, toasts };
+  return { created, dialogs, document, modalRoot, toasts };
 }
 
 test('day renderer shows summary, late notice and today controls', () => {
@@ -1755,6 +1755,68 @@ test('backup import validates, asks before replacing data, then reloads', async 
   dom.dialogs[0].body.handlers.click({ target: { closest: (selector) => selector === '[data-yes]' ? {} : null } });
   await pending;
   assert.equal(JSON.stringify(calls), JSON.stringify([['apply', 8], ['photos', [{ id: 'p1', data: 'data:image/png;base64,AA==' }]], 'reload']));
+});
+
+test('settings export a dated backup with attached photos', async () => {
+  const dom = uiModalDom(), calls = [];
+  class TestBlob { constructor(parts, options) { this.parts = parts; this.type = options.type; } }
+  const B = loadPureModule('js/ui.js', {
+    util: { $: (selector) => selector === '#modalRoot' ? dom.modalRoot : selector === '#toasts' ? dom.toasts : null, $$: () => [], esc: String, fmtDateTime: String },
+    icon: () => '', S: { settings: { difficulty: 'normal', rest: {}, reduceMotion: false }, bun: { name: 'Bun' }, tickets: 0 },
+    DIFF: { normal: { label: 'Vừa phải', desc: 'Cân bằng' } }, time: { preview: null, weatherPreview: null, hour: () => 9, today: () => '2026-11-29' },
+    now: () => 0, rest: { activeAt: () => false }, store: { saveNow: () => calls.push('save'), exportText: (photos) => { calls.push(['serialize', photos.length]); return '{"backup":true}'; } },
+    photos: { exportAll: async () => [{ id: 'p1' }] },
+  }, {
+    document: Object.assign(dom.document, { body: { appendChild() {} } }), setTimeout() {}, Blob: TestBlob,
+    URL: { createObjectURL: () => 'blob:backup', revokeObjectURL: () => calls.push('revoke') },
+  });
+
+  B.ui.openSettings();
+  await dom.dialogs[0].body.handlers.click({ target: { closest: (selector) => selector === '[data-export]' ? {} : null } });
+  const link = dom.created[1].element;
+  assert.equal(link.href, 'blob:backup');
+  assert.equal(link.download, 'hien-nha-bun-2026-11-29.json');
+  assert.equal(link.clicked, true);
+  assert.deepEqual(calls, ['save', ['serialize', 1]]);
+  assert.match(dom.toasts.items[0].innerHTML, /kèm 1 ảnh/);
+});
+
+test('UI initialization wires navigation, pet actions and delegated events', () => {
+  const calls = [], documentHandlers = {}, nodes = {};
+  const makeNode = () => ({
+    handlers: {}, innerHTML: '', hidden: false, classList: { add() {}, remove() {}, toggle() {} },
+    addEventListener(name, handler) { this.handlers[name] = handler; }, setAttribute() {}, getBoundingClientRect() {},
+  });
+  for (const selector of ['#btnProfile', '#stats', '#chipCoins', '#chipStreak', '#skyChip', '#actions', '#btnShop', '#btnJournal', '#btnSettings', '#panel', '#panelHead', '#tab-today', '#tab-tomorrow', '#tab-focus', '#tab-journey', '#focusBar', '#popover', '#svgActors', '#notice', '#importFile']) nodes[selector] = makeNode();
+  nodes['#popover'].hidden = true;
+  const B = loadPureModule('js/ui.js', {
+    util: { $: (selector) => nodes[selector] || null, $$: () => [], esc: String, fmtDate: String },
+    art: { avatar: () => '<svg/>' }, icon: (name) => `<i>${name}</i>`, GREET_BY_HOUR: () => 'Chào bạn',
+    S: { bun: { name: 'Bun', gen: 1, outfit: {}, bondXp: 0, stats: { hunger: 70, thirst: 60, joy: 80, energy: 90 } }, coins: 5, focus: null, settings: {}, day: { morningDone: true } },
+    bond: () => ({ name: 'Thân quen' }), tasks: { liveStreak: () => 1, morningRitual: () => false },
+    time: { visualHour: () => 9, hour: () => 9, today: () => '2026-11-29', preview: null },
+    scene: { weather: () => 'clear', updateJar: () => calls.push('jar') }, rest: { activeAt: () => false }, now: () => 0,
+    planui: { state: { form: null, menu: null }, bindDrag: (panel) => calls.push(['drag', panel]), renderDay: (_date, panel) => { panel.innerHTML = 'today'; }, onClick() {}, onInput() {}, onKey() {}, submitForm() {} },
+    worldui: { menu: (kind) => calls.push(['menu', kind]), feed: (kind) => calls.push(['feed', kind]) },
+    bun: { pet: () => calls.push('pet'), call() {} },
+    on: (name, handler) => { documentHandlers[name] = handler; },
+  }, { document: { title: '', addEventListener: (name, handler) => { documentHandlers[`document:${name}`] = handler; } } });
+
+  B.ui.init();
+  assert.equal(nodes['#tab-today'].innerHTML, 'today');
+  assert.equal(calls.some((call) => Array.isArray(call) && call[0] === 'drag'), true);
+  const event = (selector, element) => ({ target: { closest: (match) => match === selector ? element : null } });
+  nodes['#actions'].handlers.click(event('[data-act]', { dataset: { act: 'pet' } }));
+  nodes['#actions'].handlers.click(event('[data-act]', { dataset: { act: 'feed' } }));
+  nodes['#popover'].handlers.click(event('[data-food]', { dataset: { food: 'kibble' } }));
+  nodes['#svgActors'].handlers.click(event('.friend', null));
+  nodes['#notice'].handlers.click();
+  assert.equal(nodes['#notice'].hidden, true);
+  assert.ok(calls.includes('pet'));
+  assert.ok(calls.some((call) => Array.isArray(call) && call[0] === 'menu' && call[1] === 'food'));
+  assert.ok(calls.some((call) => Array.isArray(call) && call[0] === 'feed' && call[1] === 'kibble'));
+  assert.equal(typeof documentHandlers['document:keydown'], 'function');
+  assert.equal(typeof documentHandlers.tasks, 'function');
 });
 
 test('application boot initializes modules, ticks state and binds core events', () => {
