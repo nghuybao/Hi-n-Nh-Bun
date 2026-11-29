@@ -282,6 +282,7 @@ test('state recovery restores backup and migrates legacy pet data', () => {
     window: { B: {} }, console,
     localStorage: { getItem: (key) => saved.get(key) || null, setItem: (key, value) => saved.set(key, value) },
     sessionStorage: { getItem: () => null },
+    setTimeout: () => 1, clearTimeout() {},
   });
   run('js/state.js', context);
   const B = context.window.B, state = B.store.load();
@@ -293,6 +294,14 @@ test('state recovery restores backup and migrates legacy pet data', () => {
   assert.ok(state.bun.frame > 2 && state.bun.frame < 3);
   assert.equal(state.bun.stats.hunger, 50);
   assert.equal(state.habit.hours.length, 24);
+
+  const now = B.now();
+  const imported = { ...state, lastTick: now - 5000, lastCareAt: now - 9000, focus: { kind: 'work' } };
+  B.store.applyImport(imported);
+  assert.equal(B.S, imported);
+  assert.equal(imported.focus, null);
+  assert.ok(Math.abs(imported.lastTick - B.now()) < 20);
+  assert.equal(imported.lastCareAt, imported.lastTick - 4000);
 });
 
 function loadPlanUi({ tasks = [], blocks = [], overflow = [], elements = {} } = {}) {
