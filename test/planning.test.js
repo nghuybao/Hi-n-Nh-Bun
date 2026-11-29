@@ -2333,34 +2333,36 @@ test('UI initialization wires navigation, pet actions and delegated events', () 
 });
 
 test('application boot initializes modules, ticks state and binds core events', () => {
-  const listeners = {}, intervals = [], calls = [], classes = [];
+  const listeners = {}, intervals = [], calls = [], classes = [], timers = [];
   const scene = { getBoundingClientRect: () => ({ width: 1000, height: 700 }) };
   const callbacks = {};
+  let now = 2000, focusResult = null, reducedMotion = false;
   const B = {
     util: { clamp: (v, min, max) => Math.max(min, Math.min(max, v)), esc: String, fmtAway: () => '1 giờ' },
     S: { lastSeen: 1000, bun: { stats: { hunger: 70, thirst: 80 }, away: false }, focus: null, settings: { reduceMotion: false }, day: { morningDone: true } },
-    now: () => 2000, isFirstRun: false, restoredFromBackup: false, WEAR_SLOTS: ['head'],
+    now: () => now, isFirstRun: false, restoredFromBackup: false, WEAR_SLOTS: ['head'],
     store: { load() { calls.push('load'); }, saveNow() { calls.push('saveNow'); }, save() { calls.push('save'); } },
-    sim: { advance: () => calls.push('advance') }, tasks: { ensureDay() { calls.push('ensureDay'); } },
-    focus: { tick: () => null }, plan: { rebuild() { calls.push('rebuild'); } },
-    bun: { init() { calls.push('bun.init'); }, welcome() { calls.push('welcome'); }, refresh() { calls.push('refresh'); }, celebrate() { calls.push('celebrate'); }, cheer() { calls.push('cheer'); }, focusStart() { calls.push('focusStart'); }, focusEnd() { calls.push('focusEnd'); } },
+    sim: { advance: () => calls.push('advance') }, tasks: { ensureDay() { calls.push('ensureDay'); }, get: () => null },
+    focus: { tick: () => { calls.push('focus.tick'); return focusResult; } }, plan: { rebuild() { calls.push('rebuild'); } },
+    bun: { init() { calls.push('bun.init'); }, welcome: (...args) => calls.push(['welcome', ...args]), refresh() { calls.push('refresh'); }, celebrate() { calls.push('celebrate'); }, cheer: (kind, target) => calls.push(['cheer', kind, target]), focusStart() { calls.push('focusStart'); }, focusEnd: (done) => calls.push(['focusEnd', done]), sayCat: () => calls.push('sayCat') },
     ui: {
-      init() { calls.push('ui.init'); }, renderHud() { calls.push('hud'); }, renderFocus() {}, renderActions() {}, renderTabs() {},
-      openIntro() {}, openAway() {}, openMorning() {}, setTab() {}, toast() {}, notice() {}, state: { tab: 'home' },
+      init() { calls.push('ui.init'); }, renderHud() { calls.push('hud'); }, renderFocus() { calls.push('renderFocus'); }, renderActions() { calls.push('renderActions'); }, renderTabs() { calls.push('renderTabs'); }, renderAll() { calls.push('renderAll'); },
+      openIntro() { calls.push('intro'); }, openAway() { calls.push('away'); }, openMorning() { calls.push('morning'); }, setTab: (tab) => calls.push(['tab', tab]), toast: (message) => calls.push(['toast', message]), notice: (title, message) => calls.push(['notice', title, message]), surprise() { calls.push('surprise'); }, confirm: async () => true, state: { tab: 'home' },
     },
     scene: { build() { calls.push('scene.build'); }, updateLight() {}, updateBowls() {}, updateJar() {}, layout() {}, spots: () => ({ bed: { x: 300, y: 700 }, rug: { x: 100, y: 700 }, front: { x: 200, y: 700 } }) },
-    time: { hour: () => 13 }, planui: { shouldOpenNoon: () => false },
+    time: { hour: () => 13 }, rest: { activeAt: () => false }, planui: { shouldOpenNoon: () => true, openNoon: () => calls.push('noon'), openTimeUp: (...args) => calls.push(['timeUp', ...args]) },
+    worldui: { init() { calls.push('world.init'); }, tick() { calls.push('world.tick'); } }, focusui: { init() { calls.push('focusui.init'); } },
     on: (name, fn) => { callbacks[name] = fn; }, emit() {},
   };
   const context = vm.createContext({
-    window: { B, matchMedia: () => ({ matches: false }), addEventListener: (name, fn) => { listeners[`window:${name}`] = fn; } },
+    window: { B, matchMedia: () => ({ matches: reducedMotion }), addEventListener: (name, fn) => { listeners[`window:${name}`] = fn; } },
     document: {
       readyState: 'loading', hidden: false,
       body: { classList: { toggle: (name, value) => classes.push([name, value]) } },
       documentElement: { classList: { toggle: (name, value) => classes.push([name, value]) } },
       addEventListener: (name, fn) => { listeners[name] = fn; }, getElementById: () => scene,
     },
-    setTimeout: (fn, ms) => { callbacks[`timeout:${ms}`] = fn; return 1; },
+    setTimeout: (fn, ms) => { callbacks[`timeout:${ms}`] = fn; timers.push({ fn, ms }); return timers.length; },
     setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; },
   });
 
@@ -2371,14 +2373,38 @@ test('application boot initializes modules, ticks state and binds core events', 
   assert.ok(calls.includes('bun.init') && calls.includes('ui.init'));
   assert.equal(B.S.lastSeen, 2000);
   intervals.find((timer) => timer.ms === 20000).fn();
-  assert.ok(calls.includes('hud') && calls.includes('refresh') && calls.includes('save'));
+  assert.ok(calls.includes('hud') && calls.includes('refresh') && calls.includes('save') && calls.includes('noon') && calls.includes('world.tick'));
   callbacks.taskDone({ taskId: 'task-1' });
   assert.ok(calls.includes('celebrate'));
+  callbacks.house({ bought: false, level: 0, item: { slot: 'bed' } });
   callbacks.house({ bought: true, item: { slot: 'bed' } });
-  assert.ok(calls.includes('cheer'));
+  callbacks.house({ bought: true, item: { slot: 'head' } });
+  callbacks.house({ level: 2 });
+  assert.ok(calls.some((call) => Array.isArray(call) && call[0] === 'cheer' && call[1] === 'newWear'));
+  assert.ok(calls.some((call) => Array.isArray(call) && call[0] === 'cheer' && call[1] === 'newHome'));
   callbacks.focus({ type: 'start', kind: 'work' });
+  callbacks.focus({ type: 'start', kind: 'break' });
+  callbacks.focus({ type: 'cancel', kind: 'work' });
+  callbacks.focus({ type: 'cancel', kind: 'break' });
+  callbacks.focus({ type: 'breakEnd' });
+  callbacks.focus({ type: 'done', minutes: 5, timeUp: true, taskId: 'task-1', stepId: 'step-1' });
+  callbacks.newDay();
+  callbacks['timeout:600']();
+  assert.ok(calls.some((call) => Array.isArray(call) && call[0] === 'timeUp'));
   assert.ok(calls.includes('focusStart'));
   assert.ok(classes.some(([name, value]) => name === 'reduce-motion' && value === false));
+  reducedMotion = true;
+  B.applyMotion();
+  assert.ok(classes.some(([name, value]) => name === 'reduce-motion' && value === true));
+
+  B.S.focus = {};
+  intervals.find((timer) => timer.ms === 1000).fn();
+  assert.ok(calls.includes('renderFocus'));
+  B.S.focus = null;
+  context.document.hidden = true; now += 1000; listeners.visibilitychange();
+  context.document.hidden = false; now += 40 * 60000; listeners.visibilitychange();
+  assert.ok(calls.some((call) => Array.isArray(call) && call[0] === 'notice'));
+  listeners['window:pagehide']();
 });
 
 test('Bun binds to the room, speaks, responds to petting and settles for the night', () => {
