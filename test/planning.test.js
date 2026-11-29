@@ -1284,3 +1284,62 @@ test('application boot initializes modules, ticks state and binds core events', 
   assert.ok(calls.includes('focusStart'));
   assert.ok(classes.some(([name, value]) => name === 'reduce-motion' && value === false));
 });
+
+test('Bun binds to the room, speaks, responds to petting and settles for the night', () => {
+  const timers = [], sounds = [], events = {};
+  const classes = new Set();
+  const flip = { style: {} }, inner = { style: { setProperty() {} }, classList: { add() {}, remove() {} }, getBoundingClientRect() {} };
+  const fx = { innerHTML: '', inserted: [], firstElementChild: { setAttribute() {} }, lastElementChild: { remove() {} }, insertAdjacentHTML(_where, html) { this.inserted.push(html); } };
+  const bun = {
+    dataset: {}, style: {}, classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name), toggle: (name, on) => on ? classes.add(name) : classes.delete(name) },
+    querySelector: (selector) => ({ '.bun-flip': flip, '.bun-inner': inner, '.bun-fx': fx }[selector]), setAttribute() {}, isConnected: true,
+  };
+  const bubble = { textContent: '', style: {}, offsetWidth: 100, offsetHeight: 30, parentElement: { clientWidth: 400 }, classList: { add() {}, remove() {}, contains: () => false } };
+  const actors = { addEventListener: (name, fn) => { events[name] = fn; } };
+  const B = loadPureModule('js/bun.js', {
+    util: { clamp: (v, min, max) => Math.max(min, Math.min(max, v)), rand: (min, max) => (min + max) / 2, pick: (items) => items[0], esc: String },
+    art: { starPts: () => '' },
+    S: { bun: { away: false, asleep: false, stats: { hunger: 80, thirst: 80, energy: 80 }, outfit: {} }, day: { eveningDone: false }, habit: { hours: [] } },
+    scene: {
+      layout: () => ({ floor: { x1: 100, x2: 900, y1: 600, y2: 760 } }), placeBun() {},
+      toScreen: () => ({ x: 200, y: 120 }), spots: () => ({ bed: { x: 300, y: 700 }, front: { x: 800, y: 700 }, food: { x: 400, y: 700 }, water: { x: 500, y: 700 }, door: { x: 100, y: 700 }, rug: { x: 600, y: 700 } }),
+    },
+    mood: () => 'happy', time: { hour: () => 23 }, careActions: { pet: () => { B.petted = true; } },
+    audio: { play: (name) => sounds.push(name) }, LINES: { pet: ['Gâu!'], goodnight: ['Ngủ ngon nha.'], taskDone: ['Giỏi lắm!'], taskBig: ['Đỉnh quá!'], allDone: ['Xong hết rồi!'], morning: ['Chào buổi sáng!'], focusStart: ['Bắt đầu nhé!'], focusEnd: ['Tập trung tốt lắm!'] },
+    on: (name, fn) => { events[name] = fn; }, emit() {},
+  }, {
+    document: { documentElement: { classList: { contains: () => false } }, getElementById: (id) => ({ bun, bubble, svgActors: actors }[id]) },
+    performance: { now: () => 1000 }, requestAnimationFrame: () => 1, setInterval: () => 1,
+    setTimeout: (fn) => { timers.push(fn); return timers.length; },
+  });
+
+  B.bun.init();
+  B.bun.say('Xin chào');
+  assert.equal(bubble.textContent, 'Xin chào');
+  B.bun.pet();
+  assert.equal(B.petted, true);
+  assert.equal(bun.dataset.mouth, 'open');
+  assert.ok(sounds.includes('happy'));
+  assert.ok(fx.inserted.some((html) => html.includes('fx-heart')));
+  B.bun.goodnight();
+  assert.equal(bubble.textContent, 'Ngủ ngon nha.');
+  assert.equal(B.bun.state.busy, false);
+  assert.ok(timers.length > 0);
+
+  B.bun.call();
+  assert.equal(B.bun.state.target.x, 800);
+  assert.equal(B.bun.state.target.y, 700);
+  assert.ok(sounds.includes('bark'));
+  B.bun.feedAnim('water');
+  assert.equal(B.bun.state.target.x, 500);
+  assert.equal(B.bun.state.target.y, 700);
+  B.bun.celebrate({ task: { priority: 'ui' } });
+  assert.equal(bubble.textContent, 'Đỉnh quá!');
+  assert.ok(fx.inserted.some((html) => html.includes('fx-spark')));
+  assert.equal(B.bun.welcome(0), 'asleep');
+  assert.equal(B.bun.state.pose, 'sleep');
+  B.bun.morning();
+  B.bun.focusStart();
+  B.bun.focusEnd(true);
+  assert.equal(B.bun.state.pose, 'stand');
+});
