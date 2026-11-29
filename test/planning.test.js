@@ -1181,6 +1181,45 @@ test('life menu, shop cards and weight chip show current pet care state', () => 
   assert.deepEqual(weightChip.warning, ['warn', false]);
 });
 
+test('care menus handle feeding outcomes and shop purchases', () => {
+  const popover = { hidden: true, dataset: {}, innerHTML: '' }, weightChip = { innerHTML: '', classList: { toggle() {} } };
+  const messages = [], feeds = [
+    { ok: false, reason: 'full' }, { ok: false, reason: 'notThirsty' }, { ok: false, reason: 'coins', need: 8 },
+    { ok: true, drink: false, free: true, overfed: true },
+  ];
+  const B = loadPureModule('js/worldui.js', {
+    util: { $: (selector) => selector === '#popover' ? popover : weightChip, $$: () => [], esc: String, clamp: (n, min, max) => Math.max(min, Math.min(max, n)) },
+    S: { coins: 0, day: { freeMeal: false, freeWater: false }, bun: { name: 'Bun', weight: 1.4, stats: { hunger: 20 } }, pets: [] },
+    FOODS: [{ id: 'kibble', kind: 'food', name: 'Hạt', desc: 'Thức ăn', price: 12 }], FRIENDS: [],
+    pantry: { count: () => 0, price: () => 50, buy: () => ({ ok: true, cost: 45 }) },
+    careActions: { feed: () => feeds.shift() },
+    bun: { say: (text) => messages.push(text), sayCat: (text) => messages.push(text), feedAnim: (kind) => messages.push(kind) },
+    scene: { updateBowls: () => messages.push('bowls') }, nutri: { condition: () => ({ id: 'ideal', label: 'Cân đối' }) },
+    ui: { toast: (text) => messages.push(text) }, icon: () => '', food: () => ({ name: 'Hạt' }),
+  });
+
+  B.worldui.menu('food');
+  assert.equal(popover.hidden, false);
+  assert.match(popover.innerHTML, /data-food="kibble"/);
+  B.worldui.menu('food');
+  assert.equal(popover.hidden, true);
+  B.worldui.menu('play');
+  assert.match(popover.innerHTML, /data-do="walk"/);
+  B.worldui.feed('kibble');
+  B.worldui.feed('water');
+  B.worldui.feed('kibble');
+  B.worldui.feed('kibble');
+  assert.ok(messages.some((message) => message.includes('no căng')));
+  assert.ok(messages.some((message) => message.includes('8 xu')));
+  assert.ok(messages.includes('bowls') && messages.includes('food'));
+  assert.ok(messages.some((message) => message.includes('quá no')));
+
+  let draws = 0;
+  assert.equal(B.worldui.shopClick({ target: { closest: (selector) => selector === '[data-buyfood]' ? { dataset: { buyfood: 'kibble', n: '5' } } : null } }, () => { draws++; }), true);
+  assert.equal(draws, 1);
+  assert.ok(messages.some((message) => message.includes('45 xu')));
+});
+
 test('health journal renders body, care, form and spending tabs', () => {
   const handlers = {};
   const modal = { html: '', render(html) { this.html = html; }, body: { addEventListener: (type, handler) => { handlers[type] = handler; } } };
