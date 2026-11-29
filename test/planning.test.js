@@ -597,6 +597,43 @@ test('planning form validates and saves a new task; noon prompt obeys state', ()
   for (const block of blocked) { block(); assert.equal(B.planui.shouldOpenNoon(), false); }
 });
 
+test('planning form renders detailed guidance and refreshes its live hints', () => {
+  const durationPills = [{ dataset: { dur: '45' }, classList: { toggle(_name, active) { this.active = active; } } }];
+  const elements = {
+    '#panel .f-scope': { innerHTML: '' }, '#panel .f-guess': { textContent: '' },
+    '#panel textarea[name=dod]': { placeholder: '' }, '#panel .task-form [data-dur]': durationPills,
+  };
+  const B = loadPlanUi({ elements });
+  B.CATS = ['Cá nhân', 'Khác']; B.DURS = [15, 30, 45, 60, 90]; B.PRI_ORDER = ['ui', 'i', 'u', 'n'];
+  B.PRI = { ui: { short: 'Gấp' }, i: { short: 'Quan trọng' }, u: { short: 'Bình thường' }, n: { short: 'Thấp' } };
+  B.DIFFS = { med: 'Vừa', hard: 'Khó' }; B.LOADS = { deep: 'Việc sâu', light: 'Việc nhẹ' };
+  B.plan.guess = () => ({ cat: 'Cá nhân', load: 'deep' });
+  B.plan.suggestEst = () => ({ ratio: 1.2, est: 45 });
+  B.plan.scope = (title) => `Hoàn thành ${title || 'việc'}`;
+  B.planui.state.form = { id: null, date: '2026-11-28', title: '<Kế hoạch>', est: 75, priority: 'ui', cat: null, load: null, diff: 'med', deadline: '', prefTime: '', dod: '', notes: '', more: true, split: true, shiftPref: 'pm' };
+  const panel = { innerHTML: '' };
+
+  B.planui.renderDay('2026-11-28', panel);
+  assert.match(panel.innerHTML, /&lt;Kế hoạch&gt;/);
+  assert.match(panel.innerHTML, /thường mất khoảng 1,2 lần/);
+  assert.match(panel.innerHTML, /name="split" checked/);
+  assert.match(panel.innerHTML, /data-shiftp="pm"/);
+
+  B.planui.onInput({ target: { dataset: {}, name: 'title', value: 'Ôn thi', closest: () => true } });
+  assert.match(elements['#panel .f-scope'].innerHTML, /Ôn thi/);
+  assert.match(elements['#panel .f-guess'].textContent, /Việc sâu/);
+  assert.match(elements['#panel textarea[name=dod]'].placeholder, /Ôn thi/);
+  B.planui.onInput({ target: { dataset: {}, name: 'est', value: '4', closest: () => true, classList: { add() {} } } });
+  assert.equal(B.planui.state.form.est, 75);
+  B.planui.onInput({ target: { dataset: {}, name: 'est', value: '45', closest: () => true, classList: { add(name) { this[name] = true; } } } });
+  assert.equal(B.planui.state.form.est, 45);
+  assert.equal(durationPills[0].classList.active, true);
+  B.planui.onInput({ target: { dataset: {}, name: 'catNew', value: '  Vườn  ', closest: () => true } });
+  assert.equal(B.planui.state.form.cat, 'Vườn');
+  B.planui.onInput({ target: { dataset: { actualinput: '' }, name: 'notes', value: 'ignored', closest: () => true } });
+  assert.equal(B.planui.state.form.notes, '');
+});
+
 test('planning form controls, inputs and actual-time shortcut update state', () => {
   const B = loadPlanUi();
   let renders = 0, actual = null, prevented = 0;
