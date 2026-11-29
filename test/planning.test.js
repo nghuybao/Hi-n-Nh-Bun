@@ -372,6 +372,30 @@ test('planning form validates and saves a new task; noon prompt obeys state', ()
   assert.equal(B.planui.shouldOpenNoon(), false);
 });
 
+test('planning form controls, inputs and actual-time shortcut update state', () => {
+  const B = loadPlanUi();
+  let renders = 0, actual = null, prevented = 0;
+  B.ui = { renderTabs: () => { renders++; }, toast() {} };
+  B.tasks.get = (id) => ({ id });
+  B.tasks.setActual = (item, minutes, source) => { actual = { id: item.id, minutes, source }; return { onTime: true }; };
+  B.planui.state.form = { id: null, date: '2026-11-28', title: '', est: 30, priority: 'i', cat: null, load: null, diff: 'med', deadline: '', prefTime: '', dod: '', notes: '', split: false, more: false, shiftPref: 'auto' };
+  const click = (selector, dataset = {}) => B.planui.onClick({ target: { closest: (match) => match === selector ? { dataset } : null } });
+
+  assert.equal(click('[data-shiftp]', { shiftp: 'am' }), true);
+  assert.equal(B.planui.state.form.shiftPref, 'am');
+  assert.equal(click('[data-more]'), true);
+  assert.equal(B.planui.state.form.more, true);
+  B.planui.onInput({ target: { dataset: {}, name: 'split', checked: true, closest: () => true } });
+  B.planui.onInput({ target: { dataset: {}, name: 'deadline', value: '2026-12-01', closest: () => true } });
+  assert.equal(B.planui.state.form.split, true);
+  assert.equal(B.planui.state.form.deadline, '2026-12-01');
+
+  B.planui.onKey({ key: 'Enter', target: { dataset: { actualinput: '' }, value: '25', closest: () => ({ dataset: { id: 'task-1' } }) }, preventDefault: () => { prevented++; } });
+  assert.deepEqual(actual, { id: 'task-1', minutes: 25, source: 'user' });
+  assert.equal(prevented, 1);
+  assert.equal(renders, 2);
+});
+
 test('YouTube parser accepts supported URL formats and rejects invalid identifiers', () => {
   const B = loadPureModule('js/focusui.js', { util: { $: () => null, esc: String }, icon: () => '', plan: {} });
   const id = 'abcdefghijk';
@@ -766,4 +790,48 @@ test('journey tab renders weekly progress, achievements, history and focus time'
   B.ui.setTab('journey');
   assert.match(journey.innerHTML, /Lịch sử sẽ xuất hiện sau ngày đầu tiên/);
   assert.match(journey.innerHTML, /30 phút/);
+});
+
+test('modal restores focus on close and prevents backdrop dismissal when locked', () => {
+  const wrappers = [];
+  const timers = [];
+  const previous = { focusCount: 0, focus() { this.focusCount++; } };
+  const document = {
+    activeElement: previous,
+    contains: () => true,
+    createElement: () => {
+      const body = { innerHTML: '', addEventListener() {} };
+      const events = {};
+      const wrapper = {
+        className: '', innerHTML: '', removed: false,
+        classList: { add() {} },
+        querySelector: (selector) => selector === '.modal-body' ? body : null,
+        addEventListener: (name, handler) => { events[name] = handler; },
+        remove() { this.removed = true; },
+      };
+      wrappers.push({ wrapper, body, events });
+      return wrapper;
+    },
+  };
+  const root = { appendChild() {} };
+  const B = loadPureModule('js/ui.js', {
+    util: { $: () => root, $$: () => [], esc: String }, art: {}, icon: (name) => `<i>${name}</i>`,
+  }, { document, setTimeout: (fn) => { timers.push(fn); } });
+
+  const dialog = B.ui.modal({ title: 'Tiêu đề', html: 'Nội dung' });
+  assert.match(wrappers[0].wrapper.innerHTML, /aria-label="Tiêu đề"/);
+  assert.match(wrappers[0].wrapper.innerHTML, /data-close/);
+  assert.equal(wrappers[0].body.innerHTML, 'Nội dung');
+  wrappers[0].events.click({ target: wrappers[0].wrapper });
+  assert.equal(dialog.closed, true);
+  assert.equal(B.ui.state.modals.length, 0);
+  timers.forEach((timer) => timer());
+  assert.equal(wrappers[0].wrapper.removed, true);
+  assert.equal(previous.focusCount, 1);
+
+  const locked = B.ui.modal({ locked: true, label: 'Bị khóa' });
+  assert.doesNotMatch(wrappers[1].wrapper.innerHTML, /data-close/);
+  wrappers[1].events.click({ target: wrappers[1].wrapper });
+  assert.equal(locked.closed, false);
+  assert.equal(B.ui.state.modals.length, 1);
 });
