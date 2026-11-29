@@ -586,11 +586,12 @@ test('feeding, drinking and walking enforce care limits and apply their rewards'
 });
 
 test('scene color mixing and seasons stay deterministic; park path stays walkable', () => {
+  let now = Date.parse('2026-07-01T12:00:00'), preview = 'rain';
   const B = loadPureModule('js/scene.js', {
     util: { clamp: (value, min, max) => Math.max(min, Math.min(max, value)), dateKey: () => '2026-07-01' },
     S: { house: { level: 1, pos: {} } },
-    now: () => Date.parse('2026-07-01T12:00:00'),
-    time: { weatherPreview: 'rain', visualHour: () => 12 },
+    now: () => now,
+    time: { get weatherPreview() { return preview; }, visualHour: () => 12 },
     art: {},
   });
   const walkBun = loadPureModule('js/walk.js', { util: { $: () => null, esc: String }, art: {}, icon: () => '' });
@@ -598,6 +599,14 @@ test('scene color mixing and seasons stay deterministic; park path stays walkabl
   assert.equal(B.scene.mix('#000000', '#ffffff', 0.5), '#808080');
   assert.equal(B.scene.weather(), 'rain');
   assert.equal(B.scene.season(), 'summer');
+  assert.ok(B.scene.sky(12).beam > 0);
+  assert.equal(B.scene.sky(-1).dark, B.scene.sky(23).dark);
+  preview = 'cloudy';
+  assert.equal(B.scene.weather(), 'cloudy');
+  for (const [month, season] of [[2, 'spring'], [5, 'summer'], [9, 'autumn'], [12, 'winter']]) {
+    now = Date.parse(`2026-${String(month).padStart(2, '0')}-01T12:00:00`);
+    assert.equal(B.scene.season(), season);
+  }
   assert.ok(walkBun.walk.pathY(1500) >= 666 && walkBun.walk.pathY(1500) <= 722);
 });
 
