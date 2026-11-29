@@ -362,6 +362,36 @@ test('Bun state selects moods, traits, memories, rewards and the next generation
   assert.equal(B.S.generations[0].name, 'Mây');
 });
 
+test('shop purchases check coins and house level before furniture upgrades', () => {
+  const B = loadTaskApp();
+  B.S.coins = 5000;
+  assert.equal(B.shop.buy('missing').ok, false);
+  assert.equal(B.shop.buy('bed3').reason, 'level');
+  assert.equal(B.shop.buy('plant1').ok, true);
+  assert.equal(B.shop.owns('plant1'), true);
+  assert.equal(B.shop.placed(B.item('plant1')), true);
+  B.shop.use('plant1');
+  assert.equal(B.shop.placed(B.item('plant1')), false);
+  B.shop.use('plant1');
+  assert.equal(B.shop.placed(B.item('plant1')), true);
+  assert.equal(B.shop.buy('toy_ball').ok, true);
+  assert.equal(B.shop.placed(B.item('toy_ball')), true);
+  assert.equal(B.shop.use('toy_ball'), undefined);
+
+  assert.equal(B.shop.upgrade().level.level, 2);
+  assert.equal(B.S.house.level, 2);
+  assert.equal(B.shop.buy('bed3').ok, true);
+  assert.equal(B.shop.placed(B.item('bed3')), true);
+  B.S.coins = 0;
+  assert.equal(B.shop.buy('plant2').reason, 'coins');
+  assert.equal(B.shop.upgrade().reason, 'coins');
+  B.rest.set(true, 2);
+  assert.equal(B.rest.activeAt(B.now() + 86400000), true);
+  assert.equal(B.rest.activeAt(B.now() + 2 * 86400000 + 1), false);
+  B.rest.set(false);
+  assert.equal(B.rest.activeAt(B.now()), false);
+});
+
 test('simulation applies caretaker rest, ends expired rest and ignores clock rollback', () => {
   const B = loadTaskApp(), base = Date.parse('2026-01-01T10:00:00'), ended = [];
   B.S.lastTick = base;
@@ -1007,6 +1037,23 @@ test('feeding, drinking and walking enforce care limits and apply their rewards'
   assert.equal(walk.ok, true);
   assert.equal(B.S.day.walks, 1);
   assert.equal(B.careActions.canWalk().recent, true);
+
+  B.S.bun.stats.hunger = 120;
+  B.S.bun.stats.thirst = 95;
+  assert.equal(B.careActions.feed('kibble').reason, 'full');
+  assert.equal(B.careActions.water().reason, 'notThirsty');
+  assert.equal(B.careActions.feed('unknown').ok, false);
+  B.S.bun.stats.energy = 10;
+  assert.equal(B.careActions.play().reason, 'tired');
+  B.S.bun.stats.energy = 80; B.S.bun.stats.hunger = 20;
+  assert.equal(B.careActions.play().reason, 'hungry');
+  const previousPlays = B.S.bun.counters.play;
+  B.S.bun.stats.hunger = 60;
+  assert.equal(B.careActions.play().ok, true);
+  B.careActions.pet();
+  assert.equal(B.S.day.petCount, 1);
+  assert.equal(B.S.bun.counters.play, previousPlays + 1);
+  assert.equal(B.S.bun.counters.pet, 1);
 });
 
 test('scene color mixing and seasons stay deterministic; park path stays walkable', () => {
