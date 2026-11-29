@@ -272,6 +272,29 @@ test('backup parser rejects malformed payloads and accepts valid app exports', (
   assert.deepEqual(B.store.parseImport(JSON.stringify(exported)), B.S);
 });
 
+test('state recovery restores backup and migrates legacy pet data', () => {
+  const bornAt = Date.now() - 45 * 86400000;
+  const saved = new Map([
+    ['hien-nha-bun:v1', '{broken'],
+    ['hien-nha-bun:v1:backup', JSON.stringify({ v: 1, bun: { bornAt, stats: { hunger: 50 } }, tasks: [], house: { owned: [] } })],
+  ]);
+  const context = vm.createContext({
+    window: { B: {} }, console,
+    localStorage: { getItem: (key) => saved.get(key) || null, setItem: (key, value) => saved.set(key, value) },
+    sessionStorage: { getItem: () => null },
+  });
+  run('js/state.js', context);
+  const B = context.window.B, state = B.store.load();
+
+  assert.equal(B.restoredFromBackup, true);
+  assert.equal(B.isFirstRun, false);
+  assert.equal(state.v, 2);
+  assert.equal(state.bun.frame, state.bun.weight);
+  assert.ok(state.bun.frame > 2 && state.bun.frame < 3);
+  assert.equal(state.bun.stats.hunger, 50);
+  assert.equal(state.habit.hours.length, 24);
+});
+
 function loadPlanUi({ tasks = [], blocks = [], overflow = [], elements = {} } = {}) {
   const today = '2026-11-28';
   const plan = { summary: ['Ưu tiên việc quan trọng'], blocks, overflow, stats: { work: 30, end: 1020 }, madeAt: 1 };
