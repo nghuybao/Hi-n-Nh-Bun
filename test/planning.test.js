@@ -1235,3 +1235,52 @@ test('modal restores focus on close and prevents backdrop dismissal when locked'
   assert.equal(locked.closed, false);
   assert.equal(B.ui.state.modals.length, 1);
 });
+
+test('application boot initializes modules, ticks state and binds core events', () => {
+  const listeners = {}, intervals = [], calls = [], classes = [];
+  const scene = { getBoundingClientRect: () => ({ width: 1000, height: 700 }) };
+  const callbacks = {};
+  const B = {
+    util: { clamp: (v, min, max) => Math.max(min, Math.min(max, v)), esc: String, fmtAway: () => '1 giờ' },
+    S: { lastSeen: 1000, bun: { stats: { hunger: 70, thirst: 80 }, away: false }, focus: null, settings: { reduceMotion: false }, day: { morningDone: true } },
+    now: () => 2000, isFirstRun: false, restoredFromBackup: false, WEAR_SLOTS: ['head'],
+    store: { load() { calls.push('load'); }, saveNow() { calls.push('saveNow'); }, save() { calls.push('save'); } },
+    sim: { advance: () => calls.push('advance') }, tasks: { ensureDay() { calls.push('ensureDay'); } },
+    focus: { tick: () => null }, plan: { rebuild() { calls.push('rebuild'); } },
+    bun: { init() { calls.push('bun.init'); }, welcome() { calls.push('welcome'); }, refresh() { calls.push('refresh'); }, celebrate() { calls.push('celebrate'); }, cheer() { calls.push('cheer'); }, focusStart() { calls.push('focusStart'); }, focusEnd() { calls.push('focusEnd'); } },
+    ui: {
+      init() { calls.push('ui.init'); }, renderHud() { calls.push('hud'); }, renderFocus() {}, renderActions() {}, renderTabs() {},
+      openIntro() {}, openAway() {}, openMorning() {}, setTab() {}, toast() {}, notice() {}, state: { tab: 'home' },
+    },
+    scene: { build() { calls.push('scene.build'); }, updateLight() {}, updateBowls() {}, updateJar() {}, layout() {}, spots: () => ({ bed: { x: 300, y: 700 }, rug: { x: 100, y: 700 }, front: { x: 200, y: 700 } }) },
+    time: { hour: () => 13 }, planui: { shouldOpenNoon: () => false },
+    on: (name, fn) => { callbacks[name] = fn; }, emit() {},
+  };
+  const context = vm.createContext({
+    window: { B, matchMedia: () => ({ matches: false }), addEventListener: (name, fn) => { listeners[`window:${name}`] = fn; } },
+    document: {
+      readyState: 'loading', hidden: false,
+      body: { classList: { toggle: (name, value) => classes.push([name, value]) } },
+      documentElement: { classList: { toggle: (name, value) => classes.push([name, value]) } },
+      addEventListener: (name, fn) => { listeners[name] = fn; }, getElementById: () => scene,
+    },
+    setTimeout: (fn, ms) => { callbacks[`timeout:${ms}`] = fn; return 1; },
+    setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; },
+  });
+
+  run('js/main.js', context);
+  B.applyMotion();
+  listeners.DOMContentLoaded();
+  assert.ok(calls.indexOf('load') < calls.indexOf('advance'));
+  assert.ok(calls.includes('bun.init') && calls.includes('ui.init'));
+  assert.equal(B.S.lastSeen, 2000);
+  intervals.find((timer) => timer.ms === 20000).fn();
+  assert.ok(calls.includes('hud') && calls.includes('refresh') && calls.includes('save'));
+  callbacks.taskDone({ taskId: 'task-1' });
+  assert.ok(calls.includes('celebrate'));
+  callbacks.house({ bought: true, item: { slot: 'bed' } });
+  assert.ok(calls.includes('cheer'));
+  callbacks.focus({ type: 'start', kind: 'work' });
+  assert.ok(calls.includes('focusStart'));
+  assert.ok(classes.some(([name, value]) => name === 'reduce-motion' && value === false));
+});
