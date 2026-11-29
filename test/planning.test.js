@@ -814,6 +814,39 @@ test('friend illustrations render every species and escape unknown kinds safely'
   assert.equal(B.friends.art('unknown'), '');
 });
 
+test('pet friend binding keeps actors in bounds and petting restores sleepy friends', () => {
+  const pet = { id: 'cat-1', kind: 'cat', name: 'Mướp' };
+  const fx = { inserted: [], insertAdjacentHTML(_where, html) { this.inserted.push(html); }, lastElementChild: { remove() {} } };
+  const classes = new Set();
+  const el = {
+    isConnected: true, dataset: {}, classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name) },
+    querySelector: () => ({ style: {} }), setAttribute() {},
+  };
+  const counts = { bond: 0, care: 0, save: 0, sort: 0, sound: [] };
+  const B = loadPureModule('js/friends.js', {
+    util: { clamp: (v, min, max) => Math.max(min, Math.min(max, v)), esc: String, rand: (min) => min, pick: (items) => items[0] },
+    S: { pets: [pet], bun: { away: false } },
+    scene: { layout: () => ({ floor: { x1: 50, x2: 900, y1: 600, y2: 760 } }), sortAll: () => { counts.sort++; } },
+    pets: { bond: () => { counts.bond++; } }, care: () => { counts.care++; }, store: { save: () => { counts.save++; } },
+    friendDef: () => ({ sound: 'mew' }), audio: { play: (name) => counts.sound.push(name) }, on() {},
+  }, {
+    document: { documentElement: { classList: { contains: () => false } }, getElementById: () => el },
+    performance: { now: () => 1000 }, requestAnimationFrame: () => 1, setTimeout: () => 1,
+  });
+  el.querySelector = (selector) => selector === '.f-fx' ? fx : { style: {} };
+  B.friends.init();
+  assert.deepEqual([...B.friends.list().map((actor) => actor.id)], ['cat-1']);
+  assert.ok(el.dataset.y >= 600 && el.dataset.y <= 760);
+  const actor = B.friends.list()[0]; actor.pose = 'sleep'; el.dataset.pose = 'sleep';
+  B.friends.pet('cat-1');
+  assert.equal(el.dataset.pose, 'up');
+  assert.equal(counts.bond, 1);
+  assert.equal(counts.care, 1);
+  assert.equal(counts.save, 1);
+  assert.deepEqual(counts.sound, ['cat']);
+  assert.equal(fx.inserted.length, 2);
+});
+
 test('room inspector identifies Bun items, bowls and pet-owned equipment', () => {
   const pet = { id: 'cat-1', name: 'Mướp', items: [{ uid: 'item-1', id: 'cat_food' }] };
   const items = { bed1: { id: 'bed1', name: 'Nệm' }, toy_ball: { id: 'toy_ball', name: 'Bóng' } };
