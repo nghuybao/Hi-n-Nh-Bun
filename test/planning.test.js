@@ -393,7 +393,7 @@ function uiModalDom() {
     },
   };
   const modalRoot = { appendChild(element) { dialogs.push(created.find((entry) => entry.element === element)); } };
-  const toasts = { appendChild() {} };
+  const toasts = { items: [], appendChild(element) { this.items.push(element); } };
   return { dialogs, document, modalRoot, toasts };
 }
 
@@ -1686,6 +1686,75 @@ test('daily summary and surprise rewards respond to available actions', () => {
   assert.ok(calls.some((call) => Array.isArray(call) && call[0] === 'coins' && call[1] === 8));
   assert.equal(B.ui.state.modals.length, 0);
   assert.equal(B.ui.surprise(), false);
+});
+
+test('journal tabs reveal memories, treasures and past Bun generations', () => {
+  const dom = uiModalDom(), B = loadPureModule('js/ui.js', {
+    util: { $: (selector) => selector === '#modalRoot' ? dom.modalRoot : null, $$: () => [], esc: String, fmtDateTime: String },
+    art: { treasure: (id, found) => `<svg data-treasure="${id}" data-found="${found}"></svg>`, avatar: () => '<svg/>' },
+    icon: (name) => `<i>${name}</i>`,
+    S: {
+      bun: { gen: 2, name: 'Bun', outfit: {} }, treasures: ['shell'],
+      memories: [{ gen: 2, icon: 'paw', title: 'Ngày vui', text: 'Bun chơi ngoài hiên.', at: 1 }],
+      generations: [{ name: 'Mây', gen: 1, outfit: {}, bornAt: 1, endedAt: 2, days: 3, tasks: 4, bond: 'Thân quen', traits: [{ name: 'Dịu dàng' }], highlights: ['Ngày đầu tiên'] }],
+    },
+    TREASURES: [{ id: 'shell', name: 'Vỏ sò', text: 'Một món quà nhỏ.' }, { id: 'leaf', name: 'Chiếc lá', text: 'Kỷ niệm trong vườn.' }],
+    traits: () => [{ name: 'Hiền lành' }], gen: { daysTogether: () => 8 },
+  }, { document: dom.document, setTimeout() {} });
+
+  B.ui.openJournal();
+  const body = dom.dialogs[0].body;
+  assert.match(body.innerHTML, /Ngày vui/);
+  body.handlers.click({ target: { closest: (selector) => selector === '[data-jtab]' ? { dataset: { jtab: 'tre' } } : null } });
+  assert.match(body.innerHTML, /1\/2/);
+  assert.match(body.innerHTML, /Chưa tìm thấy/);
+  body.handlers.click({ target: { closest: (selector) => selector === '[data-jtab]' ? { dataset: { jtab: 'gen' } } : null } });
+  assert.match(body.innerHTML, /Bun đời thứ 2/);
+  assert.match(body.innerHTML, /Mây đời thứ 1/);
+  assert.match(body.innerHTML, /Ngày đầu tiên/);
+});
+
+test('Bun profile updates a trimmed name and shows care and companion details', () => {
+  const dom = uiModalDom(), calls = [], input = { value: '  Bun mới  ', addEventListener: (name, handler) => { input[name] = handler; } };
+  const B = loadPureModule('js/ui.js', {
+    util: { $: (selector) => selector === '#modalRoot' ? dom.modalRoot : selector === '#bunName' ? input : null, $$: () => [], esc: String, fmtAway: () => '1 giờ' },
+    art: { portrait: () => '<svg/>' }, icon: (name) => `<i>${name}</i>`,
+    S: { bun: { name: 'Bun', gen: 2, outfit: {}, bondXp: 20, stats: { hunger: 70, thirst: 60, joy: 80, energy: 90 }, counters: { tasks: 4, focusMin: 50, pet: 3, play: 2, feed: 6 }, weight: 1.25 },
+      settings: { difficulty: 'normal' }, pets: [{ name: 'Mướp', bond: 10 }], tickets: 2, lastCareAt: 0 },
+    DIFF: { normal: { limitH: 24 } }, bond: () => ({ name: 'Thân thiết', pct: 0.8 }), mood: () => 'happy',
+    rest: { activeAt: () => false }, pets: { bondName: () => 'Bạn nhỏ' }, traits: () => [{ name: 'Tinh nghịch', desc: 'Thích chơi' }],
+    gen: { daysTogether: () => 12 }, nutri: { condition: () => ({ label: 'Khỏe mạnh' }), health: () => 90 },
+    now: () => 3600000, store: { save: () => calls.push('save') }, emit: () => calls.push('change'),
+  }, { document: dom.document, setTimeout() {} });
+
+  B.ui.openProfile();
+  const html = dom.dialogs[0].body.innerHTML;
+  assert.match(html, /Thân thiết/);
+  assert.match(html, /Mướp: Bạn nhỏ/);
+  assert.match(html, /1,25 kg/);
+  input.change();
+  assert.equal(B.S.bun.name, 'Bun mới');
+  assert.deepEqual(calls, ['save', 'change']);
+});
+
+test('backup import validates, asks before replacing data, then reloads', async () => {
+  const dom = uiModalDom(), calls = [];
+  const B = loadPureModule('js/ui.js', {
+    util: { $: (selector) => selector === '#modalRoot' ? dom.modalRoot : selector === '#toasts' ? dom.toasts : null, $$: () => [], esc: String },
+    icon: (name) => `<i>${name}</i>`, ui: undefined,
+    store: {
+      parseImport: (text) => { if (text === 'invalid') throw new Error('Tệp không hợp lệ.'); return { tasks: [1], coins: 8, bun: { gen: 2 } }; },
+      applyImport: (data) => { calls.push(['apply', data.coins]); return true; },
+    },
+    photos: { importAll: async (photos) => calls.push(['photos', photos]) },
+  }, { document: dom.document, setTimeout() {}, location: { reload: () => calls.push('reload') } });
+  await B.ui.importFromText('invalid');
+  assert.match(dom.toasts.items[0].innerHTML, /Tệp không hợp lệ/);
+  const pending = B.ui.importFromText(JSON.stringify({ photos: [{ id: 'p1', data: 'data:image/png;base64,AA==' }] }));
+  assert.match(dom.dialogs[0].body.innerHTML, /1 việc đang mở, 8 xu, Bun đời thứ 2, 1 ảnh/);
+  dom.dialogs[0].body.handlers.click({ target: { closest: (selector) => selector === '[data-yes]' ? {} : null } });
+  await pending;
+  assert.equal(JSON.stringify(calls), JSON.stringify([['apply', 8], ['photos', [{ id: 'p1', data: 'data:image/png;base64,AA==' }]], 'reload']));
 });
 
 test('application boot initializes modules, ticks state and binds core events', () => {
