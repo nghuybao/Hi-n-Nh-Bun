@@ -1363,6 +1363,7 @@ test('scene color mixing and seasons stay deterministic; park path stays walkabl
 test('park walk gates unsafe starts and summarizes the walk on return', () => {
   const timers = [];
   const handlers = {};
+  let frame;
   const overlay = { hidden: false, classList: { add() {}, remove() {} } };
   const ground = { innerHTML: '' };
   const body = { classList: { add() {}, remove() {} } };
@@ -1397,7 +1398,7 @@ test('park walk gates unsafe starts and summarizes the walk on return', () => {
       getElementById: (id) => nodes[id], querySelectorAll: () => [],
       createElement: () => nodes.walkScene, addEventListener: (name, fn) => { handlers[`document:${name}`] = fn; },
     },
-    window: {}, performance: { now: () => 1000 }, cancelAnimationFrame() {}, requestAnimationFrame: () => 1,
+    window: {}, performance: { now: () => 1000 }, cancelAnimationFrame() {}, requestAnimationFrame: (callback) => { frame = callback; return 1; },
     setTimeout: (fn) => { timers.push(fn); },
   });
 
@@ -1433,6 +1434,17 @@ test('park walk gates unsafe starts and summarizes the walk on return', () => {
   handlers.click({ target: { closest: (selector) => selector === '#wkSvg' ? true : null }, clientX: 600, clientY: 700 });
   assert.equal(B.walk.state.mode, 'walk');
   assert.equal(B.walk.state.target, 600);
+  frame(1100);
+  assert.ok(B.walk.state.x > 300);
+
+  Object.assign(B.walk.state, { x: 552, dir: 1, last: 1100, mode: 'walk', target: null, visited: {} });
+  frame(1200);
+  assert.equal(B.walk.state.mode, 'stop');
+  assert.ok(B.walk.state.spots.includes('Khóm hoa ven đường'));
+  Object.assign(B.walk.state, { x: 3930, dir: 1, last: 1200, mode: 'walk', target: null, visited: {} });
+  frame(1300);
+  assert.equal(B.walk.state.mode, 'stop');
+  assert.ok(B.walk.state.spots.includes('Quả bóng lăn'));
 
   Object.assign(B.walk.state, { on: true, x: 2500, dist: 2200, startAt: 60000, spots: ['Khóm <hoa>'] });
   B.walk.finish('home');
