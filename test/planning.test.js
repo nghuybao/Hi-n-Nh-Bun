@@ -1402,18 +1402,19 @@ test('care menus handle feeding outcomes and shop purchases', () => {
 test('health journal renders body, care, form and spending tabs', () => {
   const handlers = {};
   const modal = { html: '', render(html) { this.html = html; }, body: { addEventListener: (type, handler) => { handlers[type] = handler; } } };
-  const messages = [], removed = [];
+  const messages = [], removed = [], added = [];
+  let formValues = { kind: 'vaccine', name: '', date: '2026-12-01', repeat: '12', cost: '60', note: '' }, focusCount = 0;
   const outcomes = [{ ok: false, need: 5 }, { ok: true, next: { date: '2026-12-29' } }];
   const B = loadPureModule('js/worldui.js', {
     util: { $: () => null, $$: () => [], esc: String, clamp: (n, min, max) => Math.max(min, Math.min(max, n)), fmtDate: (date) => date, fmtDateTime: () => 'hôm nay', addDays: (date) => date },
     S: { bun: { name: 'Bun', weight: 1.5, bcs: 4.5, diet: 1, stress: 0, wlog: [{ w: 1 }, { w: 1.5 }] }, day: { walks: 1, treats: 0 }, ledger: [] },
     HEALTH_KINDS: { vaccine: { label: 'Tiêm phòng', cost: 60, icon: 'shield' } },
     VACCINE_NAMES: ['Vắc-xin lõi'],
-    healthcare: { list: () => [], done: () => outcomes.shift(), remove: (id) => removed.push(id), due: () => [] },
+    healthcare: { list: () => [], done: () => outcomes.shift(), add: (item) => added.push(item), remove: (id) => removed.push(id), due: () => [] },
     nutri: { condition: () => ({ id: 'ideal', label: 'Cân đối', tip: 'Ổn' }), health: () => 100 },
     time: { today: () => '2026-11-29' }, now: () => Date.parse('2026-11-29T12:00:00'), icon: () => '',
     bun: { say: (text) => messages.push(text) }, ui: { modal: () => modal, toast: (text) => messages.push(text), state: { modals: [] } },
-  });
+  }, { FormData: class { get(key) { return formValues[key]; } } });
 
   B.worldui.openHealth('body');
   assert.match(modal.html, /Cân nặng theo ngày/);
@@ -1421,6 +1422,13 @@ test('health journal renders body, care, form and spending tabs', () => {
   assert.match(modal.html, /Sổ tiêm|Chưa có lịch nào/);
   handlers.click({ target: { closest: (selector) => selector === '[data-hadd]' ? {} : null } });
   assert.match(modal.html, /data-hform/);
+  const form = { matches: () => true, querySelector: () => ({ focus: () => { focusCount++; } }) };
+  handlers.submit({ target: form, preventDefault() {} });
+  assert.equal(focusCount, 1);
+  formValues = { ...formValues, name: 'Vắc-xin dại' };
+  handlers.submit({ target: form, preventDefault() {} });
+  assert.equal(added[0].name, 'Vắc-xin dại');
+  assert.equal(added[0].repeat, '12');
   handlers.click({ target: { closest: (selector) => selector === '[data-hdone]' ? { dataset: { hdone: 'care-1' } } : null } });
   assert.ok(messages.some((message) => message.includes('5 xu')));
   handlers.click({ target: { closest: (selector) => selector === '[data-hdone]' ? { dataset: { hdone: 'care-1' } } : null } });
@@ -1429,6 +1437,79 @@ test('health journal renders body, care, form and spending tabs', () => {
   assert.deepEqual(removed, ['care-1']);
   handlers.click({ target: { closest: (selector) => selector === '[data-htab]' ? { dataset: { htab: 'spend' } } : null } });
   assert.match(modal.html, /Chưa có khoản chi nào/);
+});
+
+test('photo wall adds, edits, moves and removes a local photo', async () => {
+  const handlers = {}, calls = [], frame = { style: {}, dataset: { ph: 'photo-1' }, parentElement: { getBoundingClientRect: () => ({ left: 10, top: 20, width: 500, height: 290 }) }, classList: { toggle() {} }, setPointerCapture() {} };
+  const fileInput = { click: () => calls.push('choose-file'), files: [], value: '' };
+  const modal = { html: '', body: { addEventListener: (name, handler) => { handlers[name] = handler; } }, render(html) { this.html = html; } };
+  const photo = { id: 'photo-1', x: 0.5, y: 0.5, size: 'm', caption: '', date: '2026-11-29', ar: 1, rot: 0 };
+  const B = loadPureModule('js/worldui.js', {
+    util: { $: (selector) => selector === '#phFile' ? fileInput : null, $$: () => [frame], esc: String, clamp: (n, min, max) => Math.max(min, Math.min(max, n)) },
+    S: { bun: { weight: 1, name: 'Bun' }, photos: [] },
+    scene: { layout: () => ({ W: 800, win: { x1: 50, w: 100, top: 100 }, door: { x: 650, w: 90, top: 80 }, shelf: { cx: 400, y: 200 }, desk: { x: 250 } }) },
+    photos: {
+      MAX: 24, urls: {}, place: () => ({ w: 90 }),
+      add: async () => { B.S.photos.push(photo); return photo; },
+      remove: (id) => { B.S.photos = B.S.photos.filter((item) => item.id !== id); calls.push(['remove', id]); },
+    },
+    mem: { add: (memory) => calls.push(memory) }, store: { save: () => calls.push('save') },
+    ui: { modal: () => modal, toast: (message) => calls.push(message) }, icon: () => '',
+  });
+
+  B.worldui.openPhotos();
+  assert.match(modal.html, /Bức tường còn trống/);
+  const click = (selector, element = {}) => handlers.click({ target: { closest: (match) => match === selector ? element : null } });
+  click('[data-padd]');
+  assert.ok(calls.includes('choose-file'));
+  fileInput.files = [{ name: 'bun.png' }];
+  handlers.change({ target: { id: 'phFile', files: fileInput.files, value: '' } });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(modal.html, /data-psize="m"/);
+  assert.ok(calls.some((call) => call && call.key === 'first_photo'));
+
+  handlers.pointerdown({ target: { closest: (selector) => selector === '.ph' ? frame : null }, pointerId: 2, preventDefault() {} });
+  handlers.pointermove({ clientX: 300, clientY: 150 });
+  handlers.pointerup();
+  assert.equal(photo.x, 0.58);
+  assert.equal(photo.y, 0.4483);
+  click('[data-psize]', { dataset: { psize: 'l' } });
+  assert.equal(photo.size, 'l');
+  handlers.change({ target: { id: 'phCap', value: '  Bun ở hiên  ' } });
+  handlers.change({ target: { id: 'phDate', value: '2026-11-28' } });
+  assert.equal(photo.caption, 'Bun ở hiên');
+  assert.equal(photo.date, '2026-11-28');
+  click('[data-prep]');
+  click('[data-pdel]');
+  assert.deepEqual(calls.filter(Array.isArray), [['remove', 'photo-1']]);
+  assert.equal(B.S.photos.length, 0);
+});
+
+test('world status refreshes weight, health badge and one-time care reminder', () => {
+  const nodes = {}, events = {}, timers = [], messages = [], calls = [];
+  for (const id of ['#btnHealth', '#btnPhotos', '#weightChip', '#popover']) nodes[id] = { innerHTML: '', hidden: false, classList: { toggle(name, value) { this[name] = value; } }, addEventListener(name, handler) { this[name] = handler; } };
+  const B = loadPureModule('js/worldui.js', {
+    util: { $: (selector) => nodes[selector], $$: () => [], esc: String, fmtDate: String },
+    S: { bun: { weight: 1.35 }, seenIntro: true }, icon: (name) => `<i>${name}</i>`,
+    nutri: { logWeight: () => calls.push('weight'), condition: () => ({ id: 'needs-care', label: 'Theo dõi' }) },
+    healthcare: { due: () => [{ name: 'Mũi nhắc lại', date: '2026-12-01', overdue: true }] },
+    ui: { state: { modals: [] }, toast: (message) => messages.push(message) },
+    photos: { init: () => calls.push('photos') }, pets: { onMenu: () => calls.push('pet-menu') },
+    on: (name, handler) => { events[name] = handler; },
+  }, { setTimeout: (handler) => { timers.push(handler); } });
+
+  B.worldui.init();
+  assert.equal(nodes['#btnHealth'].innerHTML, '<i>shield</i>');
+  assert.equal(nodes['#weightChip'].innerHTML, '<i>scale</i><span>1,35 kg · Theo dõi</span>');
+  assert.equal(nodes['#btnHealth'].classList['has-badge'], true);
+  assert.ok(calls.includes('photos'));
+  timers[0]();
+  timers[0]();
+  assert.equal(calls.filter((call) => call === 'weight').length, 2);
+  assert.equal(messages.filter((message) => message.includes('Mũi nhắc lại')).length, 1);
+  B.S.bun.weight = 1.75;
+  events.change();
+  assert.match(nodes['#weightChip'].innerHTML, /1,75 kg/);
 });
 
 test('HUD and action buttons reflect Bun stats and active focus state', () => {
