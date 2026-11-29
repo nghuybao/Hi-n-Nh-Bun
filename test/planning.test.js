@@ -785,6 +785,7 @@ test('scene color mixing and seasons stay deterministic; park path stays walkabl
 
 test('park walk gates unsafe starts and summarizes the walk on return', () => {
   const timers = [];
+  const handlers = {};
   const overlay = { hidden: false, classList: { add() {}, remove() {} } };
   const ground = { innerHTML: '' };
   const body = { classList: { add() {}, remove() {} } };
@@ -794,8 +795,11 @@ test('park walk gates unsafe starts and summarizes the walk on return', () => {
     hidden: false, innerHTML: '', textContent: '', style: {}, dataset: {},
     classList: { add() {}, remove() {}, toggle() {} },
     setAttribute() {}, querySelector: () => ({ style: {} }),
+    addEventListener: (name, fn) => { handlers[name] = fn; }, appendChild() {},
     getBoundingClientRect: () => ({ width: 1200, height: 800, left: 0, top: 0 }),
   }]));
+  nodes.wkSvg.getScreenCTM = () => ({ inverse: () => ({}) });
+  nodes.wkSvg.createSVGPoint = () => ({ matrixTransform() { return { x: this.x, y: this.y }; } });
   Object.assign(nodes.walkScene, overlay);
   Object.assign(nodes.wkGround, ground);
   const B = loadPureModule('js/walk.js', {
@@ -814,6 +818,7 @@ test('park walk gates unsafe starts and summarizes the walk on return', () => {
     document: {
       documentElement: { classList: { contains: () => false } }, body,
       getElementById: (id) => nodes[id], querySelectorAll: () => [],
+      createElement: () => nodes.walkScene, addEventListener: (name, fn) => { handlers[`document:${name}`] = fn; },
     },
     window: {}, performance: { now: () => 1000 }, cancelAnimationFrame() {}, requestAnimationFrame: () => 1,
     setTimeout: (fn) => { timers.push(fn); },
@@ -826,10 +831,31 @@ test('park walk gates unsafe starts and summarizes the walk on return', () => {
   assert.match(spoken.pop(), /Khuya rồi/);
 
   hour = 12; B.bun.state.pose = 'stand';
+  B.walk.init();
   B.walk.start();
   assert.equal(B.walk.state.on, true);
   assert.equal(overlay.hidden, false);
   assert.match(nodes.wkActors.innerHTML, /wkBun/);
+
+  const click = (action) => {
+    const button = { dataset: { wk: action }, innerHTML: '', classList: { toggle() {} } };
+    handlers.click({ target: { closest: (selector) => selector === '[data-wk]' ? button : null } });
+    return button;
+  };
+  B.S.bun.stats.energy = 20;
+  click('run');
+  assert.equal(B.walk.state.mode, 'walk');
+  B.S.bun.stats.energy = 70; B.S.bun.stats.hunger = 70;
+  click('run');
+  assert.equal(B.walk.state.mode, 'run');
+  const pause = click('pause');
+  assert.equal(B.walk.state.paused, true);
+  assert.match(pause.innerHTML, /Đi tiếp/);
+  click('pause');
+  assert.equal(B.walk.state.paused, false);
+  handlers.click({ target: { closest: (selector) => selector === '#wkSvg' ? true : null }, clientX: 600, clientY: 700 });
+  assert.equal(B.walk.state.mode, 'walk');
+  assert.equal(B.walk.state.target, 600);
 
   Object.assign(B.walk.state, { on: true, x: 2500, dist: 2200, startAt: 60000, spots: ['Khóm <hoa>'] });
   B.walk.finish('home');
