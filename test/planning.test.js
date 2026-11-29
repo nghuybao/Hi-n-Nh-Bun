@@ -794,6 +794,67 @@ test('YouTube parser accepts supported URL formats and rejects invalid identifie
   assert.equal(B.focusui.parseYT('https://youtube.com/watch?v=short'), null);
 });
 
+test('YouTube player starts, saves favorites, handles errors and closes cleanly', async () => {
+  const calls = [], messages = [], mini = {
+    hidden: true, innerHTML: '', classList: { contains: () => false, toggle() {} },
+    querySelector(selector) {
+      if (selector === '.mp-video') return this.video;
+      return this.controls[selector];
+    },
+    controls: {
+      '.mp-title': { innerHTML: '' }, '[data-mp=toggle]': { innerHTML: '' }, '[data-mp=mute]': { innerHTML: '' },
+    },
+    video: { outerHTML: '' },
+  };
+  let playerOptions, resolvePlayerReady;
+  const playerReady = new Promise((resolve) => { resolvePlayerReady = resolve; });
+  class Player {
+    constructor(_id, options) { playerOptions = options; this.destroyed = false; setImmediate(() => { options.events.onReady({ target: this }); resolvePlayerReady(); }); }
+    setVolume(value) { calls.push(['volume', value]); }
+    playVideo() { calls.push('play'); }
+    pauseVideo() { calls.push('pause'); }
+    mute() { calls.push('mute'); }
+    unMute() { calls.push('unmute'); }
+    destroy() { this.destroyed = true; calls.push('destroy'); }
+    getVideoData() { return { title: 'Âm thanh của Bun' }; }
+  }
+  const nowBox = { outerHTML: '' };
+  const B = loadPureModule('js/focusui.js', {
+    util: { $: (selector) => selector === '#miniPlayer' ? mini : selector === '#tab-focus .yt-now' ? nowBox : null, esc: String },
+    icon: (name) => `<i>${name}</i>`,
+    S: { music: { last: '', vol: 67, favs: [] } },
+    store: { save: () => calls.push('save') },
+    ui: { toast: (message) => messages.push(message), renderTabs: () => calls.push('render'), state: { tab: 'focus' } },
+    audio: { youtube: (playing) => calls.push(['audio', playing]) },
+  }, { window: { YT: { Player } }, location: { protocol: 'https:', origin: 'https://app.example' }, setTimeout: (fn) => setImmediate(fn) });
+
+  assert.equal(B.focusui.play('https://youtu.be/abcdefghijk', 'Bun ngủ'), true);
+  await playerReady;
+  assert.equal(playerOptions.videoId, 'abcdefghijk');
+  assert.equal(playerOptions.playerVars.origin, 'https://app.example');
+  assert.ok(calls.includes('play') && calls.includes('save'));
+  assert.equal(B.focusui.state.ytReady, true);
+  assert.match(nowBox.outerHTML, /Âm thanh của Bun/);
+
+  playerOptions.events.onStateChange({ data: 1 });
+  assert.equal(B.focusui.state.playing, true);
+  B.focusui.onClick({ target: { closest: (selector) => selector === '[data-mp]' ? { dataset: { mp: 'toggle' } } : null } });
+  assert.ok(calls.includes('pause'));
+  B.focusui.onClick({ target: { closest: (selector) => selector === '[data-fav]' ? {} : null } });
+  assert.equal(B.S.music.favs[0].title, 'Âm thanh của Bun');
+  B.focusui.onClick({ target: { closest: (selector) => selector === '[data-fav]' ? {} : null } });
+  assert.equal(B.S.music.favs.length, 1);
+  playerOptions.events.onError({ data: 100 });
+  assert.equal(B.focusui.state.errCode, 100);
+  assert.match(mini.video.outerHTML, /Mở trên YouTube/);
+
+  assert.equal(B.focusui.play('not a YouTube URL'), false);
+  assert.match(messages.at(-1), /YouTube hợp lệ/);
+  B.focusui.onClick({ target: { closest: (selector) => selector === '[data-mp]' ? { dataset: { mp: 'close' } } : null } });
+  assert.equal(mini.hidden, true);
+  assert.equal(B.focusui.state.cur, null);
+});
+
 test('focus panel renders setup, session history and break states', async () => {
   const B = loadTaskApp();
   B.util.$ = () => null;
