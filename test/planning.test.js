@@ -672,12 +672,14 @@ test('health journal renders body, care, form and spending tabs', () => {
 });
 
 test('HUD and action buttons reflect Bun stats and active focus state', () => {
-  const nodes = Object.fromEntries(['#btnProfile', '#stats', '#chipCoins', '#chipStreak', '#skyChip', '#actions', '#btnShop', '#btnJournal', '#btnSettings'].map((id) => [id, { innerHTML: '', classList: { add() {}, remove() {} }, getBoundingClientRect() {} }]));
+  const coinClasses = [];
+  const nodes = Object.fromEntries(['#btnProfile', '#stats', '#chipCoins', '#chipStreak', '#skyChip', '#actions', '#btnShop', '#btnJournal', '#btnSettings'].map((id) => [id, { innerHTML: '', classList: { add: (...args) => coinClasses.push(['add', ...args]), remove: (...args) => coinClasses.push(['remove', ...args]) }, getBoundingClientRect() {} }]));
+  let hour = 8, weather = 'clear', preview = null, resting = false;
   const B = loadPureModule('js/ui.js', {
     util: { $: (selector) => nodes[selector], $$: () => [], esc: String }, art: { avatar: () => '<svg/>' },
     S: { bun: { name: 'Bun', gen: 2, outfit: {}, bondXp: 10, stats: { hunger: 20, thirst: 80, joy: 75, energy: 60 } }, coins: 42, focus: { kind: 'work' } },
     bond: () => ({ name: 'Thân quen' }), tasks: { liveStreak: () => 3 }, icon: (name) => `<i>${name}</i>`,
-    now: () => Date.now(), time: { visualHour: () => 8, weatherPreview: null, preview: null }, scene: { weather: () => 'clear' }, rest: { activeAt: () => false },
+    now: () => Date.now(), time: { visualHour: () => hour, weatherPreview: null, preview: null }, scene: { weather: () => weather }, rest: { activeAt: () => resting },
   });
 
   B.ui.renderHud();
@@ -688,4 +690,80 @@ test('HUD and action buttons reflect Bun stats and active focus state', () => {
   assert.match(nodes['#skyChip'].innerHTML, /Buổi sáng/);
   assert.match(nodes['#actions'].innerHTML, /data-act="focus"/);
   assert.match(nodes['#actions'].innerHTML, /act on/);
+
+  B.S.coins++;
+  nodes['#chipCoins'].getBoundingClientRect = () => {};
+  B.ui.renderHud();
+  assert.deepEqual(coinClasses, [['remove', 'bump'], ['add', 'bump']]);
+  for (const [at, sky] of [[4, 'Đêm khuya'], [6, 'Sáng sớm'], [12, 'Buổi trưa'], [15, 'Buổi chiều'], [18, 'Hoàng hôn'], [20, 'Buổi tối'], [23, 'Đêm']]) {
+    hour = at;
+    B.ui.renderHud();
+    assert.match(nodes['#skyChip'].innerHTML, new RegExp(sky));
+  }
+  hour = 8; weather = 'rain'; preview = true; resting = true;
+  B.time.preview = preview;
+  B.ui.renderHud();
+  assert.match(nodes['#skyChip'].innerHTML, /Xem thử: Buổi sáng, trời mưa · bà đang trông Bun/);
+  weather = 'cloudy';
+  B.ui.renderHud();
+  assert.match(nodes['#skyChip'].innerHTML, /nhiều mây/);
+});
+
+test('journey tab renders weekly progress, achievements, history and focus time', () => {
+  const today = '2026-11-29';
+  const journey = { innerHTML: '' };
+  const nodes = { '#panelHead': { innerHTML: '' }, '#tab-journey': journey };
+  const dates = (key, offset) => {
+    const date = new Date(`${key}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + offset);
+    return date.toISOString().slice(0, 10);
+  };
+  const B = loadPureModule('js/ui.js', {
+    util: {
+      $: (selector) => nodes[selector], $$: () => [], esc: (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char])),
+      addDays: dates, parseKey: (key) => new Date(`${key}T00:00:00`), fmtDate: (key) => key,
+    },
+    art: { avatar: () => '<svg/>' }, icon: (name) => `<i>${name}</i>`, GREET_BY_HOUR: () => 'Chào buổi sáng',
+    S: {
+      bun: { name: 'Bun', gen: 2, outfit: {}, bondXp: 10, stats: { hunger: 60, thirst: 60, joy: 60, energy: 60 } },
+      coins: 42, focus: null, restDays: { [dates(today, -1)]: true },
+      streak: { best: 5 }, totals: { tasksDone: 3, focusMin: 95 }, achievements: { first: true },
+      history: {
+        [dates(today, -1)]: { rest: true, total: 0, done: 0, coins: 0, items: [] },
+        [dates(today, -2)]: { rest: false, total: 2, done: 1, coins: 5, items: [{ t: '<task>', d: true }] },
+      },
+    },
+    bond: () => ({ name: 'Thân quen' }), tasks: {
+      liveStreak: () => 2,
+      summary: () => ({ total: 2, done: 2 }),
+    },
+    planui: { state: { form: null, menu: null } },
+    time: { visualHour: () => 8, hour: () => 8, today: () => today, preview: null },
+    scene: { weather: () => 'clear' }, rest: { activeAt: () => false },
+    ACH: [
+      { id: 'first', name: 'Bắt đầu', desc: 'Hoàn thành việc đầu tiên.' },
+      { id: 'locked', name: 'Kiên trì', desc: 'Quay lại mỗi ngày.' },
+    ],
+    ach: { rewardText: () => '10 xu' },
+  });
+
+  B.ui.setTab('journey');
+  assert.match(journey.innerHTML, /75%/);
+  assert.match(journey.innerHTML, /--v:100/);
+  assert.match(journey.innerHTML, /1 giờ 35′/);
+  assert.match(journey.innerHTML, /ngày nghỉ/);
+  assert.match(journey.innerHTML, /Thưởng: 10 xu/);
+  assert.match(journey.innerHTML, /Lịch sử/);
+  assert.match(journey.innerHTML, /l3/);
+
+  B.ui.state.histOpen = dates(today, -2);
+  B.ui.setTab('journey');
+  assert.match(journey.innerHTML, /&lt;task&gt;/);
+  assert.match(journey.innerHTML, /5 xu/);
+
+  B.S.history = {};
+  B.S.totals.focusMin = 30;
+  B.ui.setTab('journey');
+  assert.match(journey.innerHTML, /Lịch sử sẽ xuất hiện sau ngày đầu tiên/);
+  assert.match(journey.innerHTML, /30 phút/);
 });
