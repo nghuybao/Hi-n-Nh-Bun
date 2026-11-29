@@ -272,13 +272,13 @@ test('backup parser rejects malformed payloads and accepts valid app exports', (
   assert.deepEqual(B.store.parseImport(JSON.stringify(exported)), B.S);
 });
 
-function loadPlanUi({ tasks = [], blocks = [], overflow = [] } = {}) {
+function loadPlanUi({ tasks = [], blocks = [], overflow = [], elements = {} } = {}) {
   const today = '2026-11-28';
   const plan = { summary: ['Ưu tiên việc quan trọng'], blocks, overflow, stats: { work: 30, end: 1020 }, madeAt: 1 };
   const B = {
     util: {
-      $: () => null,
-      $$: () => [],
+      $: (selector) => elements[selector] || null,
+      $$: (selector) => elements[selector] || [],
       clamp: (value, min, max) => Math.max(min, Math.min(max, value)),
       esc: (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char])),
       fmtDate: (date) => date,
@@ -394,6 +394,77 @@ test('planning form controls, inputs and actual-time shortcut update state', () 
   assert.deepEqual(actual, { id: 'task-1', minutes: 25, source: 'user' });
   assert.equal(prevented, 1);
   assert.equal(renders, 2);
+});
+
+test('planner settings clamp values and keep a valid work window', () => {
+  const handlers = {};
+  const fields = Object.fromEntries(['psS', 'psE', 'psL', 'psLm', 'psD', 'psDm', 'psN', 'psF', 'psB', 'psNo'].map((id) => [id, { value: '', checked: true }]));
+  const pattern = { dataset: { pat: '50/10' }, classList: { toggle() {} } };
+  const elements = Object.fromEntries(Object.entries(fields).map(([id, field]) => [`#${id}`, field]));
+  elements['[data-pat]'] = [pattern];
+  const B = loadPlanUi({ elements });
+  const modal = { body: { addEventListener: (name, handler) => { handlers[name] = handler; } }, close() {} };
+  const saved = { count: 0, events: 0 };
+  B.S.plan = { dayStart: '09:00', dayEnd: '10:00', lunchAt: '12:00', lunchMin: 60, dinnerAt: '18:00', dinnerMin: 0, noonAt: '12:00', noonOn: true, focusLen: 50, breakLen: 10, cats: [] };
+  B.ui = { modal: () => modal };
+  B.store = { save: () => { saved.count++; } };
+  B.emit = () => { saved.events++; };
+
+  B.planui.openPlanSettings();
+  handlers.click({ target: { closest: (selector) => selector === '[data-pat]' ? pattern : null } });
+  assert.equal(fields.psF.value, '50');
+  assert.equal(fields.psB.value, '10');
+  Object.assign(fields.psS, { value: '09:00' }); Object.assign(fields.psE, { value: '10:00' });
+  fields.psLm.value = '500'; fields.psDm.value = '-4'; fields.psF.value = '300'; fields.psB.value = '1'; fields.psNo.checked = false;
+  handlers.click({ target: { closest: (selector) => selector === '[data-save]' ? {} : null } });
+
+  assert.equal(B.S.plan.dayEnd, '11:00');
+  assert.equal(B.S.plan.lunchAt, '12:00');
+  assert.equal(B.S.plan.lunchMin, 180);
+  assert.equal(B.S.plan.dinnerMin, 0);
+  assert.equal(B.S.plan.focusLen, 120);
+  assert.equal(B.S.plan.breakLen, 3);
+  assert.equal(B.S.plan.noonOn, false);
+  assert.deepEqual(saved, { count: 1, events: 1 });
+});
+
+test('noon review shows completed work, remaining steps and applies selected energy', () => {
+  const B = loadPlanUi();
+  const handlers = {};
+  const modal = { html: '', body: { addEventListener: (name, handler) => { handlers[name] = handler; } }, render(html) { this.html = html; }, close() { this.closed = true; } };
+  const done = { id: 'done', title: 'Đã xong', actual: 25, est: 30, priority: 'i' };
+  const left = Array.from({ length: 7 }, (_, i) => ({ id: `left-${i}`, title: `Còn ${i}`, dod: 'Kết quả', steps: [], priority: 'ui' }));
+  const applied = [];
+  B.S.plan = { noonAt: '12:00', noonOn: true, cats: [], focusLen: 50, breakLen: 10 };
+  B.S.day.noonDone = false;
+  B.S.totals = {};
+  B.S.bun = { outfit: {}, away: false };
+  B.PRI = { i: { short: 'Quan trọng' }, ui: { short: 'Gấp & Quan trọng' } };
+  B.art = { avatar: () => '<svg/>' };
+  B.plan = {
+    ...B.plan,
+    dayState: () => ({ energy: 'normal' }),
+    noonData: () => ({ doneAm: [done], planned: [done], left, minutes: 35, rate: 0.5, insights: ['Một điều rút ra'] }),
+    propose: (_kind, options) => ({ o: options, changes: [], plan: { blocks: [], endMin: 1000 } }),
+    mit: () => ({ task: done, block: { s: 720, e: 750 } }),
+    nowMin: () => 12 * 60, remainingOf: () => 15, fmtMin: (minute) => `${minute}`,
+    apply: (proposal) => applied.push(proposal.o.energy),
+  };
+  B.ui = { modal: () => modal, toast() {}, state: { modals: [] } };
+  B.tasks.noonRitual = () => true;
+  B.bun = { cheer: () => { B.cheered = true; } };
+  B.planui.openNoon(true);
+
+  assert.match(modal.html, /Sáng nay bạn đã xong 1 việc/);
+  assert.match(modal.html, /và 1 việc nữa/);
+  assert.match(modal.html, /Một điều rút ra/);
+  assert.match(modal.html, /Việc quan trọng nhất/);
+  handlers.click({ target: { closest: (selector) => selector === '[data-en]' ? { dataset: { en: 'low' } } : null } });
+  assert.match(modal.html, /data-en="low" class="on"/);
+  handlers.click({ target: { closest: (selector) => selector === '[data-use]' ? {} : null } });
+  assert.deepEqual(applied, ['low']);
+  assert.equal(modal.closed, true);
+  assert.equal(B.cheered, true);
 });
 
 test('YouTube parser accepts supported URL formats and rejects invalid identifiers', () => {
@@ -691,6 +762,29 @@ test('audio library validates imports and removes custom tracks from storage', a
   assert.equal(B.audio.cfg().trackId, 'builtin:rain');
   assert.deepEqual(B.audio.cfg().favs, []);
   assert.deepEqual(deleted, [['audio', 'user:track-1']]);
+});
+
+test('audio settings modal toggles channels, levels and idle behavior', () => {
+  const handlers = {};
+  const modal = { closed: false, body: { addEventListener: (name, handler) => { handlers[name] = handler; } }, render(html) { this.html = html; } };
+  const messages = [];
+  const B = loadPureModule('js/audio.js', {
+    util: { $: () => null, esc: String }, S: { audio: { enabled: false, idle: true, tracks: [], favs: [], ch: {} } }, icon: (name) => `<i>${name}</i>`,
+    store: { save() {} }, ui: { modal: () => modal, toast: (message) => messages.push(message) },
+  }, { document: {} });
+
+  B.audio.open();
+  assert.match(modal.html, /Âm thanh đang tắt/);
+  const click = (action, channel) => handlers.click({ target: { closest: (selector) => selector === '[data-au]' ? { dataset: { au: action, ch: channel } } : null } });
+  click('toggle', 'ambience');
+  assert.equal(B.audio.cfg().ch.ambience.on, false);
+  assert.match(modal.html, /data-au="test" data-ch="ambience"/);
+  handlers.input({ target: { dataset: { vol: 'ambience' }, value: '23', parentElement: { querySelector: () => ({ textContent: '' }) } } });
+  assert.equal(B.audio.cfg().ch.ambience.vol, 23);
+  handlers.change({ target: { id: 'auIdle', checked: false, dataset: {} } });
+  assert.equal(B.audio.cfg().idle, false);
+  click('test', 'ambience');
+  assert.match(messages.at(-1), /Âm thanh môi trường tự đổi theo cảnh/);
 });
 
 test('life menu, shop cards and weight chip show current pet care state', () => {
