@@ -562,3 +562,74 @@ test('scene color mixing and seasons stay deterministic; park path stays walkabl
   assert.equal(B.scene.season(), 'summer');
   assert.ok(walkBun.walk.pathY(1500) >= 666 && walkBun.walk.pathY(1500) <= 722);
 });
+
+test('friend illustrations render every species and escape unknown kinds safely', () => {
+  const B = loadPureModule('js/friends.js', {
+    util: { clamp: (value, min, max) => Math.max(min, Math.min(max, value)) },
+    S: { pets: [{ id: 'cat-1', kind: 'cat' }, { id: 'rabbit-1', kind: 'rabbit' }, { id: 'hedgehog-1', kind: 'hedgehog' }] },
+  }, { performance: { now: () => 0 }, document: {} });
+
+  assert.match(B.friends.svg(), /id="fr-cat-1"/);
+  for (const kind of ['cat', 'rabbit', 'hedgehog']) {
+    assert.match(B.friends.thumb(kind), /<svg/);
+    assert.ok(B.friends.art(kind).length > 0);
+  }
+  assert.equal(B.friends.art('unknown'), '');
+});
+
+test('room inspector identifies Bun items, bowls and pet-owned equipment', () => {
+  const pet = { id: 'cat-1', name: 'Mướp', items: [{ uid: 'item-1', id: 'cat_food' }] };
+  const items = { bed1: { id: 'bed1', name: 'Nệm' }, toy_ball: { id: 'toy_ball', name: 'Bóng' } };
+  const B = loadPureModule('js/room.js', {
+    util: { $: () => null, $$: () => [], esc: String },
+    S: { house: { placed: { bed: 'bed1' }, stored: ['toy_ball'] }, pets: [pet], bun: { outfit: {} } },
+    item: (id) => items[id], ITEMS: [],
+    pets: { list: () => [pet], item: (id) => ({ id, name: 'Bát ăn', role: 'food' }), thumb: () => '<svg/>' },
+    shop: { owns: () => false }, art: { thumb: () => '<svg/>' }, icon: () => '',
+  });
+
+  assert.equal(B.room.info('bed').name, 'Nệm');
+  assert.equal(B.room.info('bowlFood').type, 'bowl');
+  assert.equal(B.room.info('toy_ball').type, 'toy');
+  assert.equal(B.room.info('pi:item-1').store, false);
+  assert.equal(B.room.info('missing'), null);
+  assert.deepEqual([...B.room.stored()].map((entry) => entry.ref), ['toy:toy_ball', 'pet:cat-1:item-1']);
+});
+
+test('audio settings migrate ambience level and expose channel controls', () => {
+  const B = loadPureModule('js/audio.js', {
+    util: { $: () => null, esc: String }, S: { music: { ambVol: 25 } }, icon: () => '',
+  }, { document: {} });
+  const config = B.audio.cfg();
+
+  assert.equal(config.migrated, true);
+  assert.equal(B.audio.level('ambience'), 0.25);
+  assert.equal(B.audio.level('music'), 0.45);
+  assert.equal(B.audio.tracks()[0].id, 'builtin:rain');
+  B.audio.youtube(true);
+  assert.equal(B.audio.state.ytPlaying, true);
+});
+
+test('life menu, shop cards and weight chip show current pet care state', () => {
+  const popover = { hidden: true, dataset: {}, innerHTML: '' };
+  const weightChip = { innerHTML: '', classList: { toggle: (name, active) => { weightChip.warning = [name, active]; } } };
+  const B = loadPureModule('js/worldui.js', {
+    util: { $: (selector) => selector === '#popover' ? popover : weightChip, $$: () => [], esc: String, clamp: (n, min, max) => Math.max(min, Math.min(max, n)) },
+    S: { coins: 2, day: { freeMeal: false, freeWater: false }, bun: { weight: 1.25 }, pets: [] },
+    FOODS: [{ id: 'kibble', kind: 'food', name: 'Hạt', desc: 'Thức ăn', hunger: 35, q: 0.8 }, { id: 'water', kind: 'drink', name: 'Nước', desc: 'Nước sạch', thirst: 50 }],
+    FRIENDS: [{ kind: 'cat', name: 'Mướp', price: 20, trait: 'Kiêu kỳ', desc: 'Mèo' }],
+    pantry: { count: () => 0, price: (_id, n) => n * 10 },
+    pets: { list: () => [], bondName: () => 'Mới gặp' },
+    friends: { thumb: () => '<svg/>' },
+    nutri: { condition: () => ({ id: 'ideal', label: 'Cân đối' }) },
+    bun: {}, icon: (name) => `<i>${name}</i>`,
+  });
+
+  B.worldui.menu('food');
+  assert.match(popover.innerHTML, /data-food="kibble"/);
+  assert.match(B.worldui.shopTab('pantry'), /Dinh dưỡng thấp/);
+  assert.match(B.worldui.shopTab('friends'), /Mướp/);
+  B.worldui.renderChip();
+  assert.match(weightChip.innerHTML, /1,25 kg/);
+  assert.deepEqual(weightChip.warning, ['warn', false]);
+});
