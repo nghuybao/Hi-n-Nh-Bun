@@ -288,7 +288,13 @@
 
   /* ---------- Mô phỏng theo thời gian thật ---------- */
   function step(t, dt, live) {
-    if (B.rest.activeAt(t)) return stepWithCare(t, dt);
+    if (B.rest.activeAt(t)) {
+      const until = B.S.settings.rest.until;
+      const careMs = until ? Math.min(dt, Math.max(0, until - t)) : dt;
+      if (careMs) stepWithCare(t, careMs);
+      if (careMs < dt) stepWithoutCare(t + careMs, dt - careMs, live);
+      return;
+    }
     stepWithoutCare(t, dt, live);
   }
   function stepWithCare(t, dt) {

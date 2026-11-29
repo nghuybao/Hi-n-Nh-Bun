@@ -320,6 +320,26 @@ test('coin rewards repay debt and refunds cannot create coins', () => {
   assert.equal(B.S.totals.coinsEarned, 0);
 });
 
+test('simulation applies caretaker rest, ends expired rest and ignores clock rollback', () => {
+  const B = loadTaskApp(), base = Date.parse('2026-01-01T10:00:00'), ended = [];
+  B.S.lastTick = base;
+  B.S.lastCareAt = base;
+  B.S.bun.away = null;
+  B.S.bun.stats.hunger = 20;
+  B.S.settings.rest = { on: true, since: base, until: base + 1800000 };
+  B.on('restEnded', () => ended.push(true));
+
+  assert.equal(B.sim.advance(base + 3600000), 3600000);
+  assert.equal(B.S.settings.rest.on, false);
+  assert.deepEqual(ended, [true]);
+  assert.equal(B.S.lastCareAt, base + 1800000);
+  assert.ok(B.S.restDays['2026-01-01']);
+  const hunger = B.S.bun.stats.hunger;
+  assert.equal(B.sim.advance(base + 3000000), 0);
+  assert.equal(B.S.lastTick, base + 3000000);
+  assert.equal(B.S.bun.stats.hunger, hunger);
+});
+
 function loadPlanUi({ tasks = [], blocks = [], overflow = [], elements = {} } = {}) {
   const today = '2026-11-28';
   const plan = { summary: ['Ưu tiên việc quan trọng'], blocks, overflow, stats: { work: 30, end: 1020 }, madeAt: 1 };
