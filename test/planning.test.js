@@ -222,6 +222,37 @@ test('task rollover preserves future work and carries unfinished work into the n
   assert.equal(B.S.day.date, yesterday);
 });
 
+test('task creation, removal and daily suggestions cover empty and busy days', () => {
+  const B = loadTaskApp(), today = B.time.today(), calls = [];
+  B.plan.nowMin = () => 13 * 60;
+  B.store.save = () => calls.push('save');
+  B.emit = (name) => calls.push(name);
+  assert.equal(B.tasks.add({ title: '   ' }), null);
+  const added = B.tasks.add({ title: '  Việc gấp  ', date: today, priority: 'invalid', load: 'unknown', diff: 'invalid', est: 0 });
+  assert.equal(added.task.title, 'Việc gấp');
+  assert.equal(added.task.priority, 'i');
+  assert.equal(added.task.shift, 'pm');
+  assert.equal(added.task.est, 30);
+  assert.ok(added.task.dodAuto);
+  B.S.focus = { taskId: added.task.id };
+  B.tasks.remove('missing');
+  B.tasks.remove(added.task.id);
+  assert.equal(B.S.focus.taskId, null);
+  assert.equal(B.tasks.get(added.task.id), undefined);
+  assert.ok(calls.includes('save') && calls.includes('tasks'));
+
+  const empty = B.tasks.suggestions({ total: 0, done: 0, rate: 0, am: [0, 0], pm: [0, 0], focusMin: 0 });
+  assert.ok(empty.some((text) => text.includes('chưa có việc nào')));
+  assert.ok(empty.some((text) => text.includes('Ngày mai chưa có kế hoạch')));
+  B.tasks.add({ title: 'Việc mai', date: B.tasks.tomorrow() });
+  const full = B.tasks.suggestions({ total: 8, done: 4, rate: 0.5, focusMin: 0, acc: { n: 3, ratio: 1.5 }, pri: { ui: [0, 2] }, am: [0, 2], pm: [2, 2], stuck: [{ title: 'Việc mắc lại', carried: 3 }] });
+  assert.ok(full.length <= 3);
+  const shift = B.tasks.suggestions({ total: 3, done: 1, rate: 0.4, focusMin: 20, pri: { ui: [0, 0] }, am: [0, 2], pm: [1, 1] });
+  assert.ok(shift.some((text) => text.includes('Ca sáng hụt')));
+  const evening = B.tasks.suggestions({ total: 3, done: 1, rate: 0.4, focusMin: 20, pri: { ui: [0, 0] }, am: [2, 2], pm: [0, 2] });
+  assert.ok(evening.some((text) => text.includes('Ca chiều tối đuối')));
+});
+
 test('task planning can resize, split, move and skip unfinished work', () => {
   const B = loadTaskApp();
   const today = B.time.today();
