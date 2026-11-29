@@ -508,6 +508,118 @@ test('planning task actions update dates, estimates and schedule state', async (
   assert.ok(renders.count >= 4);
 });
 
+test('focus block completion keeps remaining work and offers the next action', () => {
+  const item = task({ id: 'focus-task', spent: 45, est: 30 });
+  const modals = [], starts = [], messages = [], calls = [];
+  const B = loadPlanUi({ tasks: [item] });
+  B.S.plan.focusLen = 50; B.S.plan.breakLen = 10;
+  B.ui = {
+    modal: (options) => {
+      const handlers = {}, modal = { html: options.html || '', body: { addEventListener: (_event, handler) => { handlers.click = handler; } }, render(html) { this.html = html; }, close() { this.closed = true; } };
+      modals.push({ modal, handlers }); return modal;
+    },
+    toast: (message) => messages.push(message),
+  };
+  B.plan.remainingOf = () => 40;
+  B.plan.round5 = (minutes) => Math.ceil(minutes / 5) * 5;
+  B.plan.moveTomorrow = (id) => calls.push(['tomorrow', id]);
+  B.focus = { start: (...args) => starts.push(args), cancel() {} };
+  B.tasks.complete = () => ({ coins: 5, bonuses: [] });
+  B.store = { save: () => calls.push('save') };
+  B.emit = (event) => calls.push(event);
+
+  B.planui.startBlock(item);
+  assert.deepEqual(starts[0], [40, item.id, null]);
+  B.S.focus = { kind: 'work' };
+  B.planui.startBlock(item);
+  assert.match(messages.at(-1), /Đang có một phiên/);
+  B.S.focus = null;
+
+  const choose = (action) => modals.at(-1).handlers.click({ target: { closest: (selector) => selector === '[data-tu]' ? { dataset: { tu: action } } : null } });
+  B.planui.openTimeUp(item.id);
+  assert.match(modals.at(-1).modal.html, /Lâu hơn dự kiến/);
+  choose('later');
+  assert.equal(item.est, 75);
+  assert.ok(calls.includes('save') && calls.includes('tasks'));
+
+  B.planui.openTimeUp(item.id);
+  choose('break');
+  assert.deepEqual(starts.at(-1), [10, item.id, undefined, 'break']);
+  B.planui.openTimeUp(item.id);
+  choose('more');
+  assert.deepEqual(starts.at(-1), [10, item.id, undefined]);
+  B.planui.openTimeUp(item.id);
+  choose('tomorrow');
+  assert.ok(calls.some((call) => Array.isArray(call) && call[0] === 'tomorrow'));
+  B.planui.openTimeUp(item.id);
+  choose('done');
+  assert.ok(messages.some((message) => message.includes('Hoàn thành')));
+  item.done = true;
+  B.planui.openTimeUp(item.id);
+  assert.equal(modals.length, 5);
+});
+
+test('dragging a scheduled block changes its position and clears drag state', () => {
+  const item = task({ date: '2026-11-28' }), handlers = {}, moved = [], classes = new Set();
+  const source = { dataset: { id: item.id, key: 'task-1' }, classList: { add: (name) => classes.add(name), remove: (...names) => names.forEach((name) => classes.delete(name)) } };
+  const row = { dataset: { id: item.id, key: 'task-2' }, classList: { add: (name) => classes.add(name), remove: (...names) => names.forEach((name) => classes.delete(name)) } };
+  const previous = { classList: { remove() {} } };
+  const B = loadPlanUi({
+    tasks: [item], blocks: [{ type: 'task', key: 'task-1' }, { type: 'task', key: 'task-2' }],
+    elements: { '.blk.over': [previous], '.blk.dragging, .blk.over': [source, row] },
+  });
+  const panel = { addEventListener: (name, handler) => { handlers[name] = handler; } };
+  B.plan.reorder = (...args) => moved.push(args);
+  B.planui.bindDrag(panel);
+  const event = (target) => ({ target: { closest: (selector) => selector === '.blk' ? target : null }, preventDefault() {} });
+
+  handlers.dragstart({ ...event(source), dataTransfer: { setData() {} } });
+  assert.equal(B.planui.state.drag, 'task-1');
+  handlers.dragover(event(row));
+  assert.ok(classes.has('over'));
+  handlers.drop(event(row));
+  assert.deepEqual(moved, [[item.date, ['task-1', 'task-2']]]);
+  assert.equal(B.planui.state.drag, null);
+  handlers.dragend();
+  assert.equal(classes.has('dragging'), false);
+});
+
+test('day adjustment previews and applies busy, tired and shorter-day plans', () => {
+  const handlers = {}, proposed = [], applied = [], messages = [];
+  const fields = { '#bzS': { value: '13:00' }, '#bzE': { value: '14:00' }, '#bzT': { value: 'Khám bệnh' } };
+  const B = loadPlanUi({ elements: fields });
+  const modal = { html: '', body: { addEventListener: (name, handler) => { handlers[name] = handler; } }, render(html) { this.html = html; }, close() { this.closed = true; } };
+  B.S.bun = { away: false };
+  B.ui = { modal: () => modal, toast: (message) => messages.push(message) };
+  B.bun = { say: (message) => messages.push(message) };
+  B.plan = {
+    ...B.plan, nowMin: () => 780, fmtMin: (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`,
+    toMin: (value) => { const [hours, minutes] = value.split(':').map(Number); return hours * 60 + minutes; },
+    propose: (kind, options) => { proposed.push([kind, options]); return { changes: [], plan: { blocks: [], endMin: 1020 } }; },
+    apply: (proposal) => applied.push(proposal),
+  };
+
+  B.planui.openAdjust();
+  const click = (selector, dataset = {}) => handlers.click({ target: { closest: (match) => match === selector ? { dataset } : null } });
+  click('[data-kind]', { kind: 'tired' });
+  assert.match(modal.html, /Khi mệt/);
+  click('[data-kind]', { kind: 'busy' });
+  assert.match(modal.html, /Khám bệnh/);
+  handlers.change({ target: { id: 'bzS' } });
+  click('[data-apply]');
+  assert.equal(proposed.at(-1)[0], 'busy');
+  assert.equal(applied.length, 1);
+  assert.ok(messages.some((message) => message.includes('sắp lại ngày hôm nay')));
+
+  click('[data-kind]', { kind: 'less' });
+  assert.match(modal.html, /Còn ít thời gian/);
+  click('[data-less]', { less: '60' });
+  click('[data-apply]');
+  assert.equal(proposed.at(-1)[0], 'less');
+  assert.equal(proposed.at(-1)[1].minutes, 60);
+  assert.equal(applied.length, 2);
+});
+
 test('planner settings clamp values and keep a valid work window', () => {
   const handlers = {};
   const fields = Object.fromEntries(['psS', 'psE', 'psL', 'psLm', 'psD', 'psDm', 'psN', 'psF', 'psB', 'psNo'].map((id) => [id, { value: '', checked: true }]));
