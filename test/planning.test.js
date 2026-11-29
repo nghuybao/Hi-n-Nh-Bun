@@ -529,6 +529,18 @@ test('planning form validates and saves a new task; noon prompt obeys state', ()
   assert.equal(B.planui.state.focusForm, true);
   B.S.seenIntro = false;
   assert.equal(B.planui.shouldOpenNoon(), false);
+  B.S.seenIntro = true;
+  const blocked = [
+    () => { B.S.plan.noonOn = false; },
+    () => { B.S.plan.noonOn = true; B.S.day.noonDone = true; },
+    () => { B.S.day.noonDone = false; B.S.bun.away = true; },
+    () => { B.S.bun.away = false; B.walk = { state: { on: true } }; },
+    () => { B.walk = null; B.plan.nowMin = () => 11 * 60; },
+    () => { B.plan.nowMin = () => 20 * 60; },
+    () => { B.plan.nowMin = () => 13 * 60; B.S.focus = {}; },
+    () => { B.S.focus = null; B.ui.state.modals.push({}); },
+  ];
+  for (const block of blocked) { block(); assert.equal(B.planui.shouldOpenNoon(), false); }
 });
 
 test('planning form controls, inputs and actual-time shortcut update state', () => {
@@ -553,6 +565,26 @@ test('planning form controls, inputs and actual-time shortcut update state', () 
   assert.deepEqual(actual, { id: 'task-1', minutes: 25, source: 'user' });
   assert.equal(prevented, 1);
   assert.equal(renders, 2);
+});
+
+test('planning form stores custom categories and splits a long new task', () => {
+  const B = loadPlanUi(), calls = [], messages = [];
+  B.CATS = ['Việc nhà', 'Khác']; B.DURS = [15, 30, 45, 60, 90]; B.PRI_ORDER = ['ui', 'i', 'u', 'n'];
+  B.PRI = { i: { short: 'Quan trọng' } }; B.DIFFS = { med: 'Vừa' }; B.LOADS = { light: 'Việc nhẹ' };
+  B.S.plan.cats = ['Cũ'];
+  B.plan.makeSteps = (_title, _est, step) => [{ title: 'Bước đầu', est: step }];
+  B.tasks.add = (data) => { calls.push(data); return { task: { title: data.title, steps: data.steps }, capped: true }; };
+  B.ui = { renderTabs() {}, toast: (message) => messages.push(message), state: { modals: [] } };
+  B.planui.state.form = { id: null, date: '2026-11-28', title: 'Dọn nhà', est: 60, priority: 'i', cat: 'Góc vườn', load: 'light', diff: 'med', deadline: '', prefTime: '', dod: '', notes: '', split: true, shiftPref: 'pm' };
+
+  B.planui.submitForm();
+
+  assert.deepEqual(calls[0].steps, [{ title: 'Bước đầu', est: 30 }]);
+  assert.ok(B.S.plan.cats.includes('Góc vườn'));
+  assert.equal(calls[0].shiftPref, 'pm');
+  assert.match(messages.join(' '), /Gấp & Quan trọng/);
+  assert.match(messages.join(' '), /thành 1 bước nhỏ/);
+  assert.equal(B.planui.state.form.shiftPref, 'pm');
 });
 
 test('planning task actions update dates, estimates and schedule state', async () => {
@@ -780,6 +812,44 @@ test('noon review shows completed work, remaining steps and applies selected ene
   assert.deepEqual(applied, ['low']);
   assert.equal(modal.closed, true);
   assert.equal(B.cheered, true);
+});
+
+test('noon review handles an empty morning, skipping and already claimed reward', () => {
+  const B = loadPlanUi(), handlers = [], modals = [], applied = [];
+  B.ui = { modal: () => {
+    const item = { body: { addEventListener: (_name, handler) => handlers.push(handler) }, render(html) { this.html = html; }, close() { this.closed = true; } };
+    modals.push(item); return item;
+  }, toast() {}, state: { modals: [] } };
+  B.S.plan = { noonAt: '12:00', noonOn: true, focusLen: 50, breakLen: 10 };
+  B.S.day.noonDone = true;
+  B.S.bun = { outfit: {}, away: true };
+  B.PRI = {};
+  B.art = { avatar: () => '<svg/>' };
+  B.plan = {
+    ...B.plan, dayState: () => ({}), noonData: () => ({ doneAm: [], planned: [], left: [], minutes: 0, rate: 0, insights: [] }),
+    propose: (_kind, options) => ({ o: options, changes: [], plan: { blocks: [], endMin: 700 } }),
+    mit: () => null, nowMin: () => 13 * 60, remainingOf: () => 0, fmtMin: (minute) => `${minute}`, apply: (proposal) => applied.push(proposal.o.energy),
+  };
+  B.tasks.noonRitual = () => false;
+  B.bun = { cheer: () => { B.cheered = true; } };
+  const action = (selector) => ({ target: { closest: (match) => match === selector ? { dataset: { en: 'high' } } : null } });
+
+  B.planui.openNoon(true);
+  assert.match(modals[0].html, /Buổi sáng đã qua/);
+  assert.match(modals[0].html, /chưa có kế hoạch cụ thể/);
+  assert.match(modals[0].html, /Không còn việc nào đang chờ/);
+  handlers[0](action('[data-en]'));
+  handlers[0](action('[data-skip]'));
+  assert.equal(modals[0].closed, true);
+  assert.equal(B.cheered, undefined);
+
+  B.S.bun.away = false;
+  B.tasks.noonRitual = () => true;
+  B.planui.openNoon(true);
+  handlers[1](action('[data-use]'));
+  assert.deepEqual(applied, ['normal']);
+  assert.equal(B.cheered, true);
+  assert.doesNotMatch(modals[1].html, /\(\+5 xu\)/);
 });
 
 test('YouTube parser accepts supported URL formats and rejects invalid identifiers', () => {
