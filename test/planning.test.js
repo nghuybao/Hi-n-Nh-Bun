@@ -1231,6 +1231,7 @@ test('room inspector identifies Bun items, bowls and pet-owned equipment', () =>
 test('room editing flips and resizes furniture, then restores the room', () => {
   const builds = { scene: 0, save: 0, nudge: 0 };
   const actor = {
+    dataset: { obj: 'bed' },
     transform: 'translate(120,220) scale(1)',
     getAttribute: () => actor.transform,
     setAttribute: (_name, value) => { actor.transform = value; },
@@ -1246,7 +1247,7 @@ test('room editing flips and resizes furniture, then restores the room', () => {
     item: () => item, ITEMS: [], pets: { list: () => [] }, shop: { owns: () => false }, art: { thumb: () => '' }, icon: () => '',
     store: { save: () => { builds.save++; } },
     ui: { closePopover() {}, toast() {}, state: {}, openShop() {} }, on() {},
-    scene: { build: () => { builds.scene++; } }, bun: { nudge: () => { builds.nudge++; } },
+    scene: { build: () => { builds.scene++; }, fromScreen: (x, y) => ({ x, y }), layout: () => ({ W: 800 }) }, bun: { nudge: () => { builds.nudge++; } },
   }, { document: { body: { classList: { add() {}, remove() {} } }, createElement: element, addEventListener() {} } });
   B.room.init();
   B.room.enter();
@@ -1256,10 +1257,15 @@ test('room editing flips and resizes furniture, then restores the room', () => {
   assert.equal(B.S.house.pos.bed.f, 1);
   click('bigger');
   assert.equal(B.S.house.pos.bed.s, 1.1);
+  const dragEvent = (x, y) => ({ target: { closest: (selector) => selector === '[data-obj]' ? actor : null }, button: 0, pointerId: 1, clientX: x, clientY: y, preventDefault() {} });
+  elements.svgActors.events.pointerdown(dragEvent(125, 227));
+  elements.svgActors.events.pointermove(dragEvent(400, 600));
+  elements.svgActors.events.pointerup(dragEvent(400, 600));
+  assert.deepEqual({ ...B.S.house.pos.bed }, { x: 395, y: 593, s: 1.1, f: 1 });
   click('done');
   assert.equal(B.room.state.on, false);
-  assert.equal(builds.save, 2);
-  assert.equal(builds.scene, 3);
+  assert.equal(builds.save, 3);
+  assert.equal(builds.scene, 4);
   assert.equal(builds.nudge, 1);
 });
 
