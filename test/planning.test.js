@@ -906,6 +906,8 @@ test('pet friend binding keeps actors in bounds and petting restores sleepy frie
   const pet = { id: 'cat-1', kind: 'cat', name: 'Mướp' };
   const fx = { inserted: [], insertAdjacentHTML(_where, html) { this.inserted.push(html); }, lastElementChild: { remove() {} } };
   const classes = new Set();
+  const events = {}, frames = [], timers = [];
+  let toy = null, consumed = 0;
   const el = {
     isConnected: true, dataset: {}, classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name) },
     querySelector: () => ({ style: {} }), setAttribute() {},
@@ -915,12 +917,25 @@ test('pet friend binding keeps actors in bounds and petting restores sleepy frie
     util: { clamp: (v, min, max) => Math.max(min, Math.min(max, v)), esc: String, rand: (min) => min, pick: (items) => items[0] },
     S: { pets: [pet], bun: { away: false } },
     scene: { layout: () => ({ floor: { x1: 50, x2: 900, y1: 600, y2: 760 } }), sortAll: () => { counts.sort++; } },
-    pets: { bond: () => { counts.bond++; } }, care: () => { counts.care++; }, store: { save: () => { counts.save++; } },
+    pets: {
+      bond: () => { counts.bond++; }, spotOf: () => ({ x: 300, y: 700 }),
+      objects: () => toy ? [toy] : [], consume: () => { consumed++; },
+    }, care: () => { counts.care++; }, store: { save: () => { counts.save++; } },
     friendDef: () => ({ sound: 'mew' }), audio: { play: (name) => counts.sound.push(name) }, on() {},
+    time: { hour: () => 12 }, bun: { state: { x: 400, y: 700, pose: 'stand' } }, mem: { add() {} },
   }, {
     document: { documentElement: { classList: { contains: () => false } }, getElementById: () => el },
-    performance: { now: () => 1000 }, requestAnimationFrame: () => 1, setTimeout: () => 1,
+    performance: { now: () => 1000 }, requestAnimationFrame: (fn) => { frames.push(fn); return 1; }, setTimeout: (fn) => { timers.push(fn); return timers.length; },
   });
+  B.on = (name, fn) => { events[name] = fn; };
+  B.scene.spots = () => ({ rug: { x: 500, y: 700 }, bed: { x: 600, y: 700 }, fire: { x: 800, y: 700 } });
+  B.scene.layout = () => ({ floor: { x1: 50, x2: 900, y1: 600, y2: 760 }, win: { cx: 500, w: 180, bot: 500 }, lvl: 1 });
+  B.scene.light = () => ({ fireOn: false });
+  B.scene.sortAll = () => { counts.sort++; };
+  B.pets.spotOf = (_pet, what) => what === 'bed' ? null : ({ x: 300, y: 700 });
+  B.pets.objects = () => toy ? [toy] : [];
+  B.pets.consume = () => { consumed++; };
+  B.friendDef = () => ({ sound: 'Mướp chào bạn' });
   el.querySelector = (selector) => selector === '.f-fx' ? fx : { style: {} };
   B.friends.init();
   assert.deepEqual([...B.friends.list().map((actor) => actor.id)], ['cat-1']);
@@ -933,6 +948,30 @@ test('pet friend binding keeps actors in bounds and petting restores sleepy frie
   assert.equal(counts.save, 1);
   assert.deepEqual(counts.sound, ['cat']);
   assert.equal(fx.inserted.length, 2);
+  assert.equal(B.friends.nearest().id, 'cat-1');
+  B.friends.greeted('cat-1');
+  assert.equal(counts.bond, 2);
+  B.friends.goEat('cat-1', 'food');
+  const actorAfterMeal = B.friends.list()[0];
+  actorAfterMeal.x = actorAfterMeal.target.x;
+  actorAfterMeal.y = actorAfterMeal.target.y;
+  frames.at(-1)(1200);
+  timers.at(-1)();
+  assert.equal(consumed, 1);
+
+  toy = { pet, x: 700, y: 700, it: { role: 'toy' } };
+  B.friends.playOwn('cat-1');
+  actorAfterMeal.x = actorAfterMeal.target.x;
+  actorAfterMeal.y = actorAfterMeal.target.y;
+  frames.at(-1)(1400);
+  assert.ok(classes.has('hop'));
+  events.bunPlay();
+  assert.equal(actorAfterMeal.fast, true);
+  actorAfterMeal.sill = true;
+  assert.equal(B.friends.nearest(), null);
+  actorAfterMeal.sill = false;
+  B.friends.pet('missing');
+  B.friends.greeted('missing');
 });
 
 test('room inspector identifies Bun items, bowls and pet-owned equipment', () => {
@@ -1287,6 +1326,7 @@ test('application boot initializes modules, ticks state and binds core events', 
 
 test('Bun binds to the room, speaks, responds to petting and settles for the night', () => {
   const timers = [], sounds = [], events = {};
+  let animationFrame;
   const classes = new Set();
   const flip = { style: {} }, inner = { style: { setProperty() {} }, classList: { add() {}, remove() {} }, getBoundingClientRect() {} };
   const fx = { innerHTML: '', inserted: [], firstElementChild: { setAttribute() {} }, lastElementChild: { remove() {} }, insertAdjacentHTML(_where, html) { this.inserted.push(html); } };
@@ -1309,7 +1349,7 @@ test('Bun binds to the room, speaks, responds to petting and settles for the nig
     on: (name, fn) => { events[name] = fn; }, emit() {},
   }, {
     document: { documentElement: { classList: { contains: () => false } }, getElementById: (id) => ({ bun, bubble, svgActors: actors }[id]) },
-    performance: { now: () => 1000 }, requestAnimationFrame: () => 1, setInterval: () => 1,
+    performance: { now: () => 1000 }, requestAnimationFrame: (fn) => { animationFrame = fn; return 1; }, setInterval: () => 1,
     setTimeout: (fn) => { timers.push(fn); return timers.length; },
   });
 
@@ -1328,11 +1368,16 @@ test('Bun binds to the room, speaks, responds to petting and settles for the nig
 
   B.bun.call();
   assert.equal(B.bun.state.target.x, 800);
-  assert.equal(B.bun.state.target.y, 700);
+  B.bun.state.x = 790;
+  animationFrame(1100);
+  assert.equal(B.bun.state.target, null);
   assert.ok(sounds.includes('bark'));
   B.bun.feedAnim('water');
   assert.equal(B.bun.state.target.x, 500);
-  assert.equal(B.bun.state.target.y, 700);
+  B.bun.state.x = 490;
+  animationFrame(1200);
+  assert.equal(B.bun.state.pose, 'eat');
+  assert.ok(sounds.includes('drink'));
   B.bun.celebrate({ task: { priority: 'ui' } });
   assert.equal(bubble.textContent, 'Đỉnh quá!');
   assert.ok(fx.inserted.some((html) => html.includes('fx-spark')));
@@ -1342,4 +1387,14 @@ test('Bun binds to the room, speaks, responds to petting and settles for the nig
   B.bun.focusStart();
   B.bun.focusEnd(true);
   assert.equal(B.bun.state.pose, 'stand');
+  assert.equal(B.bun.gift(), true);
+  B.bun.state.x = 790;
+  animationFrame(1300);
+  assert.equal(B.bun.state.target, null);
+  B.bun.cheer('hello', { x: 300, y: 700 });
+  B.bun.state.x = 310;
+  animationFrame(1400);
+  assert.equal(B.bun.state.target, null);
+  B.bun.focusEnd(false);
+  B.bun.nudge();
 });
