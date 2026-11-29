@@ -685,6 +685,41 @@ test('planning task actions update dates, estimates and schedule state', async (
   assert.ok(renders.count >= 4);
 });
 
+test('plan task completion handles steps, rewards, actual time and undo', () => {
+  const item = task({ id: 'complete-me', title: 'Viết kế hoạch', steps: [{ id: 'step-1', title: 'Lập dàn ý', done: false }] });
+  const B = loadPlanUi({ tasks: [item] }), messages = [], floats = [], spoken = [], toggles = [];
+  B.ui = { floatText: (...args) => floats.push(args), toast: (message) => messages.push(message), renderTabs: () => toggles.push('render') };
+  B.bun = { sayCat: (name) => spoken.push(name) };
+  const stepResults = [{ coins: null }, { coins: 4, bonuses: [], notes: [], task: item, needActual: true, time: null }];
+  B.plan.stepToggle = () => stepResults.shift();
+  const taskResults = [
+    { task: item, coins: 6, bonuses: [{ label: 'Thưởng ca', coins: 3 }], notes: ['Việc vừa thêm đã xong ngay'], time: { onTime: false, actual: 50, est: 30 }, needActual: false },
+    { undone: true },
+  ];
+  B.tasks.toggle = () => taskResults.shift();
+  const click = (action, row = { dataset: { id: item.id, key: item.id } }) => B.planui.onClick({ target: { closest: (selector) => {
+    if (selector === '[data-act]') return { dataset: { act: action }, getBoundingClientRect: () => ({ left: 10, top: 20, width: 30 }) };
+    if (selector === '.blk, .task') return row;
+    return null;
+  } } });
+
+  click('toggle', { dataset: { id: item.id, step: 'step-1' } });
+  assert.deepEqual(spoken, ['taskDone']);
+  assert.match(messages[0], /Còn 1 bước/);
+  click('toggle', { dataset: { id: item.id, step: 'step-1' } });
+  assert.equal(B.planui.state.askActual, item.id);
+  assert.equal(floats[0][0], '+4 xu');
+  click('toggle');
+  assert.ok(messages.some((message) => message.includes('Thưởng ca')));
+  assert.ok(messages.some((message) => message.includes('Việc vừa thêm')));
+  assert.ok(messages.some((message) => message.includes('mất 50′')));
+  item.done = true;
+  click('toggle');
+  assert.equal(messages.at(-1), 'Đã bỏ đánh dấu, phần thưởng của việc này được thu lại.');
+  assert.equal(toggles.length, 3);
+  assert.equal(click('toggle', { dataset: { id: 'missing' } }), true);
+});
+
 test('focus block completion keeps remaining work and offers the next action', () => {
   const item = task({ id: 'focus-task', spent: 45, est: 30 });
   const modals = [], starts = [], messages = [], calls = [];
