@@ -1411,10 +1411,11 @@ test('Bun binds to the room, speaks, responds to petting and settles for the nig
     art: { starPts: () => '' },
     S: { bun: { away: false, asleep: false, stats: { hunger: 80, thirst: 80, energy: 80 }, outfit: {} }, day: { eveningDone: false }, habit: { hours: [] } },
     scene: {
-      layout: () => ({ floor: { x1: 100, x2: 900, y1: 600, y2: 760 } }), placeBun() {},
-      toScreen: () => ({ x: 200, y: 120 }), spots: () => ({ bed: { x: 300, y: 700 }, front: { x: 800, y: 700 }, food: { x: 400, y: 700 }, water: { x: 500, y: 700 }, door: { x: 100, y: 700 }, rug: { x: 600, y: 700 } }),
+      layout: () => ({ floor: { x1: 100, x2: 900, y1: 600, y2: 760 }, win: { x1: 100, x2: 200, top: 100, bot: 200 }, door: { x: 400, w: 100, top: 400 }, lvl: 1 }), placeBun() {}, fromScreen: (x, y) => ({ x, y }),
+      toScreen: () => ({ x: 200, y: 120 }), spots: () => ({ bed: { x: 300, y: 700 }, front: { x: 800, y: 700 }, food: { x: 400, y: 700 }, water: { x: 500, y: 700 }, door: { x: 450, y: 700 }, rug: { x: 600, y: 700 }, window: { x: 150, y: 700 }, desk: { x: 700, y: 700 } }),
     },
     mood: () => 'happy', time: { hour: () => 23 }, careActions: { pet: () => { B.petted = true; } },
+    friends: { pet: (id) => { events.friendId = id; } }, pets: { openMenu: (id) => { events.menuId = id; } },
     audio: { play: (name) => sounds.push(name) }, LINES: { pet: ['Gâu!'], goodnight: ['Ngủ ngon nha.'], taskDone: ['Giỏi lắm!'], taskBig: ['Đỉnh quá!'], allDone: ['Xong hết rồi!'], morning: ['Chào buổi sáng!'], focusStart: ['Bắt đầu nhé!'], focusEnd: ['Tập trung tốt lắm!'] },
     on: (name, fn) => { events[name] = fn; }, emit() {},
   }, {
@@ -1467,4 +1468,22 @@ test('Bun binds to the room, speaks, responds to petting and settles for the nig
   assert.equal(B.bun.state.target, null);
   B.bun.focusEnd(false);
   B.bun.nudge();
+  B.bun.goodnight();
+
+  const clickScene = (x, y, closest = () => null) => events.click({ target: { closest }, clientX: x, clientY: y });
+  clickScene(0, 0, (selector) => selector === '#bun' ? true : null);
+  assert.ok(sounds.includes('happy'));
+  clickScene(150, 150);
+  assert.equal(B.bun.state.target.x, 150);
+  clickScene(450, 450);
+  assert.equal(B.bun.state.target.x, 450);
+  clickScene(500, 620);
+  assert.equal(B.bun.state.target.x, 500);
+  clickScene(0, 0, (selector) => selector === '.friend' ? { dataset: { id: 'friend-1' } } : null);
+  assert.equal(events.friendId, 'friend-1');
+  assert.equal(events.menuId, 'friend-1');
+  B.room = { state: { on: true } };
+  const blockedTarget = B.bun.state.target;
+  clickScene(350, 700);
+  assert.equal(B.bun.state.target, blockedTarget);
 });
