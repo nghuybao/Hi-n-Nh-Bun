@@ -1223,14 +1223,17 @@ test('care menus handle feeding outcomes and shop purchases', () => {
 test('health journal renders body, care, form and spending tabs', () => {
   const handlers = {};
   const modal = { html: '', render(html) { this.html = html; }, body: { addEventListener: (type, handler) => { handlers[type] = handler; } } };
+  const messages = [], removed = [];
+  const outcomes = [{ ok: false, need: 5 }, { ok: true, next: { date: '2026-12-29' } }];
   const B = loadPureModule('js/worldui.js', {
     util: { $: () => null, $$: () => [], esc: String, clamp: (n, min, max) => Math.max(min, Math.min(max, n)), fmtDate: (date) => date, fmtDateTime: () => 'hôm nay', addDays: (date) => date },
     S: { bun: { name: 'Bun', weight: 1.5, bcs: 4.5, diet: 1, stress: 0, wlog: [{ w: 1 }, { w: 1.5 }] }, day: { walks: 1, treats: 0 }, ledger: [] },
     HEALTH_KINDS: { vaccine: { label: 'Tiêm phòng', cost: 60, icon: 'shield' } },
     VACCINE_NAMES: ['Vắc-xin lõi'],
-    healthcare: { list: () => [] },
+    healthcare: { list: () => [], done: () => outcomes.shift(), remove: (id) => removed.push(id), due: () => [] },
     nutri: { condition: () => ({ id: 'ideal', label: 'Cân đối', tip: 'Ổn' }), health: () => 100 },
-    time: { today: () => '2026-11-29' }, now: () => Date.parse('2026-11-29T12:00:00'), icon: () => '', ui: { modal: () => modal },
+    time: { today: () => '2026-11-29' }, now: () => Date.parse('2026-11-29T12:00:00'), icon: () => '',
+    bun: { say: (text) => messages.push(text) }, ui: { modal: () => modal, toast: (text) => messages.push(text), state: { modals: [] } },
   });
 
   B.worldui.openHealth('body');
@@ -1239,6 +1242,12 @@ test('health journal renders body, care, form and spending tabs', () => {
   assert.match(modal.html, /Sổ tiêm|Chưa có lịch nào/);
   handlers.click({ target: { closest: (selector) => selector === '[data-hadd]' ? {} : null } });
   assert.match(modal.html, /data-hform/);
+  handlers.click({ target: { closest: (selector) => selector === '[data-hdone]' ? { dataset: { hdone: 'care-1' } } : null } });
+  assert.ok(messages.some((message) => message.includes('5 xu')));
+  handlers.click({ target: { closest: (selector) => selector === '[data-hdone]' ? { dataset: { hdone: 'care-1' } } : null } });
+  assert.ok(messages.some((message) => message.includes('2026-12-29')));
+  handlers.click({ target: { closest: (selector) => selector === '[data-hdel]' ? { dataset: { hdel: 'care-1' } } : null } });
+  assert.deepEqual(removed, ['care-1']);
   handlers.click({ target: { closest: (selector) => selector === '[data-htab]' ? { dataset: { htab: 'spend' } } : null } });
   assert.match(modal.html, /Chưa có khoản chi nào/);
 });
