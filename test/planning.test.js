@@ -632,6 +632,18 @@ test('planning form renders detailed guidance and refreshes its live hints', () 
   assert.equal(B.planui.state.form.cat, 'Vườn');
   B.planui.onInput({ target: { dataset: { actualinput: '' }, name: 'notes', value: 'ignored', closest: () => true } });
   assert.equal(B.planui.state.form.notes, '');
+
+  let renders = 0;
+  B.ui = { renderTabs: () => { renders++; } };
+  const click = (matched, dataset = {}) => B.planui.onClick({ target: { closest: (selector) => selector === matched ? { dataset } : null } });
+  assert.equal(click('[data-add]', { date: '2026-11-29', shift: 'pm' }), true);
+  assert.equal(B.planui.state.form.date, '2026-11-29');
+  assert.equal(B.planui.state.form.at, 'pm');
+  assert.equal(B.planui.state.form.shiftPref, 'pm');
+  assert.equal(B.planui.state.focusForm, true);
+  assert.equal(click('[data-cancel]'), true);
+  assert.equal(B.planui.state.form, null);
+  assert.equal(renders, 2);
 });
 
 test('planning form controls, inputs and actual-time shortcut update state', () => {
