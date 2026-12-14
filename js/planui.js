@@ -173,7 +173,9 @@
     const actionMenu = `<div class="blk-menu">${actions}</div>`;
     const remainingChip = `<span class="chip-c">${dur(P().remainingOf(t))}</span>`;
     const metadata = chips(t, [remainingChip]);
-    return `<li class="task loose p-${t.priority}" data-id="${t.id}"><span class="dot"></span><div class="t-main"><div class="t-title">${esc(t.title)}</div><div class="t-meta">${metadata}</div>${whyHtml}${actionMenu}</div></li>`;
+    // Việc chưa xếp vừa hoặc đã để sau vẫn có thể đã làm xong (ví dụ soát lại lúc tối muộn), nên vẫn cho tích hoàn thành
+    const chk = isToday ? `<button class="chk" data-act="toggle" role="checkbox" aria-checked="false" aria-label="Đánh dấu hoàn thành: ${esc(t.title)}">${ic('check')}</button>` : '<span class="dot"></span>';
+    return `<li class="task loose p-${t.priority}" data-id="${t.id}">${chk}<div class="t-main"><div class="t-title">${esc(t.title)}</div><div class="t-meta">${metadata}</div>${whyHtml}${actionMenu}</div></li>`;
   }
 
   /* ---------- Báo cho người dùng khi lịch tự xếp lại ---------- */
@@ -293,6 +295,11 @@
       if (free >= need) return `Cần ${dur(need)} liền mạch, nhưng các khoảng trống còn lại bị giờ ăn hoặc giờ hẹn chia nhỏ.`;
       return `Cần ${dur(need)}, nhưng sau các việc ưu tiên hơn chỉ còn ${dur(free)} trước ${end}.`;
     };
+    // Đã qua giờ kết thúc ngày: không còn chỗ xếp, nhưng việc đã làm xong vẫn tích được (tính cho hôm nay tới 4 giờ sáng)
+    if (isToday && P().nowMin() >= plan.endMin - 5) {
+      const late = tasks.map((task) => looseRow(task, 'over', isToday)).join('');
+      return `<section class="shift"><header><span class="sh-ic">${ic('moon')}</span><h3>Còn lại hôm nay</h3><small>đã qua ${end}</small></header><p class="hint">Đã qua giờ kết thúc ngày. Việc nào bạn đã làm xong thì cứ tích hoàn thành, vẫn được tính cho hôm nay tới 4 giờ sáng.</p><ul class="tasks">${late}</ul></section>`;
+    }
     const dateLabel = isToday ? 'hôm nay' : 'ngày mai';
     const rows = tasks.map((task) => looseRow(task, 'over', isToday, why(task))).join('');
     return `<section class="shift"><header><h3>Chưa xếp vừa ${dateLabel}</h3><small>ngày kết thúc lúc ${end}</small></header><ul class="tasks">${rows}</ul></section>`;

@@ -209,8 +209,8 @@
   }
   function historyHTML() {
     const S = B.S, today = B.time.today(), list = S.sessions.slice().reverse();
-    const todays = list.filter((s) => U.dateKey(new Date(s.at)) === today), week = [];
-    for (let i = 6; i >= 0; i--) { const k = U.addDays(today, -i); week.push({ k, m: S.sessions.filter((s) => U.dateKey(new Date(s.at)) === k).reduce((a, s) => a + s.min, 0) }); }
+    const todays = list.filter((s) => B.time.dayKey(s.at) === today), week = [];
+    for (let i = 6; i >= 0; i--) { const k = U.addDays(today, -i); week.push({ k, m: S.sessions.filter((s) => B.time.dayKey(s.at) === k).reduce((a, s) => a + s.min, 0) }); }
     const max = Math.max(60, ...week.map((w) => w.m)), dows = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
     const sessionRows = list.slice(0, 8).map((s) => {
       const planned = s.plan && s.min < s.plan ? ` / ${s.plan}′` : '';

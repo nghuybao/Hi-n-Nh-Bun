@@ -1,6 +1,10 @@
 ﻿.claude/
 css/.Rhistory
 
+config.local.json
+
+# Do GitHub Actions tạo lúc triển khai, không lưu trong kho
+/config.json
 .scannerwork/
 node_modules/
 coverage/
