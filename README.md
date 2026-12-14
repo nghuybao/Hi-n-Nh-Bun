@@ -6,7 +6,7 @@
 
 <p align="center"><strong>Một góc nhỏ để chăm Bun, chăm ngày của mình và thong thả đi tiếp.</strong></p>
 
-<p align="center"><a href="https://hiennhabun.vercel.app">🌿 Ghé thăm Hiên Nhà Bun →</a></p>
+<p align="center"><a href="https://nghuybao.github.io/Hi-n-Nh-Bun/">🌿 Ghé thăm Hiên Nhà Bun →</a></p>
 
 <p align="center">🐾 Chăm sóc · 🌱 Khám phá · ☀️ Lên kế hoạch · ⏳ Tập trung</p>
 
