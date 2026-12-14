@@ -23,7 +23,7 @@
         <div class="grain"></div>
         <div class="vignette"></div>
       </div>
-      <div id="bubble" role="status" aria-live="polite"></div>
+      <output id="bubble" aria-live="polite"></output>
 
       <div class="hud hud-tl">
         <button id="btnProfile" class="nameplate" aria-label="Hồ sơ của Bun"></button>
@@ -68,7 +68,7 @@
 
   <div id="modalRoot"></div>
   <div id="toasts" aria-live="polite"></div>
-  <input type="file" id="importFile" accept="application/json,.json" hidden>
+  <input type="file" id="importFile" accept="application/json,.json" aria-label="Chọn tệp sao lưu để nhập dữ liệu" hidden>
 
   <!-- Thư viện Supabase (chỉ dùng khi đăng nhập). Không tải được, ví dụ khi mất mạng, thì ứng dụng vẫn chạy ở chế độ khách. -->
 

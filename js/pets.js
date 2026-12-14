@@ -55,7 +55,10 @@
       case 'cat_scratch': return `${sh(40)}<rect x="-36" y="-10" width="72" height="10" rx="3" fill="#C9A06A"/><rect x="-11" y="-112" width="22" height="104" fill="#E3CB98"/><path d="M-11,-100 h22 M-11,-86 h22 M-11,-72 h22 M-11,-58 h22 M-11,-44 h22 M-11,-30 h22 M-11,-16 h22" stroke="#C4A774" stroke-width="2"/><rect x="-32" y="-122" width="64" height="12" rx="3" fill="#C9A06A"/><path d="M26,-112 v34" stroke="#6B4A32" stroke-width="1.6"/><circle cx="26" cy="-74" r="6" fill="#8A6240"/>`;
       case 'cat_yarn': return `${sh(18)}<circle cx="0" cy="-16" r="16" fill="#8E7CC3"/><path d="M-13,-24 q13,10 26,0 M-15,-14 q15,10 30,0 M-8,-30 q8,12 4,28" stroke="#6E5BA8" stroke-width="2" fill="none"/><path d="M14,-8 q10,6 4,10 q-6,4 4,8" stroke="#6E5BA8" stroke-width="2" fill="none"/>`;
       case 'cat_mouse': return `${sh(20)}<ellipse cx="0" cy="-10" rx="18" ry="11" fill="#8E8A86"/><circle cx="14" cy="-16" r="6" fill="#A8A39E"/><circle cx="14" cy="-16" r="3" fill="#E9A8B0"/><circle cx="18" cy="-9" r="1.6" fill="#3B2A22"/><path d="M-18,-8 q-12,2 -10,10 q2,6 -8,6" stroke="#E9A8B0" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
-      case 'cat_tunnel': return `${sh(56)}<path d="M-50,-36 L40,-30 L40,0 L-50,-4Z" fill="#E9D6B4"/><ellipse cx="40" cy="-15" rx="12" ry="16" fill="#EFE1C4"/><ellipse cx="40" cy="-15" rx="8" ry="12" fill="#6B4A32"/><ellipse cx="-50" cy="-20" rx="10" ry="17" fill="#E2CBA4"/><g fill="#D9A566">${[[-30, -22], [-8, -18], [14, -24]].map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="2.6"/>`).join('')}</g>`;
+      case 'cat_tunnel': {
+        const dots = [[-30, -22], [-8, -18], [14, -24]].map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="2.6"/>`).join('');
+        return `${sh(56)}<path d="M-50,-36 L40,-30 L40,0 L-50,-4Z" fill="#E9D6B4"/><ellipse cx="40" cy="-15" rx="12" ry="16" fill="#EFE1C4"/><ellipse cx="40" cy="-15" rx="8" ry="12" fill="#6B4A32"/><ellipse cx="-50" cy="-20" rx="10" ry="17" fill="#E2CBA4"/><g fill="#D9A566">${dots}</g>`;
+      }
       case 'rab_hutch': return `${sh(56)}<rect x="-52" y="-74" width="104" height="74" rx="4" fill="#B98552"/><path d="M-58,-74 h116 l-10,-16 h-96Z" fill="#96693F"/><path d="M-20,0 V-34 a20,20 0 0 1 40,0 V0Z" fill="#5C3F2A"/><path d="M-52,-50 h104 M-52,-26 h30 M22,-26 h30" stroke="#A8774A" stroke-width="2"/>`;
       case 'rab_house2': return `${sh(62)}<rect x="-56" y="-60" width="112" height="60" fill="#B98552"/><rect x="-56" y="-118" width="112" height="56" fill="#C4915E"/><path d="M-64,-118 L0,-150 L64,-118Z" fill="#96693F"/><path d="M-18,0 V-26 a18,18 0 0 1 36,0 V0Z" fill="#5C3F2A"/><rect x="-14" y="-104" width="28" height="26" rx="13" fill="#5C3F2A"/><path d="M56,0 L86,-58" stroke="#A8774A" stroke-width="7" stroke-linecap="round"/><path d="M62,-12 l10,4 M68,-24 l10,4 M74,-36 l10,4" stroke="#8A6240" stroke-width="3"/>`;
       case 'rab_food': return bowl('#9DB08A', '#B4C2A0', lv ? kib('#A9C27A') + '<path d="M8,-22 l10,-8" stroke="#E8853A" stroke-width="4" stroke-linecap="round"/><path d="M18,-30 l3,-4 M18,-30 l5,-1" stroke="#6FA860" stroke-width="2"/>' : empty, pawMark('#FFF6E6'));
@@ -82,7 +85,7 @@
     if (p.hunger == null) { p.hunger = 80; p.thirst = 80; p.joy = 70; p.bowlFood = 1; p.bowlWater = 2; }
     // Bộ đồ khởi đầu chỉ tặng một lần khi về nhà; món người dùng đã xóa không tự mọc lại
     if (!p.kit) {
-      (START[p.kind] || []).forEach((id) => { const role = item(id).role; if (!p.items.some((x) => item(x.id) && item(x.id).role === role)) p.items.push({ uid: U.uid(), id, placed: true }); });
+    (START[p.kind] || []).forEach((id) => { const role = item(id).role; if (!p.items.some((x) => item(x.id)?.role === role)) p.items.push({ uid: U.uid(), id, placed: true }); });
       p.kit = true;
     }
     return p;
@@ -107,8 +110,10 @@
         if (!it) return;
         let o = OFF[it.role];
         if (it.role === 'toy') { o = [o[0] + toyN.n * 52, o[1] + (toyN.n % 2) * 18]; toyN.n++; }
-        const key = 'pi:' + x.uid, pos = (B.S.house.pos || {})[key];
-        const lv = it.role === 'food' ? p.bowlFood : it.role === 'water' ? p.bowlWater : null;
+        const key = 'pi:' + x.uid, pos = B.S.house.pos?.[key];
+        let lv = null;
+        if (it.role === 'food') lv = p.bowlFood;
+        else if (it.role === 'water') lv = p.bowlWater;
         out.push({ key, pet: p, it, x: pos ? pos.x : z.x + o[0], y: pos ? pos.y : z.y + o[1], html: art(x.id, lv) });
       });
     });
@@ -163,7 +168,7 @@
     return { ok: true, item: it };
   }
   function place(petId, uid, on) {
-    const p = pets().find((x) => x.id === petId), x = p && p.items.find((y) => y.uid === uid);
+    const p = pets().find((x) => x.id === petId), x = p?.items.find((y) => y.uid === uid);
     if (!x) return;
     const role = item(x.id).role;
     if (on && role !== 'toy') p.items.forEach((y) => { if (y !== x && item(y.id).role === role) y.placed = false; });
@@ -174,7 +179,7 @@
     const p = pets().find((x) => x.id === petId);
     if (!p) return;
     p.items = p.items.filter((x) => x.uid !== uid);
-    delete (B.S.house.pos || {})['pi:' + uid];
+    delete B.S.house.pos?.['pi:' + uid];
     B.store.save(); B.scene.build();
   }
 
@@ -195,30 +200,33 @@
   }
   function onMenu(e) {
     const b = e.target.closest('[data-pet]'), pop = document.getElementById('popover');
-    if (!b || !/^pet:/.test(pop.dataset.kind || '')) return;
+    if (!b || !(pop.dataset.kind || '').startsWith('pet:')) return;
     const petId = pop.dataset.kind.slice(4), p = pets().find((x) => x.id === petId), a = b.dataset.pet;
     pop.hidden = true;
     if (!p) return;
-    if (a === 'pet') { B.friends.pet(petId); p.joy = U.clamp(p.joy + 4, 0, 100); B.store.save(); return; }
-    if (a === 'shop') { B.ui.state.shopPet = petId; return B.ui.openShop('friends'); }
-    if (a === 'play') {
-      if (!owned(p, 'toy').length) return B.ui.toast(`${esc(p.name)} chưa có đồ chơi trong phòng. Mua hoặc lấy từ kho ra nhé.`, { icon: 'gift' });
-      p.joy = U.clamp(p.joy + 15, 0, 100); B.pets.bond(petId, 2); B.store.save(); B.friends.playOwn(petId);
-      return;
-    }
+    if (a === 'pet') return petFriend(p, petId);
+    if (a === 'shop') return openPetShop(petId);
+    if (a === 'play') return playWithPet(p, petId);
     const r = refill(petId, a);
-    if (!r.ok) {
-      if (r.reason === 'full') B.ui.toast(`Bát ${a === 'food' ? 'ăn' : 'nước'} của ${esc(p.name)} vẫn còn đầy.`, { ms: 3000 });
-      else if (r.reason === 'nobowl') B.ui.toast(`${esc(p.name)} chưa có bát ${a === 'food' ? 'ăn' : 'nước'} riêng trong phòng.`, { icon: 'gift' });
-      else B.ui.toast(`Còn thiếu ${r.need} xu.`, { icon: 'coin' });
-      return;
-    }
+    if (!r.ok) return showRefillError(p, a, r);
     B.friends.goEat(petId, a);
+  }
+  function showRefillError(pet, kind, result) {
+    const dish = kind === 'food' ? 'ăn' : 'nước';
+    if (result.reason === 'full') B.ui.toast(`Bát ${dish} của ${esc(pet.name)} vẫn còn đầy.`, { ms: 3000 });
+    else if (result.reason === 'nobowl') B.ui.toast(`${esc(pet.name)} chưa có bát ${dish} riêng trong phòng.`, { icon: 'gift' });
+    else B.ui.toast(`Còn thiếu ${result.need} xu.`, { icon: 'coin' });
+  }
+  function petFriend(p, petId) { B.friends.pet(petId); p.joy = U.clamp(p.joy + 4, 0, 100); B.store.save(); }
+  function openPetShop(petId) { B.ui.state.shopPet = petId; B.ui.openShop('friends'); }
+  function playWithPet(p, petId) {
+    if (!owned(p, 'toy').length) { B.ui.toast(`${esc(p.name)} chưa có đồ chơi trong phòng. Mua hoặc lấy từ kho ra nhé.`, { icon: 'gift' }); return; }
+    p.joy = U.clamp(p.joy + 15, 0, 100); B.pets.bond(petId, 2); B.store.save(); B.friends.playOwn(petId);
   }
 
   /* ---------- Thẻ "Bạn của Bun" trong cửa tiệm ---------- */
   function shopHTML() {
-    const S = B.S, sel = B.ui.state.shopPet;
+    const sel = B.ui.state.shopPet;
     let h = '';
     B.FRIENDS.forEach((d) => {
       const p = pets().find((x) => x.kind === d.kind);
@@ -234,8 +242,10 @@
           <p class="hint" style="margin:4px 0 0">Đồ của ${esc(p.name)} chỉ dành cho ${esc(p.name)}, không dùng chung với Bun hay bạn khác.</p></div></div>
         <div class="shop-grid">${list.map((it) => {
           const have = p.items.filter((x) => x.id === it.id), using = have.some((x) => x.placed);
-          const btn = !have.length ? `<button class="btn primary sm price-btn" data-pbuy="${p.id}|${it.id}">${ic('coin')}${it.price}</button>`
-            : using ? '<button class="btn soft sm" disabled>Đang ở trong phòng</button>' : `<button class="btn soft sm" data-pplace="${p.id}|${have[0].uid}">Đặt vào phòng</button>`;
+          let btn;
+          if (!have.length) btn = `<button class="btn primary sm price-btn" data-pbuy="${p.id}|${it.id}">${ic('coin')}${it.price}</button>`;
+          else if (using) btn = '<button class="btn soft sm" disabled>Đang ở trong phòng</button>';
+          else btn = `<button class="btn soft sm" data-pplace="${p.id}|${have[0].uid}">Đặt vào phòng</button>`;
           return `<div class="item ${using ? 'using' : ''}"><div class="thumb">${thumb(it.id)}</div><span class="tag">${ROLE[it.role]}</span><strong>${it.name}</strong><small>${it.desc}</small>${btn}</div>`;
         }).join('')}</div></div>`;
     });

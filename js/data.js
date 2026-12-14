@@ -280,5 +280,11 @@
     newWear: ['Tớ trông có bảnh không?', 'Hợp với tớ ghê.'],
   };
 
-  B.GREET_BY_HOUR = (h) => (h < 5 ? 'Khuya rồi' : h < 11 ? 'Chào buổi sáng' : h < 13 ? 'Buổi trưa an lành' : h < 18 ? 'Buổi chiều vui vẻ' : h < 22 ? 'Buổi tối ấm áp' : 'Khuya rồi');
+  B.GREET_BY_HOUR = (h) => {
+    if (h < 5 || h >= 22) return 'Khuya rồi';
+    if (h < 11) return 'Chào buổi sáng';
+    if (h < 13) return 'Buổi trưa an lành';
+    if (h < 18) return 'Buổi chiều vui vẻ';
+    return 'Buổi tối ấm áp';
+  };
 })();

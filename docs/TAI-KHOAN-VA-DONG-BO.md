@@ -153,7 +153,7 @@ Khuyên dùng **hai dự án Supabase**: một để thử trên máy, một cho
 ### 3.4. Chạy thử trên máy
 1. Chép `config.local.example.json` thành `config.local.json`. Tệp này đã được git bỏ qua.
 2. Điền URL và khóa **publishable của dự án thử** vào tệp.
-3. Mở bằng `Mở Hiên Nhà Bun.cmd`. Ứng dụng chạy ở `http://localhost:5173` và đọc cấu hình qua `/config.json`.
+3. Chạy `powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Open`. Ứng dụng chạy ở `http://localhost:5173` và đọc cấu hình qua `/config.json`.
 4. Xóa `config.local.json` thì ứng dụng quay về chỉ có chế độ khách.
 
 ### 3.5. Sau khi cấu hình: chạy kiểm thử bảo mật

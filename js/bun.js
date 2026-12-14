@@ -4,7 +4,7 @@
   const B = window.B, U = B.util, A = B.art;
   const HOUR = 3600000;
   let el = null, flipEl = null, innerEl = null, fxG = null, bubble = null, last = 0, started = false;
-  const st = { x: 500, y: 700, dir: 1, pose: 'stand', target: null, run: false, then: null, busy: false, until: 0, seq: 0, napping: false, wakeUntil: 0, cool: {}, bubbleUntil: 0, eyes: null, eyesUntil: 0, placedY: -1 };
+  const st = { x: 500, y: 700, dir: 1, pose: 'stand', target: null, run: false, onArrival: null, busy: false, until: 0, seq: 0, napping: false, wakeUntil: 0, cool: {}, bubbleUntil: 0, eyes: null, eyesUntil: 0, placedY: -1 };
 
   const pnow = () => performance.now();
   const reduce = () => document.documentElement.classList.contains('reduce-motion');
@@ -13,8 +13,11 @@
   // Tốc độ đi theo tâm trạng: đói, buồn, căng thẳng thì chậm hẳn lại
   // Tiếng động gắn đúng với hành động của Bun (kênh tiếng thú cưng hoặc tiếng tương tác)
   const snd = (n) => { if (B.audio) B.audio.play(n); };
-  const moodSpeed = () => { const m = B.mood(); return m === 'needy' ? 0.5 : m === 'hungry' || m === 'stressed' ? 0.62 : m === 'sad' ? 0.72 : 1; };
-  const cool = (key, ms) => { const t = pnow(); if (st.cool[key] && t < st.cool[key]) return false; st.cool[key] = t + ms; return true; };
+  const moodSpeed = () => {
+    const speeds = { needy: 0.5, hungry: 0.62, stressed: 0.62, sad: 0.72 };
+    return speeds[B.mood()] || 1;
+  };
+  const cool = (key, ms) => { const t = pnow(); if (st.cool[key] && t < st.cool[key]) { return false; } st.cool[key] = t + ms; return true; };
 
   /* ---------- Gắn vào cảnh ---------- */
   function bind() {
@@ -55,9 +58,15 @@
     const mood = B.mood(), t = pnow();
     el.dataset.mood = mood;
     const sleeping = st.pose === 'sleep';
-    el.dataset.eyes = sleeping ? 'closed' : st.eyes && t < st.eyesUntil ? st.eyes : 'open';
+    let eyes = 'open';
+    if (sleeping) eyes = 'closed';
+    else if (st.eyes && t < st.eyesUntil) eyes = st.eyes;
+    el.dataset.eyes = eyes;
     const low = mood === 'sad' || mood === 'hungry' || mood === 'stressed' || mood === 'needy';
-    el.dataset.mouth = sleeping ? 'calm' : low ? 'sad' : mood === 'sleepy' || st.pose === 'lie' ? 'calm' : 'open';
+    let mouth = 'open';
+    if (sleeping || mood === 'sleepy' || st.pose === 'lie') mouth = 'calm';
+    else if (low) mouth = 'sad';
+    el.dataset.mouth = mouth;
     if (st.eyes === 'happy' && t < st.eyesUntil && !sleeping) el.dataset.mouth = 'open';
     // Đói, buồn hay căng thẳng: đuôi thôi vẫy, bước chân chậm và nặng nề hơn
     el.classList.toggle('wag', !sleeping && (mood === 'happy' || mood === 'ok'));
@@ -69,32 +78,42 @@
     opts = opts || {};
     const f = Lay().floor;
     st.target = { x: U.clamp(x, f.x1, f.x2), y: U.clamp(y, f.y1, f.y2) };
-    st.run = !!opts.run; st.then = opts.then || null;
+    st.run = !!opts.run; st.onArrival = opts.onArrival || null;
     if (st.pose !== 'stand') setPose('stand');
     el.classList.toggle('running', st.run); el.classList.toggle('walking', !st.run);
   }
   function stopMoving() {
-    st.target = null; st.then = null;
+    st.target = null; st.onArrival = null;
     if (el) el.classList.remove('walking', 'running');
   }
   function frame(t) {
     const dt = Math.min(0.12, (t - last) / 1000);
     last = t;
-    if (el && el.isConnected && !B.S.bun.away) {
-      if (st.target) {
-        const dx = st.target.x - st.x, dy = st.target.y - st.y, d = Math.hypot(dx, dy), sp = (st.run ? 340 : 100) * moodSpeed() * (reduce() ? 5 : 1);
-        if (Math.abs(dx) > 2) st.dir = dx > 0 ? 1 : -1;
-        if (d <= sp * dt) {
-          st.x = st.target.x; st.y = st.target.y;
-          const fn = st.then;
-          stopMoving(); applyTransform();
-          if (fn) fn();
-        } else { st.x += (dx / d) * sp * dt; st.y += (dy / d) * sp * dt; applyTransform(); st.stepAcc = (st.stepAcc || 0) + sp * dt; if (st.stepAcc > (st.run ? 46 : 34)) { st.stepAcc = 0; snd(st.run ? 'run' : 'step'); } }
-      } else if (!st.busy && t > st.until) decide();
-      if (bubble && t < st.bubbleUntil) placeBubble();
-      else if (bubble && bubble.classList.contains('on')) bubble.classList.remove('on');
+    if (el?.isConnected && !B.S.bun.away) {
+      if (st.target) moveFrame(dt);
+      else if (!st.busy && t > st.until) decide();
+      updateBubble(t);
     }
     requestAnimationFrame(frame);
+  }
+  function moveFrame(dt) {
+    const dx = st.target.x - st.x, dy = st.target.y - st.y, distance = Math.hypot(dx, dy), speed = (st.run ? 340 : 100) * moodSpeed() * (reduce() ? 5 : 1);
+    if (Math.abs(dx) > 2) st.dir = dx > 0 ? 1 : -1;
+    if (distance <= speed * dt) return arriveAtTarget();
+    st.x += (dx / distance) * speed * dt; st.y += (dy / distance) * speed * dt;
+    applyTransform();
+    st.stepAcc = (st.stepAcc || 0) + speed * dt;
+    if (st.stepAcc > (st.run ? 46 : 34)) { st.stepAcc = 0; snd(st.run ? 'run' : 'step'); }
+  }
+  function arriveAtTarget() {
+    st.x = st.target.x; st.y = st.target.y;
+    const onArrival = st.onArrival;
+    stopMoving(); applyTransform();
+    if (onArrival) onArrival();
+  }
+  function updateBubble(t) {
+    if (bubble && t < st.bubbleUntil) placeBubble();
+    else if (bubble?.classList.contains('on')) bubble.classList.remove('on');
   }
 
   /* ---------- Kịch bản có thể ngắt ---------- */
@@ -117,19 +136,19 @@
     void innerEl.getBoundingClientRect();
     innerEl.style.setProperty('--jumps', times || 1);
     innerEl.classList.add('jump');
-    setTimeout(() => innerEl && innerEl.classList.remove('jump'), 480 * (times || 1) + 60);
+    setTimeout(() => innerEl?.classList.remove('jump'), 480 * (times || 1) + 60);
   }
   function happy(ms) {
     st.eyes = 'happy'; st.eyesUntil = pnow() + ms;
     if (el) el.classList.add('wag-fast');
     applyFace();
-    setTimeout(() => { if (el) el.classList.remove('wag-fast'); applyFace(); }, ms + 40);
+    setTimeout(() => { if (el) { el.classList.remove('wag-fast'); } applyFace(); }, ms + 40);
   }
   function fx(html, life) {
     if (!fxG) return;
     fxG.insertAdjacentHTML('beforeend', html);
     const node = fxG.lastElementChild;
-    setTimeout(() => node && node.remove(), life || 1400);
+    setTimeout(() => node?.remove(), life || 1400);
   }
   function hearts(n) {
     const top = st.pose === 'sleep' || st.pose === 'lie' ? -110 : -200;
@@ -164,50 +183,90 @@
   }
   function sleepAt(spot) {
     if (st.pose === 'sleep' && Math.hypot(st.x - spot.x, st.y - spot.y) < 8) { st.until = pnow() + 15000; return; }
-    goTo(spot.x, spot.y, { then() { st.dir = 1; applyTransform(); setPose('sleep'); st.until = pnow() + 15000; } });
+    goTo(spot.x, spot.y, { onArrival() { st.dir = 1; applyTransform(); setPose('sleep'); st.until = pnow() + 15000; } });
   }
   function companion() {
     const sp = B.scene.spots().desk, pose = isNight() ? 'sleep' : 'lie';
-    if (Math.hypot(st.x - sp.x, st.y - sp.y) > 8) goTo(sp.x, sp.y, { then() { st.dir = -1; applyTransform(); setPose(pose); st.until = pnow() + 8000; } });
-    else { if (st.pose !== pose) setPose(pose); st.until = pnow() + 8000; }
+    if (Math.hypot(st.x - sp.x, st.y - sp.y) > 8) goTo(sp.x, sp.y, { onArrival() { st.dir = -1; applyTransform(); setPose(pose); st.until = pnow() + 8000; } });
+    else { if (st.pose !== pose) { setPose(pose); } st.until = pnow() + 8000; }
   }
   function decide() {
     const S = B.S, s = S.bun.stats, h = B.time.hour(), sp = B.scene.spots(), t = pnow(), L = Lay(), f = L.floor;
-    if (S.focus) return companion();
-    if (isNight() && t > st.wakeUntil) return sleepAt(bedSpot());
-    if (s.energy < 22) st.napping = true; else if (s.energy > 62) st.napping = false;
-    if (st.napping && t > st.wakeUntil) return sleepAt(bedSpot());
-    if (s.hunger < 28 && cool('begFood', 100000)) return beg('food');
-    if (s.thirst < 28 && cool('begWater', 100000)) return beg('water');
-    if (!S.day.habitSaid && habitHour(h)) {
-      S.day.habitSaid = true;
-      return goTo(sp.desk.x, sp.desk.y, { then() { setPose('sit'); sayCat('habit', 5000); st.until = pnow() + 14000; } });
-    }
-    const rainy = B.scene.weather() === 'rain', toys = S.house.owned.filter((id) => id.indexOf('toy_') === 0), c = S.bun.counters;
-    const low = ['sad', 'hungry', 'stressed', 'needy'].indexOf(B.mood()) >= 0;
+    if (handlePriority(S, s, h, t, sp)) return;
+    const context = { sp, L, f, rainy: B.scene.weather() === 'rain', toys: S.house.owned.filter((id) => id.startsWith('toy_')), pal: B.friends?.nearest() };
+    runActivity(weightedPick(activityOptions(S, s, h, L, context.pal)), context);
+  }
+  function activityOptions(S, stats, hour, layout, pal) {
+    const counters = S.bun.counters, rainy = B.scene.weather() === 'rain';
+    const low = ['sad', 'hungry', 'stressed', 'needy'].includes(B.mood());
+    const opts = baseActivityOptions(low, rainy, counters, hour);
+    addOptionalActivities(opts, S, stats, low, layout, pal);
+    return opts;
+  }
+  function baseActivityOptions(low, rainy, counters, hour) {
     // Khi đói hay buồn, Bun ít nghịch hơn: nằm một chỗ và ngồi chờ ở cửa nhiều hơn
-    const opts = low ? [['wander', 12], ['sit', 16], ['rug', 26], ['window', 14], ['mope', 22], ['door', 10]] : [['wander', 30], ['sit', 13], ['rug', 14], ['window', rainy ? 24 : 10], ['front', c.pet >= 30 ? 20 : 10], ['door', h >= 16 && h < 19 ? 8 : 3], ['trick', 4]];
-    if (toys.length && !low) opts.push(['toy', c.play >= 10 ? 18 : 9]);
-    const pal = B.friends && B.friends.nearest();
-    if (pal) opts.push(['friend', 16]);
-    if (L.lvl >= 4 && B.scene.light().fireOn) opts.push(['fire', 16]);
-    if (s.joy < 30) opts.push(['mope', 26]);
-    let r = Math.random() * opts.reduce((a, o) => a + o[1], 0), act = 'wander';
-    for (const o of opts) { if ((r -= o[1]) <= 0) { act = o[0]; break; } }
-    const wait = (a, b) => { st.until = pnow() + U.rand(a, b); };
-    if (act === 'wander') goTo(U.rand(f.x1, f.x2), U.rand(f.y1 + 10, f.y2), { then: () => wait(1500, 4500) });
-    else if (act === 'sit') { setPose('sit'); wait(6000, 12000); }
-    else if (act === 'rug') goTo(sp.rug.x, sp.rug.y, { then() { setPose('lie'); wait(12000, 24000); } });
-    else if (act === 'window') goTo(sp.window.x, sp.window.y, { then() { setPose('back'); if (cool('winSay', 60000) && Math.random() < 0.7) sayCat(rainy ? 'rain' : 'window'); wait(12000, 22000); } });
-    else if (act === 'front') goTo(sp.front.x + U.rand(-120, 120), sp.front.y, { then() { setPose('sit'); wait(8000, 14000); } });
-    else if (act === 'door') goTo(sp.door.x, sp.door.y, { then() { setPose('sit'); if (cool('doorSay', 240000)) sayCat('door'); wait(7000, 11000); } });
-    else if (act === 'fire') goTo(sp.fire.x, sp.fire.y, { then() { setPose('lie'); wait(16000, 26000); } });
-    else if (act === 'mope') goTo(sp.door.x - 40, sp.door.y + 20, { then() { setPose('lie'); if (cool('sadSay', 180000)) sayCat('sad'); wait(12000, 18000); } });
-    else if (act === 'toy') {
-      const pos = L.toys[U.pick(toys)] || sp.front;
-      goTo(pos.x - 60, pos.y - 6, { then() { st.dir = 1; applyTransform(); jump(2); happy(1500); wait(3500, 6000); } });
-    } else if (act === 'trick') spin();
-    else if (act === 'friend') goTo(pal.x + (st.x < pal.x ? -100 : 100), pal.y + 4, { then() { st.dir = pal.x > st.x ? 1 : -1; applyTransform(); setPose(Math.random() < 0.5 ? 'sit' : 'lie'); hearts(1); happy(1600); B.friends.greeted(pal.id); if (cool('palSay', 90000)) say(`${pal.pet.name} ơi, chơi với tớ đi!`, 3600); wait(9000, 16000); } });
+    if (low) return [['wander', 12], ['sit', 16], ['rug', 26], ['window', 14], ['mope', 22], ['door', 10]];
+    const windowWeight = rainy ? 24 : 10;
+    const frontWeight = counters.pet >= 30 ? 20 : 10;
+    const doorWeight = hour >= 16 && hour < 19 ? 8 : 3;
+    return [['wander', 30], ['sit', 13], ['rug', 14], ['window', windowWeight], ['front', frontWeight], ['door', doorWeight], ['trick', 4]];
+  }
+  function addOptionalActivities(options, state, stats, low, layout, pal) {
+    const counters = state.bun.counters;
+    if (state.house.owned.some((id) => id.startsWith('toy_')) && !low) options.push(['toy', counters.play >= 10 ? 18 : 9]);
+    if (pal) options.push(['friend', 16]);
+    if (layout.lvl >= 4 && B.scene.light().fireOn) options.push(['fire', 16]);
+    if (stats.joy < 30) options.push(['mope', 26]);
+  }
+  function handlePriority(S, stats, hour, now, spots) {
+    if (S.focus) { companion(); return true; }
+    if (isNight() && now > st.wakeUntil) { sleepAt(bedSpot()); return true; }
+    if (stats.energy < 22) st.napping = true;
+    else if (stats.energy > 62) st.napping = false;
+    if (st.napping && now > st.wakeUntil) { sleepAt(bedSpot()); return true; }
+    if (stats.hunger < 28 && cool('begFood', 100000)) { beg('food'); return true; }
+    if (stats.thirst < 28 && cool('begWater', 100000)) { beg('water'); return true; }
+    if (!S.day.habitSaid && habitHour(hour)) {
+      S.day.habitSaid = true;
+      goTo(spots.desk.x, spots.desk.y, { onArrival() { setPose('sit'); sayCat('habit', 5000); st.until = pnow() + 14000; } });
+      return true;
+    }
+    return false;
+  }
+  function weightedPick(options) {
+    let value = Math.random() * options.reduce((sum, option) => sum + option[1], 0);
+    for (const option of options) { value -= option[1]; if (value <= 0) return option[0]; }
+    return 'wander';
+  }
+  function runActivity(action, d) {
+    const wait = (min, max) => { st.until = pnow() + U.rand(min, max); };
+    const pauseAt = (spot, pose, min, max, after) => goTo(spot.x, spot.y, { onArrival() { setPose(pose); if (after) { after(); } wait(min, max); } });
+    const actions = {
+      wander: () => goTo(U.rand(d.f.x1, d.f.x2), U.rand(d.f.y1 + 10, d.f.y2), { onArrival: () => wait(1500, 4500) }),
+      sit: () => { setPose('sit'); wait(6000, 12000); },
+      rug: () => pauseAt(d.sp.rug, 'lie', 12000, 24000),
+      window: () => pauseAt(d.sp.window, 'back', 12000, 22000, () => { if (cool('winSay', 60000) && Math.random() < 0.7) sayCat(d.rainy ? 'rain' : 'window'); }),
+      front: () => pauseAt({ x: d.sp.front.x + U.rand(-120, 120), y: d.sp.front.y }, 'sit', 8000, 14000),
+      door: () => pauseAt(d.sp.door, 'sit', 7000, 11000, () => { if (cool('doorSay', 240000)) sayCat('door'); }),
+      fire: () => pauseAt(d.sp.fire, 'lie', 16000, 26000),
+      mope: () => pauseAt({ x: d.sp.door.x - 40, y: d.sp.door.y + 20 }, 'lie', 12000, 18000, () => { if (cool('sadSay', 180000)) sayCat('sad'); }),
+      toy: () => playWithToy(d, wait),
+      trick: () => spin(),
+      friend: () => greetFriend(d, wait),
+    };
+    if (actions[action]) { actions[action](); }
+  }
+  function playWithToy(d, wait) {
+    const pos = d.L.toys[U.pick(d.toys)] || d.sp.front;
+    goTo(pos.x - 60, pos.y - 6, { onArrival() { st.dir = 1; applyTransform(); jump(2); happy(1500); wait(3500, 6000); } });
+  }
+  function greetFriend(d, wait) {
+    const pal = d.pal;
+    goTo(pal.x + (st.x < pal.x ? -100 : 100), pal.y + 4, { onArrival() {
+      st.dir = pal.x > st.x ? 1 : -1; applyTransform(); setPose(Math.random() < 0.5 ? 'sit' : 'lie'); hearts(1); happy(1600); B.friends.greeted(pal.id);
+      if (cool('palSay', 90000)) say(`${pal.pet.name} ơi, chơi với tớ đi!`, 3600);
+      wait(9000, 16000);
+    } });
   }
   // Một người bạn vừa chạy tới chào
   function friendHello(pet) {
@@ -219,25 +278,25 @@
     if (!el) return;
     const tok = script(), d = B.scene.spots().door;
     st.wakeUntil = pnow() + 30000;
-    goTo(d.x, d.y, { run: true, then() {
+    goTo(d.x, d.y, { run: true, onArrival() {
       el.style.visibility = 'hidden'; if (bubble) bubble.classList.remove('on');
       later(tok, 5200, () => { el.style.visibility = ''; setPose('stand'); jump(2); happy(2800); hearts(3); say('Đi dạo vui quá! Tớ ngửi được bao nhiêu là mùi.', 4500); later(tok, 2800, () => free(tok, 2000)); });
     } });
   }
   function beg(kind) {
     const sp = B.scene.spots()[kind];
-    goTo(sp.x, sp.y, { then() { st.dir = -1; applyTransform(); setPose('sit'); sayCat(kind === 'food' ? 'hungry' : 'thirsty', 5000); st.until = pnow() + 9000; } });
+    goTo(sp.x, sp.y, { onArrival() { st.dir = -1; applyTransform(); setPose('sit'); sayCat(kind === 'food' ? 'hungry' : 'thirsty', 5000); st.until = pnow() + 9000; } });
   }
   function spin() {
     const tok = script();
     setPose('stand');
     let n = 0;
-    const turn = () => { if (tok !== st.seq) return; st.dir = -st.dir; applyTransform(); if (++n < 6) setTimeout(turn, 140); else { jump(1); happy(1200); later(tok, 900, () => free(tok, 1500)); } };
+    const turn = () => { if (tok !== st.seq) { return; } st.dir = -st.dir; applyTransform(); if (++n < 6) { setTimeout(turn, 140); } else { jump(1); happy(1200); later(tok, 900, () => free(tok, 1500)); } };
     turn();
   }
   function zoomies(tok, laps, done) {
     const f = Lay().floor;
-    const lap = (i) => { if (tok !== st.seq) return; if (i >= laps) return done(); goTo(i % 2 ? f.x1 + 60 : f.x2 - 60, U.rand(f.y1 + 30, f.y2 - 10), { run: true, then: () => lap(i + 1) }); };
+    const lap = (i) => { if (tok !== st.seq) { return; } if (i >= laps) { return done(); } goTo(i % 2 ? f.x1 + 60 : f.x2 - 60, U.rand(f.y1 + 30, f.y2 - 10), { run: true, onArrival: () => lap(i + 1) }); };
     lap(0);
   }
 
@@ -245,7 +304,10 @@
   function pet() {
     if (!el || B.S.bun.away) return;
     B.careActions.pet();
-    snd(st.pose === 'sleep' ? 'sleep' : B.mood() === 'happy' || B.mood() === 'ok' ? 'happy' : 'whine');
+    let sound = 'whine';
+    if (st.pose === 'sleep') sound = 'sleep';
+    else if (B.mood() === 'happy' || B.mood() === 'ok') sound = 'happy';
+    snd(sound);
     if (st.pose === 'sleep') {
       const tok = script();
       setPose('lie'); st.eyes = 'closed'; st.eyesUntil = pnow() + 1200; applyFace();
@@ -274,7 +336,7 @@
     }
     const sp = B.scene.spots().front;
     st.wakeUntil = pnow() + 12000;
-    goTo(sp.x, sp.y, { run: true, then() { setPose('sit'); happy(2600); sayCat('call'); later(tok, 4500, () => free(tok, 2500)); } });
+    goTo(sp.x, sp.y, { run: true, onArrival() { setPose('sit'); happy(2600); sayCat('call'); later(tok, 4500, () => free(tok, 2500)); } });
   }
   function feedAnim(kind) {
     if (!el) return;
@@ -282,7 +344,7 @@
     st.wakeUntil = pnow() + 15000;
     goTo(sp.x, sp.y, {
       run: true,
-      then() {
+      onArrival() {
         st.dir = -1; applyTransform(); setPose('eat');
         snd(kind === 'water' ? 'drink' : 'eat');
         later(tok, 3200, () => {
@@ -301,7 +363,7 @@
     snd('bark'); setTimeout(() => snd('bounce'), 700);
     const finish = () => { setPose('stand'); jump(2); happy(2200); hearts(2); sayCat('played'); later(tok, 2400, () => free(tok, 1500)); };
     const ball = document.querySelector('#sorted .toy[data-toy="toy_ball"]');
-    if (!ball || reduce()) return zoomies(tok, 3, () => goTo(sp.x, sp.y, { run: true, then: finish }));
+    if (!ball || reduce()) return zoomies(tok, 3, () => goTo(sp.x, sp.y, { run: true, onArrival: finish }));
     // Ném bóng theo đường vòng cung rồi để Bun nhặt về
     const from = { x: sp.x, y: 800 }, to = { x: U.rand(f.x1 + 80, f.x2 - 80), y: U.rand(f.y1 + 20, f.y2 - 40) }, t0 = pnow();
     ball.style.display = '';
@@ -313,12 +375,12 @@
       B.scene.moveToy('toy_ball', to.x, to.y);
       goTo(to.x - 40, to.y - 4, {
         run: true,
-        then() {
+        onArrival() {
           ball.style.display = 'none';
           el.querySelector('.carry').innerHTML = `<g transform="translate(0,36)">${A.toy('toy_ball')}</g>`;
           goTo(sp.x, sp.y, {
             run: true,
-            then() {
+            onArrival() {
               el.querySelector('.carry').innerHTML = '';
               ball.style.display = '';
               B.scene.moveToy('toy_ball', sp.x + st.dir * 70, sp.y + 16);
@@ -342,7 +404,10 @@
     if (st.pose === 'back' || st.pose === 'eat') setPose('sit');
     happy(2800); jump(2); sparkles(); hearts(2);
     snd('happy');
-    say(U.pick(info.allDone ? B.LINES.allDone : info.task && info.task.priority === 'ui' ? B.LINES.taskBig : B.LINES.taskDone), 4200);
+    let lines = B.LINES.taskDone;
+    if (info.allDone) lines = B.LINES.allDone;
+    else if (info.task?.priority === 'ui') lines = B.LINES.taskBig;
+    say(U.pick(lines), 4200);
     if (info.allDone && !B.S.focus) later(tok, 1100, () => zoomies(tok, 3, () => { setPose('sit'); happy(2000); free(tok, 3000); }));
     else later(tok, 2600, () => free(tok, B.S.focus ? 300 : 1500));
   }
@@ -362,10 +427,14 @@
     const tok = script();
     const run = () => goTo(sp.front.x, sp.front.y, {
       run: true,
-      then() {
+      onArrival() {
         setPose('stand'); jump(2); happy(3200); hearts(far ? 4 : 2);
         snd('bark'); setTimeout(() => snd('happy'), 450);
-        sayCat(awayMs > 48 * HOUR ? 'welcomeVeryLong' : awayMs > 12 * HOUR ? 'welcomeLong' : far ? 'welcomeMid' : 'welcomeShort', 5000);
+        let greeting = 'welcomeShort';
+        if (far) greeting = 'welcomeMid';
+        if (awayMs > 12 * HOUR) greeting = 'welcomeLong';
+        if (awayMs > 48 * HOUR) greeting = 'welcomeVeryLong';
+        sayCat(greeting, 5000);
         later(tok, 3200, () => { setPose('sit'); free(tok, 4000); });
       },
     });
@@ -400,31 +469,42 @@
   function gift() {
     if (!el || st.pose === 'sleep') return false;
     const tok = script(), sp = B.scene.spots().front;
-    goTo(sp.x, sp.y, { run: true, then() { setPose('sit'); happy(2600); snd('happy'); sparkles(); sayCat('gift', 4500); later(tok, 3600, () => free(tok, 2500)); } });
+    goTo(sp.x, sp.y, { run: true, onArrival() { setPose('sit'); happy(2600); snd('happy'); sparkles(); sayCat('gift', 4500); later(tok, 3600, () => free(tok, 2500)); } });
     return true;
   }
   function cheer(cat, spot) {
     if (!el || st.pose === 'sleep' || B.S.bun.away) return;
     const tok = script(), sp = spot || B.scene.spots().front;
-    goTo(sp.x, sp.y, { run: true, then() { setPose('stand'); jump(2); happy(2600); hearts(2); sayCat(cat, 4200); later(tok, 2800, () => free(tok, 2000)); } });
+    goTo(sp.x, sp.y, { run: true, onArrival() { setPose('stand'); jump(2); happy(2600); hearts(2); sayCat(cat, 4200); later(tok, 2800, () => free(tok, 2000)); } });
   }
   function nudge() { if (!st.busy) { st.until = 0; } }
 
   /* ---------- Khởi động ---------- */
   function onSceneClick(e) {
-    if (!el || (B.room && B.room.state.on)) return; // đang sắp xếp phòng thì bấm không làm Bun đi lại
-    const fr = e.target.closest && e.target.closest('.friend');
-    if (fr && B.friends) { B.friends.pet(fr.dataset.id); return B.pets.openMenu(fr.dataset.id); }
-    if (e.target.closest && e.target.closest('#bun')) return pet();
+    if (!el || (B.room?.state.on)) return; // đang sắp xếp phòng thì bấm không làm Bun đi lại
+    const fr = e.target.closest?.('.friend');
+    if (fr && B.friends) return openFriend(fr.dataset.id);
+    if (e.target.closest?.('#bun')) return pet();
     const p = B.scene.fromScreen(e.clientX, e.clientY), L = Lay(), w = L.win, d = L.door;
     if (p.x > w.x1 - 30 && p.x < w.x2 + 30 && p.y > w.top - 30 && p.y < w.bot + 30) {
-      B.emit('windowTap');
-      if (!st.busy && st.pose !== 'sleep') { const s = B.scene.spots().window; goTo(s.x, s.y, { then() { setPose('back'); st.until = pnow() + 12000; } }); }
+      tapWindow();
     } else if (p.x > d.x && p.x < d.x + d.w && p.y > d.top && p.y < 545) {
-      if (!st.busy && st.pose !== 'sleep') { const s = B.scene.spots().door; goTo(s.x, s.y, { then() { setPose('sit'); if (cool('doorSay', 60000)) sayCat('door'); st.until = pnow() + 8000; } }); }
+      tapDoor();
     } else if (p.y >= 560 && !st.busy && st.pose !== 'sleep') {
-      goTo(p.x, Math.max(p.y, L.floor.y1), { then() { st.until = pnow() + 2600; } });
+      goTo(p.x, Math.max(p.y, L.floor.y1), { onArrival() { st.until = pnow() + 2600; } });
     }
+  }
+  function openFriend(id) { B.friends.pet(id); B.pets.openMenu(id); }
+  function tapWindow() {
+    B.emit('windowTap');
+    if (st.busy || st.pose === 'sleep') return;
+    const spot = B.scene.spots().window;
+    goTo(spot.x, spot.y, { onArrival() { setPose('back'); st.until = pnow() + 12000; } });
+  }
+  function tapDoor() {
+    if (st.busy || st.pose === 'sleep') return;
+    const spot = B.scene.spots().door;
+    goTo(spot.x, spot.y, { onArrival() { setPose('sit'); if (cool('doorSay', 60000)) { sayCat('door'); } st.until = pnow() + 8000; } });
   }
   function init() {
     bubble = document.getElementById('bubble');
@@ -434,7 +514,7 @@
     document.getElementById('svgActors').addEventListener('click', onSceneClick);
     setInterval(() => {
       if (!el || st.pose === 'sleep' || reduce()) return;
-      if (Math.random() < 0.75) { el.classList.add('blink'); setTimeout(() => el && el.classList.remove('blink'), 150); }
+    if (Math.random() < 0.75) { el.classList.add('blink'); setTimeout(() => el?.classList.remove('blink'), 150); }
       if (Math.random() < 0.22) { const ear = el.querySelector(Math.random() < 0.5 ? '.ear-l' : '.ear-r'); ear.classList.add('twitch'); setTimeout(() => ear.classList.remove('twitch'), 420); }
     }, 3300);
     if (!started) { started = true; last = pnow(); requestAnimationFrame(frame); }
