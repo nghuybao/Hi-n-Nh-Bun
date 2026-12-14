@@ -206,7 +206,8 @@
     has: (kind) => B.S.pets.some((p) => p.kind === kind),
     adopt(kind) {
       const S = B.S, def = B.friendDef(kind);
-      if (!def || B.pets.has(kind)) return { ok: false };
+      // Chỉ nhận các bạn đang bán trong tiệm (không trùng loài với Bun)
+      if (!def || B.pets.has(kind) || (B.FRIENDS && !B.FRIENDS.some((f) => f.kind === kind))) return { ok: false };
       if (!B.spend(def.price)) return { ok: false, need: def.price - S.coins };
       const pet = { id: U.uid(), kind, name: def.name, adoptedAt: B.now(), bond: 0 };
       S.pets.push(pet);

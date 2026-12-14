@@ -72,7 +72,7 @@
     return actual == null ? { actual, time: null } : { actual, time: B.tasks.setActual(t, actual, source, bonuses) };
   }
   function rememberCompletion(t, hour, totals) {
-    B.mem.add({ key: 'first_task', icon: 'check', title: 'Việc đầu tiên hoàn thành', text: `"${t.title}". Bun vẫy đuôi suốt một lúc lâu.` });
+    B.mem.add({ key: 'first_task', icon: 'check', title: 'Việc đầu tiên hoàn thành', text: `"${t.title}". Bun ${B.species ? B.species().cheer : 'vẫy đuôi suốt một lúc lâu'}.` });
     if (totals.tasksDone === 100) B.mem.add({ key: 'tasks_100', icon: 'star', title: 'Việc thứ một trăm', text: 'Một trăm lần bạn giữ lời với chính mình.' });
     if (hour >= 23 || hour < 4) B.mem.add({ key: 'late_night', icon: 'moon', title: 'Thức khuya cùng nhau', text: 'Đã khuya mà bạn vẫn làm xong việc. Bun hé mắt nhìn rồi ngủ tiếp bên cạnh.' });
   }
@@ -348,7 +348,7 @@
       B.earn(5, `ritual:${S.day.date}:evening`); B.care();
       let txt = `Bạn làm xong ${s.done}/${s.total} việc. Bun nói như vậy là đã cố gắng rồi.`;
       if (!s.total) txt = 'Một ngày thong thả. Bun nằm bên cửa sổ gần hết buổi chiều.';
-      else if (s.rate >= 1) txt = `Bạn làm xong cả ${s.total} việc. Bun đi ngủ với cái đuôi vẫn còn vẫy.`;
+      else if (s.rate >= 1) txt = `Bạn làm xong cả ${s.total} việc. Bun ${B.species ? B.species().sleepy : 'đi ngủ với cái đuôi vẫn còn vẫy'}.`;
       B.mem.add({ icon: 'moon', title: `Nhật ký ${U.fmtDate(s.date, true)}`, text: txt });
       B.store.save(); B.emit('change');
       return true;

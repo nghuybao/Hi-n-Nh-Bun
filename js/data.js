@@ -40,7 +40,7 @@
     { id: 'fresh', kind: 'food', name: 'Cơm gà rau củ', price: 36, hunger: 60, joy: 6, q: 1.25, desc: 'Bữa tươi, tốt nhất cho tăng trưởng' },
     { id: 'treat', kind: 'food', name: 'Bánh thưởng', price: 15, hunger: 10, joy: 18, q: 0.5, treat: true, desc: 'Ăn vặt cho vui, quá 3 cái mỗi ngày dễ thừa cân' },
     { id: 'water', kind: 'drink', name: 'Nước lọc', price: 4, thirst: 50, joy: 0, desc: 'Giải khát tốt nhất mỗi ngày' },
-    { id: 'milk', kind: 'drink', name: 'Sữa cho cún', price: 14, thirst: 40, hunger: 8, joy: 6, desc: 'Sữa không lactose, thỉnh thoảng mới uống' },
+    { id: 'milk', kind: 'drink', name: 'Sữa cho thú cưng', price: 14, thirst: 40, hunger: 8, joy: 6, desc: 'Sữa không lactose, thỉnh thoảng mới uống' },
     { id: 'broth', kind: 'drink', name: 'Nước hầm xương', price: 18, thirst: 45, hunger: 12, joy: 5, desc: 'Ấm bụng ngày mưa' },
   ];
   B.food = (id) => B.FOODS.find((f) => f.id === id);
@@ -95,15 +95,42 @@
       steps: [['Xác định kết quả cần có', 0.15, 'Một câu mô tả kết quả'], ['Làm phần chính', 0.65, 'Phần chính đã xong'], ['Kiểm tra và hoàn thiện', 0.2, 'Đã rà soát lại']] },
   ];
 
+  /* ---------- Loài của Bun (chọn khi bắt đầu và mỗi khi đón đời mới) ---------- */
+  B.SPECIES = {
+    dog: { id: 'dog', label: 'Cún', noun: 'chú cún', sound: 'Gâu', sfx: 'bark', desc: 'Hiếu động, mê đi dạo và chạy theo quả bóng.',
+      cheer: 'vẫy đuôi suốt một lúc lâu', sleepy: 'đi ngủ với cái đuôi vẫn còn vẫy',
+      vaccines: ['Vắc-xin lõi C3 (care, viêm gan, parvo)', 'Ho cũi chó (parainfluenza, Bordetella)', 'Xoắn khuẩn (leptospirosis)', 'Tẩy giun', 'Phòng ve, bọ chét', 'Phòng giun tim'] },
+    cat: { id: 'cat', label: 'Mèo', noun: 'chú mèo', sound: 'Meo', sfx: 'cat', desc: 'Thích nằm sưởi nắng bên cửa sổ, hay dụi đầu vào tay bạn.',
+      cheer: 'kêu rừ rừ suốt một lúc lâu', sleepy: 'cuộn tròn đi ngủ, vẫn còn kêu rừ rừ khe khẽ',
+      vaccines: ['Vắc-xin lõi F3 (giảm bạch cầu, herpes, calici)', 'Bạch cầu mèo FeLV (nếu hay ra ngoài)', 'Dại', 'Tẩy giun', 'Phòng ve, bọ chét'] },
+    rabbit: { id: 'rabbit', label: 'Thỏ', noun: 'chú thỏ', sound: 'Khịt khịt', sfx: 'rabbit', desc: 'Nhanh nhẹn, hay nhảy quanh tấm thảm và mê gặm rau.',
+      cheer: 'nhảy cẫng lên mấy vòng liền', sleepy: 'nằm duỗi dài đi ngủ, đôi tai vẫn còn khẽ động đậy',
+      vaccines: ['Bệnh xuất huyết thỏ (RHDV1, RHDV2)', 'Myxomatosis (nơi có lưu hành)', 'Tẩy giun', 'Kiểm tra răng'] },
+    hedgehog: { id: 'hedgehog', label: 'Nhím', noun: 'bạn nhím', sound: 'Phì phì', sfx: 'hedgehog', desc: 'Chậm rãi, hơi nhút nhát, nhưng rất thích được ở gần bạn.',
+      cheer: 'khụt khịt vui suốt một lúc lâu', sleepy: 'cuộn tròn thành một quả bóng gai nhỏ rồi ngủ ngon lành',
+      vaccines: ['Khám tổng quát (nhím không cần tiêm vắc-xin)', 'Tẩy giun', 'Kiểm tra ve tai và nấm da', 'Cắt móng'] },
+  };
+  B.SPECIES_ORDER = ['dog', 'cat', 'rabbit', 'hedgehog'];
+  // Loài của Bun hiện tại (hoặc loài được hỏi); dữ liệu cũ chưa có loài là cún
+  B.species = (id) => B.SPECIES[id || B.S?.bun?.species] || B.SPECIES.dog;
+  // Thay tiếng kêu "Gâu" trong lời thoại bằng tiếng kêu của loài hiện tại
+  B.voice = (text) => String(text).replace(/Gâu/g, B.species().sound);
+
   /* ---------- Bạn của Bun ---------- */
-  B.FRIENDS = [
+  const ALL_FRIENDS = [
     { kind: 'cat', name: 'Mướp', price: 420, trait: 'Kiêu kỳ', desc: 'Một cô mèo mướp thích nằm trên bệ cửa sổ và giả vờ không quan tâm đến Bun.', sound: 'Meo~' },
     { kind: 'rabbit', name: 'Bông', price: 340, trait: 'Nhút nhát', desc: 'Chú thỏ trắng hay nhảy quanh tấm thảm, thấy Bun chạy là chạy theo.', sound: 'Khịt khịt' },
     { kind: 'hedgehog', name: 'Hạt Dẻ', price: 280, trait: 'Chậm rãi', desc: 'Bạn nhím nhỏ đi rất chậm, thích cuộn tròn ngủ cạnh giường của Bun.', sound: 'Phì phì' },
+    { kind: 'dog', name: 'Mực', price: 380, trait: 'Hiếu động', desc: 'Chú cún đen láy thích chạy theo bóng và nằm gác cằm cạnh Bun.', sound: 'Gâu gâu' },
   ];
-  B.friendDef = (kind) => B.FRIENDS.find((f) => f.kind === kind);
+  // Cửa tiệm luôn có ba bạn khác loài với Bun: nếu Bun là mèo, thỏ hay nhím thì bạn cùng loài được thay bằng một bạn cún
+  Object.defineProperty(B, 'FRIENDS', {
+    configurable: true, enumerable: true,
+    get() { const me = B.species().id; return ALL_FRIENDS.filter((f) => (me === 'dog' ? f.kind !== 'dog' : f.kind !== me)); },
+  });
+  B.friendDef = (kind) => ALL_FRIENDS.find((f) => f.kind === kind);
 
-  B.VACCINE_NAMES = ['Vắc-xin lõi C3 (care, viêm gan, parvo)', 'Ho cũi chó (parainfluenza, Bordetella)', 'Xoắn khuẩn (leptospirosis)', 'Tẩy giun', 'Phòng ve, bọ chét', 'Phòng giun tim'];
+  Object.defineProperty(B, 'VACCINE_NAMES', { configurable: true, enumerable: true, get() { return B.species().vaccines; } });
   B.HEALTH_KINDS = { vaccine: { label: 'Tiêm phòng', cost: 60, icon: 'shield' }, vet: { label: 'Khám thú y', cost: 45, icon: 'steth' }, check: { label: 'Kiểm tra định kỳ', cost: 30, icon: 'heart' }, groom: { label: 'Tắm, chải lông', cost: 25, icon: 'drop' } };
 
   B.HOUSE = [

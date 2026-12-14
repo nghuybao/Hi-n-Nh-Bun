@@ -82,6 +82,7 @@
   const SOUNDS = {
     // Tiếng của Bun và các bạn
     bark: { ch: 'animals', gap: 1200, fn(t, o) { const p = vary(1); [0, 0.2].slice(0, Math.random() < 0.5 ? 1 : 2).forEach((dt) => { tone(t + dt, 0.13, 'sawtooth', 420 * p, 230 * p, 0.32, o, [900, 2.2], 0.008); noise(t + dt, 0.07, 'bandpass', 1300, 1.4, 0.16, o); }); } },
+    dog: { ch: 'animals', gap: 1400, fn(t, o) { SOUNDS.bark.fn(t, o); } },
     whine: { ch: 'animals', gap: 6000, fn(t, o) { tone(t, 0.55, 'sine', 950, 1250, 0.09, o, null, 0.06); tone(t + 0.5, 0.35, 'sine', 1250, 980, 0.07, o); } },
     happy: { ch: 'animals', gap: 1500, fn(t, o) { tone(t, 0.08, 'triangle', vary(700), 1050, 0.14, o); tone(t + 0.11, 0.09, 'triangle', vary(820), 1180, 0.12, o); } },
     pant: { ch: 'animals', gap: 4000, fn(t, o) { for (let i = 0; i < 5; i++) noise(t + i * 0.17, 0.07, 'bandpass', 1700, 1.2, 0.07, o, 0.02); } },

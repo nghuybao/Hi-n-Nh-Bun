@@ -12,7 +12,9 @@
   const isNight = () => { const h = B.time.hour(); return h >= 22.5 || h < 6 || (B.S.day.eveningDone && h >= 19); };
   // Tốc độ đi theo tâm trạng: đói, buồn, căng thẳng thì chậm hẳn lại
   // Tiếng động gắn đúng với hành động của Bun (kênh tiếng thú cưng hoặc tiếng tương tác)
-  const snd = (n) => { if (B.audio) B.audio.play(n); };
+  // Tiếng kêu 'bark' đổi theo loài của Bun (mèo kêu meo, thỏ khịt mũi, nhím phì phì)
+  const voiceSfx = (n) => (n === 'bark' && B.species ? B.species().sfx : n);
+  const snd = (n) => { if (B.audio) B.audio.play(voiceSfx(n)); };
   const moodSpeed = () => {
     const speeds = { needy: 0.5, hungry: 0.62, stressed: 0.62, sad: 0.72 };
     return speeds[B.mood()] || 1;
@@ -40,7 +42,8 @@
   function applyTransform() {
     if (!el) return;
     // Bun lớn dần theo cân nặng, tròn hoặc gầy theo thể trạng
-    const sh = B.nutri ? B.nutri.shape() : { size: 1, wide: 1 }, sc = scaleAt(st.y) * sh.size;
+    // Mỗi loài một cỡ người: thỏ và nhím nhỏ hơn cún
+    const sh = B.nutri ? B.nutri.shape() : { size: 1, wide: 1 }, kind = B.S.bun.species, sc = scaleAt(st.y) * sh.size * ((kind && B.CREATURES?.[kind]?.scale) || 1);
     el.setAttribute('transform', `translate(${st.x.toFixed(1)},${st.y.toFixed(1)}) scale(${(sc * sh.wide).toFixed(3)},${sc.toFixed(3)})`);
     flipEl.style.transform = `scaleX(${st.dir})`;
     const z = fxG.firstElementChild;
@@ -168,7 +171,7 @@
   }
   function say(text, ms) {
     if (!bubble || !el || B.S.bun.away) return;
-    bubble.textContent = text;
+    bubble.textContent = B.voice ? B.voice(text) : text;
     bubble.classList.add('on');
     st.bubbleUntil = pnow() + (ms || 3800);
     placeBubble();

@@ -87,7 +87,7 @@
     return { date, rewardCount: 0, coinsEarned: 0, bonus: { am: false, pm: false, all: false, streak: false }, morningDone: false, eveningDone: false, focusMin: 0, focusCoins: 0, petCount: 0, bondCare: 0, freeMeal: false, freeWater: false, habitSaid: false, noonDone: false, treats: 0, onTime: 0, walks: 0, friendBond: 0 };
   }
   function newBun(gen, now) {
-    return { gen, name: 'Bun', bornAt: now, stats: { hunger: 78, thirst: 80, joy: 76, energy: 88 }, bondXp: 0, counters: { pet: 0, play: 0, feed: 0, water: 0, treat: 0, tasks: 0, focusMin: 0 }, outfit: { head: null, face: null, neck: null, body: null }, asleep: false, nap: false, away: null,
+    return { gen, name: 'Bun', species: 'dog', bornAt: now, stats: { hunger: 78, thirst: 80, joy: 76, energy: 88 }, bondXp: 0, counters: { pet: 0, play: 0, feed: 0, water: 0, treat: 0, tasks: 0, focusMin: 0 }, outfit: { head: null, face: null, neck: null, body: null }, asleep: false, nap: false, away: null,
       weight: 1, frame: 1, bcs: 4.5, diet: 1, wlog: [] };
   }
   function defaults() {
@@ -553,19 +553,21 @@
       return true;
     },
     // Khép lại thế hệ hiện tại và đón Bun thế hệ kế tiếp
-    next() {
+    // species: loài người dùng chọn cho đời mới (bỏ trống thì giữ loài cũ)
+    next(species, name) {
       const S = B.S, old = S.bun, now = B.now();
       const mems = S.memories.filter((m) => m.gen === old.gen);
       S.generations.push({
-        gen: old.gen, name: old.name, bornAt: old.bornAt, endedAt: (old.away?.at) || now, days: B.gen.daysTogether(),
+        gen: old.gen, name: old.name, species: old.species || 'dog', bornAt: old.bornAt, endedAt: (old.away?.at) || now, days: B.gen.daysTogether(),
         tasks: old.counters.tasks, focusMin: old.counters.focusMin, bond: B.bond(old.bondXp).name, traits: B.traits().map((t) => t.name),
         outfit: { ...old.outfit }, weight: old.weight, highlights: mems.slice(-60).filter((m) => !m.title.startsWith('Nhật ký')).slice(-6).map((m) => m.title),
       });
       const fresh = defaults().bun;
-      fresh.gen = old.gen + 1; fresh.bornAt = now; fresh.name = old.name;
+      fresh.gen = old.gen + 1; fresh.bornAt = now; fresh.name = (typeof name === 'string' && name.trim()) ? name.trim().slice(0, 20) : old.name;
+      fresh.species = B.SPECIES?.[species] ? species : (old.species || 'dog');
       S.bun = fresh;
       S.lastCareAt = now; S.lastTick = now;
-      B.mem.add({ key: 'gen_start', icon: 'paw', title: `Bun đời thứ ${fresh.gen} về nhà`, text: 'Căn nhà vẫn vậy, chiếc giường vẫn ở chỗ cũ. Một hành trình mới bắt đầu.' });
+      B.mem.add({ key: 'gen_start', icon: 'paw', title: `${fresh.name} đời thứ ${fresh.gen} về nhà`, text: 'Căn nhà vẫn vậy, chiếc giường vẫn ở chỗ cũ. Một hành trình mới bắt đầu.' });
       B.store.saveNow(); B.emit('change');
       return fresh;
     },

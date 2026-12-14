@@ -278,7 +278,7 @@
     if (bun && !reduce()) { bun.classList.remove('jump'); void bun.getBoundingClientRect(); bun.style.setProperty('--jumps', 3); bun.classList.add('jump'); }
     snd('squeak');
   }
-  function snd(name) { if (B.audio) B.audio.play(name, { src: 'walk' }); }
+  function snd(name) { if (B.audio) B.audio.play(name === 'bark' && B.species ? B.species().sfx : name, { src: 'walk' }); }
   function frame(t) {
     if (!st.on) return;
     const dt = Math.min(0.1, (t - st.last) / 1000);
