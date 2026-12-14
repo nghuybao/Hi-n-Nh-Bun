@@ -1,4 +1,4 @@
-/* Hiên Nhà Bun — vào nhà: khách, Google, Email (mã OTP); chuyển dữ liệu khách lên tài khoản; hộp tài khoản.
+/* Hiên Nhà Bun — vào nhà: khách, hoặc tài khoản email + mật khẩu tự đặt (quên thì đặt lại bằng mã gửi qua email);
    Chế độ khách giữ nguyên cách lưu cũ (localStorage + IndexedDB trên máy), không cần mạng hay đăng ký. */
 (function () {
   'use strict';
@@ -6,7 +6,6 @@
   const MODE = 'hien-nha-bun:mode', MIGR = 'hien-nha-bun:migration', DONE = 'hien-nha-bun:migrated', NUDGE = 'hien-nha-bun:nudged';
   const RESEND = 60; // giây chờ trước khi gửi lại mã (khớp giới hạn mặc định của Supabase)
   const acc = { mode: 'guest', uid: null, email: null, user: null, cloudOn: false, offline: false, deferred: [] };
-  const GOOGLE = '<svg class="ic g-logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/></svg>';
 
   const read = (k, d) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : d; } catch (e) { return d; } };
   const write = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* bỏ qua */ } };
@@ -92,95 +91,174 @@
     });
   }
 
-  /* ---------- Biểu mẫu đăng nhập (dùng chung cho cổng và hộp thoại trong nhà) ---------- */
+  /* ---------- Biểu mẫu đăng nhập (dùng chung cho cổng và hộp thoại trong nhà) ----------
+     Chỉ một cách: email + mật khẩu do người dùng tự đặt. Quên mật khẩu thì nhận mã 6 số qua email và đặt lại ngay trong ứng dụng. */
+  const PW_MIN = 8;
+  function pwProblem(pw, pw2) {
+    if (pw.length < PW_MIN) return `Mật khẩu cần ít nhất ${PW_MIN} ký tự.`;
+    if (!/[A-Za-zÀ-ỹ]/.test(pw) || !/\d/.test(pw)) return 'Mật khẩu nên có cả chữ và số.';
+    if (pw2 != null && pw !== pw2) return 'Hai lần nhập mật khẩu chưa giống nhau.';
+    return '';
+  }
+  const pwField = (id, label, ac, focus) => `<label class="sr" for="${id}">${label}</label><div class="pw-wrap"><input id="${id}" type="password" autocomplete="${ac}" placeholder="${label}" required ${focus ? 'data-autofocus' : ''}><button type="button" class="pw-eye" data-a="eye" aria-label="Hiện mật khẩu" aria-pressed="false">${ic('eye')}</button></div>`;
+  const emailField = (v, focus) => `<label class="sr" for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="email" inputmode="email" placeholder="Email của bạn" value="${esc(v)}" required ${focus ? 'data-autofocus' : ''}>`;
+  const codeField = () => `<label class="sr" for="authCode">Mã 6 chữ số</label><input id="authCode" class="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="······">`;
+
   function authFlow(root, opts) {
-    const f = { screen: opts.screen || 'choose', email: '', err: '', busy: false, timer: null };
-    const left = () => { const t = Number(sessionStorage.getItem('hien-nha-bun:otp-at:' + f.email) || 0); return Math.max(0, RESEND - Math.floor((Date.now() - t) / 1000)); };
+    const f = { screen: opts.screen || 'choose', email: '', err: '', ok: '', busy: false, timer: null, verified: false };
+    const cdKey = () => 'hien-nha-bun:otp-at:' + f.screen + ':' + f.email;
+    const left = () => { const t = Number(sessionStorage.getItem(cdKey()) || 0); return Math.max(0, RESEND - Math.floor((Date.now() - t) / 1000)); };
+    const go = (screen) => { f.screen = screen; f.err = ''; f.ok = ''; f.verified = false; draw(); };
+    const back = '<button class="btn ghost sm" data-a="back">Quay lại</button>';
+    function resendBtn() { const l = left(); return `<button class="btn ghost sm" data-a="resend" ${l ? 'disabled' : ''}>${l ? `Gửi lại mã (${l} giây)` : 'Gửi lại mã'}</button>`; }
     function draw() {
       clearInterval(f.timer);
-      const err = f.err ? `<p class="auth-err" role="alert">${esc(f.err)}</p>` : '<p class="auth-err" role="alert"></p>';
-      if (f.screen === 'choose') {
+      const err = `<p class="auth-err" role="alert">${esc(f.err)}</p>${f.ok ? `<p class="auth-ok" role="status">${esc(f.ok)}</p>` : ''}`;
+      const s = f.screen, busy = f.busy ? 'disabled' : '';
+      if (s === 'choose') {
         root.innerHTML = `${opts.head || ''}
           <div class="gate-actions">
             ${opts.guest ? `<button class="btn primary big" data-a="guest" data-autofocus>${ic('home')}Vào nhà với tư cách khách</button>
             <p class="gate-note">Không cần đăng ký. Mọi thứ được lưu ngay trên thiết bị này.</p>` : ''}
-            ${acc.cloudOn ? `${opts.guest ? '<div class="gate-or"><span>hoặc mang Bun theo trên mọi thiết bị</span></div>' : ''}
-            <button class="btn soft big g-btn" data-a="google" ${opts.guest ? '' : 'data-autofocus'}>${GOOGLE}Tiếp tục với Google</button>
-            <button class="btn soft big" data-a="email">${ic('mail')}Tiếp tục với Email</button>`
+            ${acc.cloudOn ? `${opts.guest ? '<div class="gate-or"><span>hoặc dùng tài khoản để mang Bun theo trên mọi thiết bị</span></div>' : ''}
+            <button class="btn ${opts.guest ? 'soft' : 'primary'} big" data-a="login" ${opts.guest ? '' : 'data-autofocus'}>${ic('logout')}Đăng nhập</button>
+            <button class="btn soft big" data-a="signup">${ic('plus')}Tạo tài khoản mới</button>`
             : `<p class="gate-note">Đăng nhập chưa được bật trên bản này${location.protocol === 'file:' ? ' (đang mở thẳng từ tệp)' : ''}. Bạn vẫn dùng đầy đủ mọi tính năng ở chế độ khách.</p>`}
           </div>${err}${opts.foot || ''}`;
-      } else if (f.screen === 'email') {
-        root.innerHTML = `<h2 class="gate-h">Tiếp tục với Email</h2><p class="gate-lead">Chúng mình sẽ gửi một mã gồm 6 chữ số. Không cần mật khẩu.</p>
-          <form class="auth-form" data-f="email" novalidate><label class="sr" for="authEmail">Email</label>
-            <input id="authEmail" type="email" autocomplete="email" inputmode="email" placeholder="Nhập địa chỉ email của bạn" value="${esc(f.email)}" required data-autofocus>
-            <button class="btn primary big" type="submit" ${f.busy ? 'disabled' : ''}>${f.busy ? 'Đang gửi…' : 'Gửi mã xác nhận'}</button></form>
-          ${err}<button class="btn ghost sm" data-a="back">Quay lại</button>`;
-      } else {
-        const l = left();
-        root.innerHTML = `<h2 class="gate-h">Nhập mã xác nhận</h2><p class="gate-lead">Chúng mình đã gửi mã xác nhận đến email của bạn.</p>
-          <p class="auth-mail"><b>${esc(f.email)}</b><button class="link" data-a="change">Đổi email</button></p>
-          <form class="auth-form" data-f="code" novalidate><label class="sr" for="authCode">Mã xác nhận 6 chữ số</label>
-            <input id="authCode" class="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="······" data-autofocus>
-            <button class="btn primary big" type="submit" ${f.busy ? 'disabled' : ''}>${f.busy ? 'Đang kiểm tra…' : 'Xác nhận'}</button></form>
-          ${err}<p class="gate-note">Không thấy thư? Hãy xem cả mục Thư rác hoặc Quảng cáo. Mã chỉ có hiệu lực trong thời gian ngắn.</p>
-          <button class="btn ghost sm" data-a="resend" ${l ? 'disabled' : ''}>${l ? `Gửi lại mã (${l} giây)` : 'Gửi lại mã'}</button>`;
-        if (l) f.timer = setInterval(() => { const b = root.querySelector('[data-a="resend"]'), n = left(); if (!b) return clearInterval(f.timer); b.disabled = n > 0; b.textContent = n ? `Gửi lại mã (${n} giây)` : 'Gửi lại mã'; if (!n) clearInterval(f.timer); }, 1000);
+      } else if (s === 'login') {
+        root.innerHTML = `<h2 class="gate-h">Đăng nhập</h2><p class="gate-lead">Dùng email và mật khẩu bạn đã tạo.</p>
+          <form class="auth-form" data-f="login" novalidate>${emailField(f.email, !f.email)}${pwField('authPw', 'Mật khẩu', 'current-password', !!f.email)}
+            <button class="btn primary big" type="submit" ${busy}>${f.busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button></form>
+          ${err}<p class="auth-links"><button class="link" data-a="forgot">Quên mật khẩu?</button><button class="link" data-a="signup">Chưa có tài khoản? Tạo mới</button></p>${back}`;
+      } else if (s === 'signup') {
+        root.innerHTML = `<h2 class="gate-h">Tạo tài khoản</h2><p class="gate-lead">Tự đặt mật khẩu và tự ghi nhớ nhé. Bun không xem được mật khẩu của bạn; nếu quên, bạn đặt lại được qua email.</p>
+          <form class="auth-form" data-f="signup" novalidate>${emailField(f.email, true)}${pwField('authPw', 'Mật khẩu (ít nhất 8 ký tự, có chữ và số)', 'new-password')}${pwField('authPw2', 'Nhập lại mật khẩu', 'new-password')}
+            <button class="btn primary big" type="submit" ${busy}>${f.busy ? 'Đang tạo…' : 'Tạo tài khoản'}</button></form>
+          ${err}<p class="auth-links"><button class="link" data-a="login">Đã có tài khoản? Đăng nhập</button></p>${back}`;
+      } else if (s === 'confirm') {
+        root.innerHTML = `<h2 class="gate-h">Xác nhận email</h2><p class="gate-lead">Chúng mình đã gửi mã 6 chữ số đến <b>${esc(f.email)}</b>. Nhập mã để hoàn tất tạo tài khoản.</p>
+          <form class="auth-form" data-f="confirm" novalidate>${codeField()}<button class="btn primary big" type="submit" ${busy}>${f.busy ? 'Đang kiểm tra…' : 'Xác nhận'}</button></form>
+          ${err}<p class="gate-note">Không thấy thư? Hãy xem cả mục Thư rác hoặc Quảng cáo.</p>${resendBtn()}${back}`;
+      } else if (s === 'forgot') {
+        root.innerHTML = `<h2 class="gate-h">Quên mật khẩu</h2><p class="gate-lead">Nhập email của tài khoản. Chúng mình sẽ gửi một mã 6 chữ số để bạn tạo mật khẩu mới.</p>
+          <form class="auth-form" data-f="forgot" novalidate>${emailField(f.email, true)}<button class="btn primary big" type="submit" ${busy}>${f.busy ? 'Đang gửi…' : 'Gửi mã đặt lại'}</button></form>
+          ${err}${back}`;
+      } else if (s === 'reset') {
+        root.innerHTML = `<h2 class="gate-h">Tạo mật khẩu mới</h2><p class="gate-lead">Nhập mã vừa gửi đến <b>${esc(f.email)}</b> và mật khẩu mới của bạn.</p>
+          <form class="auth-form" data-f="reset" novalidate>${f.verified ? '' : codeField()}${pwField('authPw', 'Mật khẩu mới (ít nhất 8 ký tự, có chữ và số)', 'new-password')}${pwField('authPw2', 'Nhập lại mật khẩu mới', 'new-password')}
+            <button class="btn primary big" type="submit" ${busy}>${f.busy ? 'Đang lưu…' : 'Lưu mật khẩu mới'}</button></form>
+          ${err}${f.verified ? '' : `<p class="gate-note">Không thấy thư? Hãy xem cả mục Thư rác. Nếu email chưa có tài khoản thì sẽ không có thư nào được gửi.</p>${resendBtn()}`}${back}`;
       }
-      const af = root.querySelector('[data-autofocus]');
+      const l = (s === 'confirm' || s === 'reset') && left();
+      if (l) f.timer = setInterval(() => { const b = root.querySelector('[data-a="resend"]'), n = left(); if (!b) return clearInterval(f.timer); b.disabled = n > 0; b.textContent = n ? `Gửi lại mã (${n} giây)` : 'Gửi lại mã'; if (!n) clearInterval(f.timer); }, 1000);
+      const af = root.querySelector('[data-autofocus]') || root.querySelector('#authCode');
       if (af) setTimeout(() => af.focus(), 30);
     }
-    async function send() {
-      if (!emailOk(f.email)) { f.err = 'Địa chỉ email chưa đúng. Hãy kiểm tra lại.'; return draw(); }
-      if (left()) { f.screen = 'code'; f.err = ''; return draw(); }
+    const val = (id) => { const el = root.querySelector('#' + id); return el ? el.value : ''; };
+    const fail = (e) => {
+      f.err = typeof e === 'string' ? e : B.cloud.info(e).msg;
+      // Lỗi kiểm tra ngay trên máy: chỉ hiện chữ, giữ nguyên những gì đã gõ
+      const box = root.querySelector('.auth-err');
+      if (!f.busy && box) { box.textContent = f.err; const ok = root.querySelector('.auth-ok'); if (ok) ok.remove(); return false; }
+      f.busy = false; draw(); return false;
+    };
+    const done = (user) => { clearInterval(f.timer); sessionStorage.removeItem(cdKey()); opts.onSignedIn(user); };
+    const stamp = () => sessionStorage.setItem(cdKey(), String(Date.now()));
+
+    async function login() {
+      f.email = val('authEmail').trim().toLowerCase();
+      const pw = val('authPw');
+      if (!emailOk(f.email)) return fail('Địa chỉ email chưa đúng. Hãy kiểm tra lại.');
+      if (!pw) return fail('Hãy nhập mật khẩu.');
       f.busy = true; f.err = ''; draw();
-      try {
-        await B.cloud.sendOtp(f.email);
-        sessionStorage.setItem('hien-nha-bun:otp-at:' + f.email, String(Date.now()));
-        f.screen = 'code';
-      } catch (e) {
-        const i = B.cloud.info(e);
-        f.err = i.msg;
-        if (i.kind === 'rate') { sessionStorage.setItem('hien-nha-bun:otp-at:' + f.email, String(Date.now())); f.screen = 'code'; }
+      try { const r = await B.cloud.signIn(f.email, pw); if (!r || !r.session) throw new Error('Không nhận được phiên đăng nhập.'); done(r.session.user); }
+      catch (e) {
+        if (B.cloud.info(e).kind === 'unconfirmed') { f.busy = false; f.screen = 'confirm'; f.err = ''; f.ok = 'Email này chưa được xác nhận. Hãy nhập mã đã gửi, hoặc bấm gửi lại mã.'; return draw(); }
+        fail(e);
       }
-      f.busy = false; draw();
     }
-    async function verify(code) {
-      if (!/^\d{6}$/.test(code)) { f.err = 'Mã gồm đúng 6 chữ số.'; return draw(); }
-      f.busy = true; f.err = ''; draw();
+    async function signup() {
+      f.email = val('authEmail').trim().toLowerCase();
+      if (!emailOk(f.email)) return fail('Địa chỉ email chưa đúng. Hãy kiểm tra lại.');
+      const pw = val('authPw'), bad = pwProblem(pw, val('authPw2'));
+      if (bad) return fail(bad);
+      f.busy = true; f.err = ''; draw(); // vẽ lại sẽ xóa ô mật khẩu, nên đã lấy giá trị từ trước
       try {
-        const r = await B.cloud.verifyOtp(f.email, code);
-        if (!r || !r.session) throw new Error('Không nhận được phiên đăng nhập.');
-        sessionStorage.removeItem('hien-nha-bun:otp-at:' + f.email);
-        clearInterval(f.timer);
-        opts.onSignedIn(r.session.user);
-      } catch (e) { f.busy = false; f.err = B.cloud.info(e).msg; draw(); }
+        const r = await B.cloud.signUp(f.email, pw);
+        if (r && r.session) return done(r.session.user);
+        // Máy chủ bật xác nhận email: chờ người dùng nhập mã
+        f.busy = false; f.screen = 'confirm'; stamp(); draw();
+      } catch (e) { fail(e); }
     }
-    root.addEventListener('click', async (e) => {
+    async function confirm(code) {
+      if (!/^\d{6}$/.test(code)) return fail('Mã gồm đúng 6 chữ số.');
+      f.busy = true; f.err = ''; draw();
+      try { const r = await B.cloud.verifySignup(f.email, code); if (!r || !r.session) throw new Error('Không nhận được phiên đăng nhập.'); done(r.session.user); }
+      catch (e) { fail(e); }
+    }
+    async function forgot() {
+      f.email = val('authEmail').trim().toLowerCase();
+      if (!emailOk(f.email)) return fail('Địa chỉ email chưa đúng. Hãy kiểm tra lại.');
+      f.screen = 'reset';
+      if (left()) { f.err = ''; return draw(); } // vừa gửi xong: dùng mã đã gửi
+      f.screen = 'forgot'; f.busy = true; f.err = ''; draw();
+      try { await B.cloud.sendReset(f.email); f.busy = false; f.screen = 'reset'; f.verified = false; stamp(); draw(); }
+      catch (e) { if (B.cloud.info(e).kind === 'rate') { f.screen = 'reset'; stamp(); } fail(e); }
+    }
+    async function reset() {
+      const code = f.verified ? '' : val('authCode').replace(/\D/g, ''), pw = val('authPw');
+      if (!f.verified && !/^\d{6}$/.test(code)) return fail('Mã gồm đúng 6 chữ số.');
+      const bad = pwProblem(pw, val('authPw2'));
+      if (bad) return fail(bad);
+      f.busy = true; f.err = ''; draw();
+      let user = null;
+      try {
+        if (!f.verified) { const r = await B.cloud.verifyReset(f.email, code); if (!r || !r.session) throw new Error('Không nhận được phiên đăng nhập.'); f.verified = true; user = r.session.user; }
+        const u = await B.cloud.setPassword(pw);
+        user = (u && u.user) || user || await B.cloud.user();
+        try { sessionStorage.setItem('hien-nha-bun:after-reload', 'Đã lưu mật khẩu mới. Lần sau hãy đăng nhập bằng mật khẩu này.'); } catch (x) { /* bỏ qua */ }
+        done(user);
+      } catch (e) { fail(e); }
+    }
+    async function resend() {
+      sessionStorage.removeItem(cdKey());
+      f.busy = true; f.err = ''; f.ok = ''; draw();
+      try { if (f.screen === 'confirm') await B.cloud.resendSignup(f.email); else await B.cloud.sendReset(f.email); stamp(); f.busy = false; f.ok = 'Đã gửi mã mới.'; draw(); }
+      catch (e) { if (B.cloud.info(e).kind === 'rate') stamp(); fail(e); }
+    }
+    root.addEventListener('click', (e) => {
       const b = e.target.closest('[data-a]');
-      if (!b || f.busy) return;
+      if (!b) return;
       const a = b.dataset.a;
-      if (a === 'guest') return opts.onGuest && opts.onGuest();
-      if (a === 'email') { f.screen = 'email'; f.err = ''; return draw(); }
-      if (a === 'back') { f.screen = 'choose'; f.err = ''; return draw(); }
-      if (a === 'change') { f.screen = 'email'; f.err = ''; return draw(); }
-      if (a === 'resend') { sessionStorage.removeItem('hien-nha-bun:otp-at:' + f.email); return send(); }
-      if (a === 'google') {
-        f.busy = true;
-        try { if (opts.beforeRedirect) opts.beforeRedirect(); await B.cloud.google(); /* trình duyệt chuyển sang Google */ }
-        catch (err) { f.busy = false; f.err = B.cloud.info(err).msg; draw(); }
+      if (a === 'eye') {
+        const inp = b.parentNode.querySelector('input'), show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+        return;
       }
+      if (f.busy) return;
+      const typed = root.querySelector('#authEmail');
+      if (typed && typed.value.trim()) f.email = typed.value.trim().toLowerCase();
+      if (a === 'guest') return opts.onGuest && opts.onGuest();
+      if (a === 'login' || a === 'signup' || a === 'forgot') return go(a);
+      if (a === 'back') return go(f.screen === 'reset' || f.screen === 'forgot' ? 'login' : 'choose');
+      if (a === 'resend') return resend();
     });
     root.addEventListener('submit', (e) => {
       e.preventDefault();
       if (f.busy) return;
-      if (e.target.dataset.f === 'email') { f.email = root.querySelector('#authEmail').value.trim().toLowerCase(); send(); }
-      else verify(root.querySelector('#authCode').value.trim());
+      const k = e.target.dataset.f;
+      if (k === 'login') login();
+      else if (k === 'signup') signup();
+      else if (k === 'confirm') confirm(val('authCode').trim());
+      else if (k === 'forgot') forgot();
+      else if (k === 'reset') reset();
     });
     root.addEventListener('input', (e) => {
       if (e.target.id !== 'authCode') return;
       const v = e.target.value.replace(/\D/g, '').slice(0, 6);
       e.target.value = v;
-      if (v.length === 6 && !f.busy) verify(v);
+      if (v.length === 6 && !f.busy && f.screen === 'confirm') confirm(v);
+      else if (v.length === 6 && f.screen === 'reset') { const p = root.querySelector('#authPw'); if (p) p.focus(); }
     });
     draw();
     return f;
@@ -196,7 +274,7 @@
     const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#/, ''));
     const e = q.get('error') || h.get('error'), d = q.get('error_description') || h.get('error_description') || '';
     if (!e) return null;
-    return e === 'access_denied' || /cancel|denied/i.test(d) ? 'Bạn đã hủy đăng nhập Google. Không có gì thay đổi.' : 'Đăng nhập Google chưa thành công. Hãy thử lại sau ít phút.';
+    return /expired|invalid/i.test(e + d) ? 'Liên kết trong email đã hết hạn hoặc không còn dùng được. Hãy đăng nhập bằng mật khẩu, hoặc dùng Quên mật khẩu.' : 'Chưa đăng nhập được. Không có gì thay đổi, bạn thử lại sau ít phút nhé.';
   }
   function useGuest() {
     B.store.use(B.store.GUEST_KEY);
@@ -461,21 +539,18 @@
 
   /* ---------- Hộp "Tài khoản và đồng bộ" ---------- */
   let openM = null;
-  function providers() { const ids = (acc.user && acc.user.identities) || []; return ids.map((i) => i.provider); }
   function accountHTML() {
     if (acc.mode !== 'account') {
       return `<p class="acct-flag">${ic('home')}Bạn đang sử dụng chế độ khách trên thiết bị này.</p>
         <ul class="acct-facts"><li>Tiến trình được lưu trên thiết bị và trình duyệt này.</li><li>Không tự đồng bộ sang thiết bị khác.</li><li>Có thể mất dữ liệu nếu xóa dữ liệu trình duyệt hoặc đổi máy. Hãy xuất tệp sao lưu thỉnh thoảng.</li><li>Có thể nâng cấp thành tài khoản bất cứ lúc nào, mang theo toàn bộ tiến trình hiện tại.</li></ul>
         ${acc.cloudOn ? `<p class="hint">Tạo tài khoản để mang thế giới của Bun theo bạn trên mọi thiết bị.</p><div class="acct-auth"></div>` : `<p class="hint">Đăng nhập chưa được bật trên bản này${location.protocol === 'file:' ? ' (đang mở thẳng từ tệp)' : ''}.</p>`}`;
     }
-    const s = B.sync.status(), pv = providers();
-    const badge = (p, label, icon) => `<span class="pv ${pv.indexOf(p) >= 0 ? 'on' : ''}">${icon}${label}</span>`;
+    const s = B.sync.status();
     return `<p class="acct-flag on">${ic('cloud')}Đã đăng nhập: <b>${esc(acc.email || 'tài khoản của bạn')}</b></p>
-      ${pv.length ? `<div class="pv-row">${badge('google', 'Google', GOOGLE)}${badge('email', 'Email', ic('mail'))}</div>` : ''}
       <div class="sync-box ${s.status}"><span class="dot"></span><div><b>${s.label}</b>${s.lastSync ? `<small>Đồng bộ thành công lần cuối: ${fmtTime(s.lastSync)}</small>` : ''}${s.error && s.status !== 'synced' ? `<small>${esc(s.error)}</small>` : ''}</div>
         ${s.status === 'conflict' ? `<button class="btn primary sm" data-acct="conflict">Chọn bản dữ liệu</button>` : s.status === 'auth' ? `<button class="btn primary sm" data-acct="relogin">Đăng nhập lại</button>` : `<button class="btn soft sm" data-acct="sync" ${s.status === 'syncing' || acc.offline && !acc.cloudOn ? 'disabled' : ''}>${ic('refresh')}${s.status === 'error' || s.status === 'offline' ? 'Thử lại' : 'Đồng bộ ngay'}</button>`}</div>
       <p class="hint">Mọi thay đổi được lưu ngay trên máy và tự gửi lên tài khoản sau vài giây. Nhạc bạn tự nhập chỉ nằm trên từng thiết bị.</p>
-      <div class="row">${acc.cloudOn && pv.length && pv.indexOf('google') < 0 ? `<button class="btn soft sm" data-acct="link">${ic('link')}Liên kết thêm Google</button>` : ''}<span class="grow"></span><button class="btn ghost sm" data-acct="logout">${ic('logout')}Đăng xuất</button></div>`;
+      <div class="row">${acc.cloudOn && !acc.offline ? `<button class="btn soft sm" data-acct="password">${ic('lock')}Đổi mật khẩu</button>` : ''}<span class="grow"></span><button class="btn ghost sm" data-acct="logout">${ic('logout')}Đăng xuất</button></div>`;
   }
   function open() {
     openM = B.ui.modal({ title: 'Tài khoản và đồng bộ', cls: 'acct-m' });
@@ -485,11 +560,13 @@
       if (box) {
         authFlow(box, {
           head: '<h3 class="acct-h">Đồng bộ và lưu tài khoản</h3>',
-          beforeRedirect: () => { write(MIGR, { id: B.sync.newId(), guest: B.S.createdAt, startedAt: Date.now(), phase: 'auth' }); B.store.saveNow(); },
-          onSignedIn: () => { write(MIGR, Object.assign(read(MIGR, {}) || {}, { phase: 'auth' })); B.store.saveNow(); B.skipSave = true; location.reload(); },
+          // Đăng nhập từ chế độ khách = muốn mang dữ liệu khách theo: ghi lại ý định trước khi tải lại trang
+          onSignedIn: () => {
+            const m = read(MIGR, null);
+            write(MIGR, Object.assign(m && m.guest === B.S.createdAt ? m : { id: B.sync.newId(), guest: B.S.createdAt, startedAt: Date.now() }, { phase: 'auth' }));
+            B.store.saveNow(); B.skipSave = true; location.reload();
+          },
         });
-        // Bấm Email cũng ghi nhận ý định chuyển dữ liệu
-        box.addEventListener('click', (e) => { if (e.target.closest('[data-a="email"]') && !read(MIGR, null)) write(MIGR, { id: B.sync.newId(), guest: B.S.createdAt, startedAt: Date.now(), phase: 'auth' }); }, true);
       }
     };
     draw();
@@ -500,8 +577,32 @@
       if (a === 'sync') { await B.sync.push({}); if (B.sync.status().status !== 'conflict') B.sync.check(); }
       else if (a === 'conflict') openConflict({});
       else if (a === 'relogin') { acc.leaving = true; writeMode({ mode: 'account', uid: acc.uid, email: acc.email }); B.store.saveNow(); B.skipSave = true; location.reload(); }
-      else if (a === 'link') { try { B.store.saveNow(); await B.cloud.linkGoogle(); } catch (err) { B.ui.toast(esc(B.cloud.info(err).msg), { icon: 'x', ms: 6500 }); } }
+      else if (a === 'password') changePassword();
       else if (a === 'logout') signOut();
+    });
+  }
+
+  /* ---------- Đổi mật khẩu khi đang đăng nhập ---------- */
+  function changePassword() {
+    const m = B.ui.modal({ title: 'Đổi mật khẩu', cls: 'small', html:
+      `<form class="auth-form" data-f="pw" novalidate>${pwField('authPw', 'Mật khẩu mới (ít nhất 8 ký tự, có chữ và số)', 'new-password', true)}${pwField('authPw2', 'Nhập lại mật khẩu mới', 'new-password')}
+        <button class="btn primary" type="submit">Lưu mật khẩu mới</button></form><p class="auth-err" role="alert"></p>
+      <p class="hint">Hãy tự ghi nhớ mật khẩu mới. Nếu quên, bạn đặt lại được bằng mã gửi qua email ${esc(acc.email || '')}.</p>` });
+    const err = m.body.querySelector('.auth-err'), form = m.body.querySelector('form');
+    m.body.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-a="eye"]');
+      if (!b) return;
+      const inp = b.parentNode.querySelector('input'), show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pw = form.querySelector('#authPw').value, bad = pwProblem(pw, form.querySelector('#authPw2').value), btn = form.querySelector('[type=submit]');
+      err.textContent = bad;
+      if (bad) return;
+      btn.disabled = true; btn.textContent = 'Đang lưu…';
+      try { await B.cloud.setPassword(pw); m.close(); B.ui.toast('Đã đổi mật khẩu. Lần sau hãy đăng nhập bằng mật khẩu mới.', { icon: 'check', ms: 5000 }); }
+      catch (x) { err.textContent = B.cloud.info(x).msg; btn.disabled = false; btn.textContent = 'Lưu mật khẩu mới'; }
     });
   }
 

@@ -27,7 +27,8 @@
     try { cached = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); } catch (e) { cached = null; }
     if (location.protocol === 'file:') return null; // mở thẳng từ tệp: chỉ dùng chế độ khách
     try {
-      const r = await wait(fetch('api/config', { cache: 'no-store', credentials: 'omit' }), 3500);
+      // config.json do GitHub Actions tạo lúc triển khai (chỉ chứa địa chỉ dự án và khóa công khai)
+      const r = await wait(fetch('config.json', { cache: 'no-store', credentials: 'omit' }), 3500);
       if (r.ok) {
         const j = await r.json();
         const c = j && j.url && j.key ? { url: j.url, key: j.key, mock: !!j.mock } : null;
@@ -50,12 +51,15 @@
     if (m === 'conflict') return { kind: 'conflict', rev: Number(err.hint) || null, msg: 'Thiết bị khác vừa lưu dữ liệu mới hơn.' };
     if (m === 'cloud_not_empty') return { kind: 'cloud_not_empty', msg: 'Tài khoản này đã có dữ liệu.' };
     if (m === 'no_save') return { kind: 'no_save', msg: 'Tài khoản chưa có dữ liệu trên máy chủ.' };
+    if (code === 'invalid_credentials' || /invalid login credentials/i.test(m)) return { kind: 'credentials', msg: 'Email hoặc mật khẩu chưa đúng. Nếu quên mật khẩu, hãy bấm "Quên mật khẩu?".' };
+    if (code === 'email_not_confirmed' || /email not confirmed/i.test(m)) return { kind: 'unconfirmed', msg: 'Email này chưa được xác nhận. Hãy nhập mã xác nhận đã gửi qua email.' };
+    if (code === 'user_already_exists' || code === 'email_exists' || /already registered|already exists/i.test(m)) return { kind: 'exists', msg: 'Email này đã có tài khoản. Hãy đăng nhập, hoặc bấm "Quên mật khẩu?" để đặt lại.' };
+    if (code === 'same_password' || /different from the old/i.test(m)) return { kind: 'weak', msg: 'Mật khẩu mới cần khác mật khẩu cũ.' };
+    if (code === 'weak_password' || /password should|weak password|password.*(short|characters)/i.test(m)) return { kind: 'weak', msg: 'Mật khẩu chưa đủ mạnh. Hãy dùng ít nhất 8 ký tự, có cả chữ và số.' };
     if (code === 'otp_expired' || /expired|invalid.*(otp|token)|token.*(invalid|expired)/i.test(m)) return { kind: 'otp', msg: 'Mã không đúng hoặc đã hết hạn. Hãy kiểm tra lại, hoặc bấm gửi lại mã mới.' };
     if (st === 429 || /rate limit|over_.*rate|too many/i.test(code + m)) return { kind: 'rate', msg: 'Bạn thao tác hơi nhanh. Hãy chờ khoảng một phút rồi thử lại.' };
     if (code === 'email_address_invalid' || /invalid.*email|email.*invalid|validation_failed/i.test(code + m)) return { kind: 'email', msg: 'Địa chỉ email chưa đúng. Hãy kiểm tra lại.' };
-    if (code === 'signup_disabled' || code === 'otp_disabled' || /signups? not allowed|disabled/i.test(m)) return { kind: 'disabled', msg: 'Cách đăng nhập này đang tạm tắt.' };
-    if (code === 'manual_linking_disabled' || /manual linking/i.test(m)) return { kind: 'linking', msg: 'Máy chủ chưa bật tính năng liên kết thêm cách đăng nhập.' };
-    if (code === 'identity_already_exists' || /identity.*already/i.test(m)) return { kind: 'linking', msg: 'Tài khoản Google này đã gắn với một tài khoản khác.' };
+    if (code === 'signup_disabled' || code === 'email_provider_disabled' || /signups? not allowed|disabled/i.test(m)) return { kind: 'disabled', msg: 'Tạo tài khoản đang tạm tắt.' };
     if (st === 401 || code === 'PGRST301' || code === '28000' || /JWT|not_authenticated|session/i.test(m)) return { kind: 'auth', msg: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.' };
     return { kind: 'other', msg: 'Có lỗi xảy ra: ' + m.slice(0, 140) };
   }
@@ -87,12 +91,20 @@
     },
     onAuth(fn) { if (client) client.auth.onAuthStateChange((evt, s) => setTimeout(() => fn(evt, s), 0)); },
     redirectTo: () => location.origin + location.pathname,
-    google() {
-      return client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: B.cloud.redirectTo(), queryParams: { prompt: 'select_account' } } }).then(unwrap);
+    /* ---------- Email và mật khẩu. Mật khẩu chỉ đi thẳng tới Supabase Auth (được băm ở đó), không lưu ở trình duyệt ---------- */
+    async signUp(email, password) {
+      const d = await wait(client.auth.signUp({ email, password, options: { emailRedirectTo: B.cloud.redirectTo() } }), 20000).then(unwrap);
+      // Khi bật xác nhận email, Supabase không báo lỗi với email đã có tài khoản mà trả về người dùng rỗng
+      if (d && d.user && !d.session && Array.isArray(d.user.identities) && !d.user.identities.length) throw Object.assign(new Error('User already registered'), { code: 'user_already_exists' });
+      return d; // có session: vào luôn; không có: cần nhập mã xác nhận gửi qua email
     },
-    sendOtp(email) { return client.auth.signInWithOtp({ email, options: { shouldCreateUser: true } }).then(unwrap); },
-    verifyOtp(email, token) { return client.auth.verifyOtp({ email, token, type: 'email' }).then(unwrap); },
-    linkGoogle() { return client.auth.linkIdentity({ provider: 'google', options: { redirectTo: B.cloud.redirectTo() } }).then(unwrap); },
+    signIn(email, password) { return wait(client.auth.signInWithPassword({ email, password }), 20000).then(unwrap); },
+    verifySignup(email, token) { return client.auth.verifyOtp({ email, token, type: 'signup' }).then(unwrap); },
+    resendSignup(email) { return client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: B.cloud.redirectTo() } }).then(unwrap); },
+    // Quên mật khẩu: gửi mã 6 số qua email, nhập mã ngay trong ứng dụng rồi đặt mật khẩu mới
+    sendReset(email) { return client.auth.resetPasswordForEmail(email, { redirectTo: B.cloud.redirectTo() }).then(unwrap); },
+    verifyReset(email, token) { return client.auth.verifyOtp({ email, token, type: 'recovery' }).then(unwrap); },
+    setPassword(password) { return wait(client.auth.updateUser({ password }), 20000).then(unwrap); },
     async user() { const r = await client.auth.getUser(); return unwrap(r).user; },
     signOut() { return client.auth.signOut({ scope: 'local' }).then((r) => { if (r && r.error) throw r.error; }); },
 

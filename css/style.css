@@ -767,7 +767,13 @@ body.is-walking .hud-bottom, body.is-walking #actions { visibility: hidden; }
 .gate-actions .btn.ghost { align-self: center; }
 .btn.big { padding: 13px 18px; font-size: 15px; border-radius: 16px; }
 .btn.big .ic { width: 20px; height: 20px; }
-.g-logo { stroke: none; }
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 46px; padding-left: 46px; }
+.pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; border-radius: 10px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.pw-eye:hover, .pw-eye[aria-pressed="true"] { color: var(--corgi-d); background: #FBF1E0; }
+.pw-eye .ic { width: 19px; height: 19px; }
+.auth-ok { margin: 4px 0 6px; color: #3E7A4F; font-size: 13px; }
+.auth-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin: 2px 0 8px; }
 .gate-or { display: flex; align-items: center; gap: 10px; margin: 8px 0 2px; color: var(--muted); font-size: 12px; }
 .gate-or::before, .gate-or::after { content: ''; flex: 1; height: 2px; border-radius: 2px; background: var(--line); }
 .gate-load { padding: 26px 0 10px; color: var(--brown); font: 600 15px var(--font-h); }

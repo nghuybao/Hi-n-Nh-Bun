@@ -1,6 +1,7 @@
 # Hiên Nhà Bun: máy chủ nhỏ chỉ chạy trên máy này (127.0.0.1), không mở ra mạng ngoài.
 # Dùng khi cần nhạc YouTube: YouTube chỉ cho phát nhúng khi trang có địa chỉ http.
-# /api/config: đọc config.local.json (nếu có) để thử đăng nhập trên máy; không có thì chỉ dùng chế độ khách.
+# /config.json: đọc config.local.json (nếu có) để thử đăng nhập trên máy; không có thì chỉ dùng chế độ khách.
+# (Trên GitHub Pages, config.json do GitHub Actions tạo lúc triển khai.)
 param([int]$Port = 5173, [string]$Root = (Split-Path -Parent $PSScriptRoot), [switch]$Open)
 $url = "http://localhost:$Port/"
 $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $Port)
@@ -30,7 +31,7 @@ while ($true) {
       $verb = $matches[1]
       $path = [System.Uri]::UnescapeDataString(($matches[2] -split '\?')[0])
       if ($path -eq '/') { $path = '/index.html' }
-      if ($path -eq '/api/config') {
+      if ($path -eq '/config.json') {
         $body = '{"enabled":false}'
         if (Test-Path -LiteralPath $localCfg) { $body = Get-Content -LiteralPath $localCfg -Raw -Encoding UTF8 }
         $bytes = [Text.Encoding]::UTF8.GetBytes($body)

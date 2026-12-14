@@ -2,7 +2,7 @@
    Chỉ được nạp khi tools/serve.ps1 trả về cấu hình {"mock": true} (config.local.json) và trang chạy ở localhost.
    Dữ liệu dùng chung qua /__mock/db của serve.ps1, nên localhost:5173 và 127.0.0.1:5173 đóng vai hai thiết bị.
    Mô phỏng đúng các quy tắc của supabase/migrations/*.sql: rev/xung đột, sổ xu (giới hạn, chống trùng), chủ sở hữu ảnh.
-   Bật lỗi mạng: localStorage['mock-offline'] = '1'. Mã OTP mới nhất: window.BunMockSupabase.lastOtp */
+   Bật lỗi mạng: localStorage['mock-offline'] = '1'. Bật xác nhận email khi đăng ký: localStorage['mock-confirm'] = '1'. Mã 6 số mới nhất: window.BunMockSupabase.lastOtp */
 (function () {
   'use strict';
   const SESSION = 'mock-session';
@@ -24,13 +24,6 @@
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESSION) || 'null'); } catch (e) { return null; } };
   const uidNow = () => { const s = getSession(); return s && s.user ? s.user.id : null; };
 
-  function userFor(d, email, provider) {
-    email = email.toLowerCase();
-    let u = d.users.find((x) => x.email === email);
-    if (!u) { u = { id: uuid(), email, identities: [] }; d.users.push(u); }
-    if (!u.identities.some((i) => i.provider === provider)) u.identities.push({ provider });
-    return u;
-  }
   function makeSession(u) { return { access_token: 'mock.' + u.id, user: { id: u.id, email: u.email, identities: u.identities.slice() } }; }
 
   function balance(d, uid) { return d.coins.filter((c) => c.user_id === uid).reduce((a, c) => a + c.amount, 0); }
@@ -115,66 +108,86 @@
     return b;
   }
 
+  // Giả lập chỉ giữ bản băm SHA-256 của mật khẩu, không giữ mật khẩu gốc
+  async function hash(pw) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mock-salt:' + pw)); return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join(''); }
   const listeners = [];
   const emit = (evt, s) => listeners.forEach((fn) => { try { fn(evt, s); } catch (e) { console.error(e); } });
 
   window.BunMockSupabase = {
     lastOtp: null,
     createClient() {
-      // Hoàn tất "đăng nhập Google" giả khi quay lại với ?code=mock:<email>
-      const init = (async () => {
-        const q = new URLSearchParams(location.search), code = q.get('code');
-        if (code && code.indexOf('mock:') === 0) {
-          const d = await db(), email = decodeURIComponent(code.slice(5)), link = localStorage.getItem('mock-linking');
-          let u;
-          if (link) { u = d.users.find((x) => x.id === link); localStorage.removeItem('mock-linking'); if (u && !u.identities.some((i) => i.provider === 'google')) u.identities.push({ provider: 'google' }); }
-          else u = userFor(d, email, 'google');
-          await put(d);
-          localStorage.setItem(SESSION, JSON.stringify(makeSession(u)));
-          emit('SIGNED_IN', getSession());
-        }
-      })().catch(() => {});
+      const init = Promise.resolve();
+      const signIn = (u) => { const s = makeSession(u); localStorage.setItem(SESSION, JSON.stringify(s)); emit('SIGNED_IN', s); return s; };
+      // Gửi mã 6 số (xác nhận email hoặc đặt lại mật khẩu), giới hạn 60 giây như Supabase
+      async function sendCode(d, email, kind) {
+        const k = kind + ':' + email, o = d.otps[k];
+        if (o && Date.now() - o.at < 60000) return err('For security purposes, you can only request this after 60 seconds.', { status: 429, code: 'over_email_send_rate_limit' });
+        const code = String(Math.floor(100000 + Math.random() * 900000));
+        d.otps[k] = { code, at: Date.now() };
+        await put(d);
+        window.BunMockSupabase.lastOtp = code;
+        console.info('[mock] Mã ' + kind + ' cho ' + email + ': ' + code);
+        return ok({});
+      }
+      const net = (fn) => fn().catch((e) => (e && e.name === 'AuthRetryableFetchError' ? { data: null, error: netErr() } : { data: null, error: e }));
       return {
         auth: {
           async getSession() { await init; return ok({ session: getSession() }); },
           async getUser() { const s = getSession(); if (!s) return err('not_authenticated', { status: 401 }); try { const d = await db(); const u = d.users.find((x) => x.id === s.user.id); return ok({ user: u ? makeSession(u).user : s.user }); } catch (e) { return err('Failed to fetch'); } },
           onAuthStateChange(fn) { listeners.push(fn); return { data: { subscription: { unsubscribe() {} } } }; },
-          async signInWithOtp({ email }) {
-            try {
-              const d = await db(), o = d.otps[email.toLowerCase()];
-              if (o && Date.now() - o.at < 60000) return err('For security purposes, you can only request this after 60 seconds.', { status: 429, code: 'over_email_send_rate_limit' });
-              const code = String(Math.floor(100000 + Math.random() * 900000));
-              d.otps[email.toLowerCase()] = { code, at: Date.now() };
-              await put(d);
-              window.BunMockSupabase.lastOtp = code;
-              console.info('[mock] Mã OTP cho ' + email + ': ' + code);
-              return ok({});
-            } catch (e) { return { data: null, error: netErr() }; }
-          },
-          async verifyOtp({ email, token }) {
-            try {
-              const d = await db(), o = d.otps[email.toLowerCase()];
-              if (!o || o.code !== token || Date.now() - o.at > 600000) return err('Token has expired or is invalid', { status: 403, code: 'otp_expired' });
-              delete d.otps[email.toLowerCase()];
-              const u = userFor(d, email, 'email');
-              await put(d);
-              const s = makeSession(u);
-              localStorage.setItem(SESSION, JSON.stringify(s));
-              emit('SIGNED_IN', s);
-              return ok({ session: s, user: s.user });
-            } catch (e) { return { data: null, error: netErr() }; }
-          },
-          async signInWithOAuth({ options }) {
-            const email = localStorage.getItem('mock-oauth-email') || 'google.user@example.com';
-            location.assign(options.redirectTo + '?code=mock:' + encodeURIComponent(email));
-            return ok({});
-          },
-          async linkIdentity({ options }) {
+          // Đăng ký: localStorage['mock-confirm'] = '1' để giả lập máy chủ bật xác nhận email
+          signUp: ({ email, password }) => net(async () => {
+            email = email.toLowerCase();
+            if (String(password).length < 8) return err('Password should be at least 8 characters.', { status: 422, code: 'weak_password' });
+            const d = await db(), confirm = localStorage.getItem('mock-confirm') === '1';
+            let u = d.users.find((x) => x.email === email);
+            if (u && (u.confirmed || !confirm)) {
+              if (confirm) return ok({ user: { id: uuid(), email, identities: [] }, session: null }); // như Supabase: không lộ email đã tồn tại
+              return err('User already registered', { status: 422, code: 'user_already_exists' });
+            }
+            if (!u) { u = { id: uuid(), email, identities: [{ provider: 'email' }] }; d.users.push(u); }
+            u.pw = await hash(password); u.confirmed = !confirm;
+            if (confirm) { await sendCode(d, email, 'signup'); return ok({ user: { id: u.id, email, identities: u.identities }, session: null }); }
+            await put(d);
+            const s = signIn(u);
+            return ok({ user: s.user, session: s });
+          }),
+          signInWithPassword: ({ email, password }) => net(async () => {
+            email = email.toLowerCase();
+            const d = await db(), u = d.users.find((x) => x.email === email);
+            if (!u || !u.pw || u.pw !== await hash(password)) return err('Invalid login credentials', { status: 400, code: 'invalid_credentials' });
+            if (!u.confirmed) return err('Email not confirmed', { status: 400, code: 'email_not_confirmed' });
+            const s = signIn(u);
+            return ok({ user: s.user, session: s });
+          }),
+          resend: ({ type, email }) => net(async () => sendCode(await db(), email.toLowerCase(), type)),
+          // Quên mật khẩu: email chưa có tài khoản vẫn trả về thành công (không lộ ai đã đăng ký)
+          resetPasswordForEmail: (email) => net(async () => {
+            email = email.toLowerCase();
+            const d = await db();
+            if (!d.users.some((x) => x.email === email)) return ok({});
+            return sendCode(d, email, 'recovery');
+          }),
+          verifyOtp: ({ email, token, type }) => net(async () => {
+            email = email.toLowerCase();
+            const d = await db(), k = type + ':' + email, o = d.otps[k], u = d.users.find((x) => x.email === email);
+            if (!u || !o || o.code !== token || Date.now() - o.at > 600000) return err('Token has expired or is invalid', { status: 403, code: 'otp_expired' });
+            delete d.otps[k];
+            u.confirmed = true;
+            await put(d);
+            const s = signIn(u);
+            return ok({ session: s, user: s.user });
+          }),
+          updateUser: ({ password }) => net(async () => {
             const s = getSession();
-            localStorage.setItem('mock-linking', s.user.id);
-            location.assign(options.redirectTo + '?code=mock:' + encodeURIComponent(s.user.email));
-            return ok({});
-          },
+            if (!s) return err('Auth session missing!', { status: 401 });
+            if (String(password).length < 8) return err('Password should be at least 8 characters.', { status: 422, code: 'weak_password' });
+            const d = await db(), u = d.users.find((x) => x.id === s.user.id), h = await hash(password);
+            if (u.pw === h) return err('New password should be different from the old password.', { status: 422, code: 'same_password' });
+            u.pw = h;
+            await put(d);
+            return ok({ user: makeSession(u).user });
+          }),
           async signOut() { localStorage.removeItem(SESSION); emit('SIGNED_OUT', null); return { error: null }; },
         },
         from: query,

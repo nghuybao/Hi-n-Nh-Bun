@@ -186,8 +186,8 @@
   }
   function historyHTML() {
     const S = B.S, today = B.time.today(), list = S.sessions.slice().reverse();
-    const todays = list.filter((s) => U.dateKey(new Date(s.at)) === today), week = [];
-    for (let i = 6; i >= 0; i--) { const k = U.addDays(today, -i); week.push({ k, m: S.sessions.filter((s) => U.dateKey(new Date(s.at)) === k).reduce((a, s) => a + s.min, 0) }); }
+    const todays = list.filter((s) => B.time.dayKey(s.at) === today), week = [];
+    for (let i = 6; i >= 0; i--) { const k = U.addDays(today, -i); week.push({ k, m: S.sessions.filter((s) => B.time.dayKey(s.at) === k).reduce((a, s) => a + s.min, 0) }); }
     const max = Math.max(60, ...week.map((w) => w.m)), dows = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
     return `<h3 class="sec-title">Lịch sử tập trung <small>hôm nay ${todays.reduce((a, s) => a + s.min, 0)} phút · ${todays.length} phiên</small></h3>
       <div class="week">${week.map((w, i) => `<div class="col ${i === 6 ? 'today' : ''}"><div class="bar" title="${w.m} phút"><i style="--v:${Math.round(w.m / max * 100)}"></i></div>${dows[U.parseKey(w.k).getDay()]}</div>`).join('')}</div>

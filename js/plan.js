@@ -8,7 +8,8 @@
   const fmtMin = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
   const ceil5 = (m) => Math.ceil(m / 5) * 5;
   const round5 = (m) => Math.max(5, Math.round(m / 5) * 5);
-  const nowMin = () => { const d = new Date(B.now()); return d.getHours() * 60 + d.getMinutes(); };
+  // Sau nửa đêm (trước 4 giờ sáng) vẫn thuộc ngày hôm trước, nên phút được tính tiếp sau 24:00
+  const nowMin = () => { const d = new Date(B.now()), h = d.getHours(); return (h < B.time.ROLL_H ? h + 24 : h) * 60 + d.getMinutes(); };
   const dayGap = (a, b) => Math.round((U.parseKey(b) - U.parseKey(a)) / 86400000);
 
   /* ---------- Đoán loại việc, lĩnh vực, phạm vi ---------- */

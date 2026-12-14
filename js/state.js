@@ -67,7 +67,10 @@
     visualHour() {
       return this.preview != null ? this.preview : this.hour();
     },
-    today: () => U.dateKey(new Date(B.now())),
+    // Ngày làm việc kéo dài tới 4 giờ sáng: soát lại lúc nửa đêm vẫn tính cho hôm đó
+    ROLL_H: 4,
+    dayKey: (ms) => U.dateKey(new Date((ms == null ? B.now() : ms) - 4 * 3600000)),
+    today: () => B.time.dayKey(),
   };
 
   /* ---------- Sự kiện nội bộ ---------- */

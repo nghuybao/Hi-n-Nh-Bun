@@ -21,7 +21,7 @@
 <body>
 <main>
   <h1>Kiểm tra bảo mật Hiên Nhà Bun</h1>
-  <p>Trang kiểm thử dành cho nhà phát triển, chạy trên máy (không được triển khai lên Vercel). Đăng nhập vào ứng dụng ở cùng địa chỉ trước, rồi mở trang này. Các phép thử chỉ đọc, hoặc thử những thao tác lẽ ra phải bị chặn; không thay đổi dữ liệu của bạn.</p>
+  <p>Trang kiểm thử dành cho nhà phát triển, chạy trên máy (không được đưa lên GitHub Pages). Đăng nhập vào ứng dụng ở cùng địa chỉ trước, rồi mở trang này. Các phép thử chỉ đọc, hoặc thử những thao tác lẽ ra phải bị chặn; không thay đổi dữ liệu của bạn.</p>
   <button id="run">Chạy kiểm tra</button>
   <table><tbody id="out"></tbody></table>
 </main>
@@ -43,13 +43,13 @@
       for (const m of t.matchAll(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g)) if (roleOf(m[0]) === 'service_role') bad.push(s + ': JWT service_role');
     }
     row('Không có khóa bí mật trong mã trình duyệt (' + srcs.length + ' tệp JS + index.html)', bad.length ? 'FAIL' : 'PASS', bad.join('; ') || 'không tìm thấy');
-    if (cfg) row('Khóa trả về từ /api/config là khóa công khai', /^sb_secret_/.test(cfg.key) || roleOf(cfg.key) === 'service_role' ? 'FAIL' : 'PASS', cfg.key.slice(0, 14) + '…');
+    if (cfg) row('Khóa trong config.json là khóa công khai', /^sb_secret_/.test(cfg.key) || roleOf(cfg.key) === 'service_role' ? 'FAIL' : 'PASS', cfg.key.slice(0, 14) + '…');
   }
 
   async function run() {
     out.innerHTML = '';
     let cfg = null;
-    try { const r = await fetch('../api/config', { cache: 'no-store' }); const j = await r.json(); if (j.url && j.key) cfg = j; } catch (e) { /* bỏ qua */ }
+    try { const r = await fetch('../config.json', { cache: 'no-store' }); const j = await r.json(); if (j.url && j.key) cfg = j; } catch (e) { /* bỏ qua */ }
     await secretScan(cfg);
     if (!cfg || cfg.mock) { row('Kiểm tra RLS qua API', 'SKIP', 'Chưa cấu hình dự án Supabase thật trong config.local.json.'); return; }
 

@@ -106,7 +106,9 @@
   }
   function looseRow(t, kind, isToday, why) {
     if (st.form && st.form.id === t.id) { if (st.formShown) return ''; st.formShown = true; return formHTML(); }
-    return `<li class="task loose p-${t.priority}" data-id="${t.id}"><span class="dot"></span><div class="t-main"><div class="t-title">${esc(t.title)}</div><div class="t-meta">${chips(t, [`<span class="chip-c">${dur(P().remainingOf(t))}</span>`])}</div>${why ? `<div class="t-why">${esc(why)}</div>` : ''}
+    // Việc chưa xếp vừa hoặc đã để sau vẫn có thể đã làm xong (ví dụ soát lại lúc tối muộn), nên vẫn cho tích hoàn thành
+    const chk = isToday ? `<button class="chk" data-act="toggle" role="checkbox" aria-checked="false" aria-label="Đánh dấu hoàn thành: ${esc(t.title)}">${ic('check')}</button>` : '<span class="dot"></span>';
+    return `<li class="task loose p-${t.priority}" data-id="${t.id}">${chk}<div class="t-main"><div class="t-title">${esc(t.title)}</div><div class="t-meta">${chips(t, [`<span class="chip-c">${dur(P().remainingOf(t))}</span>`])}</div>${why ? `<div class="t-why">${esc(why)}</div>` : ''}
       <div class="blk-menu">${kind === 'skip' ? '<button class="mini" data-act="unskip">Làm lại hôm nay</button>' : '<button class="mini" data-act="half">Chỉ làm 30′</button><button class="mini" data-act="minus">−15′</button>'}${isToday ? '<button class="mini" data-act="tomorrow">Dời sang mai</button>' : ''}<button class="mini" data-act="edit">Sửa</button><button class="mini" data-act="del">Xóa</button></div></div></li>`;
   }
 
@@ -164,7 +166,7 @@
         <ul class="tasks sched" data-date="${date}">${d}${rows[sh]}</ul>${!d && !rows[sh] && !formHere ? `<p class="empty">${sh === 'am' ? 'Chưa có khối việc nào cho buổi sáng.' : 'Chưa có khối việc nào cho buổi chiều tối.'}</p>` : ''}${formHere}${addBtn}</section>`;
     };
     const overIds = [], over = plan.overflow.filter((x) => (overIds.indexOf(x.taskId) < 0 ? overIds.push(x.taskId) : false)).map((x) => B.tasks.get(x.taskId)).filter(Boolean);
-    const endLabel = P().fmtMin(plan.endMin);
+    const endLabel = P().fmtMin(plan.endMin), pastEnd = isToday && P().nowMin() >= plan.endMin - 5;
     // Giải thích vì sao từng việc chưa xếp vừa
     const whyOver = (t) => {
       const need = P().remainingOf(t), free = Math.max(0, plan.endMin - plan.stats.end);
@@ -174,7 +176,9 @@
     const skipped = all.filter((t) => !t.done && t.skipped === date);
     const noonBtn = isToday && P().nowMin() >= noon ? `<button class="btn soft" data-noon>${ic('sun')}Nhìn lại buổi sáng</button>` : '';
     el.innerHTML = head + lateBar + tools + (addAt === 'top' ? `<ul class="tasks">${formHTML()}</ul>` : '') + why + section('am', 'Ca sáng', `trước ${S.plan.noonAt}`) + section('pm', 'Ca chiều tối', `từ ${S.plan.noonAt}`)
-      + (over.length ? `<section class="shift"><header><h3>Chưa xếp vừa ${isToday ? 'hôm nay' : 'ngày mai'}</h3><small>ngày kết thúc lúc ${endLabel}</small></header><ul class="tasks">${over.map((t) => looseRow(t, 'over', isToday, whyOver(t))).join('')}</ul></section>` : '')
+      + (over.length ? (pastEnd
+        ? `<section class="shift"><header><span class="sh-ic">${ic('moon')}</span><h3>Còn lại hôm nay</h3><small>đã qua ${endLabel}</small></header><p class="hint">Đã qua giờ kết thúc ngày. Việc nào bạn đã làm xong thì cứ tích hoàn thành, vẫn được tính cho hôm nay tới 4 giờ sáng.</p><ul class="tasks">${over.map((t) => looseRow(t, 'over', isToday)).join('')}</ul></section>`
+        : `<section class="shift"><header><h3>Chưa xếp vừa ${isToday ? 'hôm nay' : 'ngày mai'}</h3><small>ngày kết thúc lúc ${endLabel}</small></header><ul class="tasks">${over.map((t) => looseRow(t, 'over', isToday, whyOver(t))).join('')}</ul></section>`) : '')
       + (skipped.length ? `<section class="shift"><header><h3>Để sau</h3><small>đã bỏ qua hôm nay</small></header><ul class="tasks">${skipped.map((t) => looseRow(t, 'skip', isToday)).join('')}</ul></section>` : '')
       + (isToday ? `<div class="tab-foot">${noonBtn}<button class="btn soft" data-summary>${ic('moon')}Tổng kết ngày</button></div><p class="hint">Kéo thả để đổi thứ tự. Sáu việc đầu mỗi ngày nhận đủ thưởng; xong trong thời gian đã định được thưởng thêm.</p>` : '<p class="hint">Đây là lịch dự kiến. Sáng mai Bun sẽ tính lại theo giờ bạn thực sự bắt đầu.</p>');
     st.justDone = null;

@@ -1,0 +1,76 @@
+# Hiên Nhà Bun — tự đưa trang lên GitHub Pages mỗi khi nhánh main thay đổi (gộp PR hoặc đẩy thẳng).
+# Chỉ đóng gói phần trang web (index.html, css, js, assets); công cụ, kiểm thử, SQL và tài liệu không được đưa lên.
+# Đăng nhập: config.json được tạo ở đây từ hai Repository variables (Settings → Secrets and variables → Actions → Variables):
+#   SUPABASE_URL              ví dụ https://abcd1234.supabase.co
+#   SUPABASE_PUBLISHABLE_KEY  khóa sb_publishable_… (hoặc khóa anon cũ). Đây là khóa công khai, dữ liệu được bảo vệ bằng RLS.
+# Chưa đặt hai biến này thì trang vẫn chạy bình thường ở chế độ khách.
+# Tuyệt đối không dùng khóa service_role hay sb_secret_: bước kiểm tra bên dưới sẽ dừng triển khai.
+name: Đưa lên GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Gom các tệp của trang
+        run: |
+          mkdir -p _site
+          cp index.html _site/
+          cp -r css js assets _site/
+          touch _site/.nojekyll
+
+      - name: Tạo config.json (chỉ địa chỉ dự án và khóa công khai)
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          url="$(printf '%s' "$SUPABASE_URL" | tr -d '[:space:]')"
+          key="$(printf '%s' "$SUPABASE_KEY" | tr -d '[:space:]')"
+          if [ -z "$url" ] || [ -z "$key" ]; then
+            echo '{"enabled":false}' > _site/config.json
+            echo "Chưa đặt SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY: trang chạy ở chế độ khách."
+            exit 0
+          fi
+          case "$key" in sb_secret_*) echo "::error::Đây là khóa bí mật (sb_secret_). Chỉ dùng khóa publishable."; exit 1;; esac
+          payload="$(printf '%s' "$key" | cut -d. -s -f2 | tr '_-' '/+')"
+          if [ -n "$payload" ]; then
+            while [ $(( ${#payload} % 4 )) -ne 0 ]; do payload="$payload="; done
+            if printf '%s' "$payload" | base64 -d 2>/dev/null | grep -q '"service_role"'; then
+              echo "::error::Đây là khóa service_role. Chỉ dùng khóa publishable hoặc anon."; exit 1
+            fi
+          fi
+          if ! printf '%s' "$url" | grep -Eq '^https://[a-z0-9-]+\.supabase\.(co|in)/?$'; then
+            echo "::error::SUPABASE_URL chưa đúng dạng https://<mã-dự-án>.supabase.co"; exit 1
+          fi
+          jq -n --arg url "$url" --arg key "$key" '{enabled: true, url: $url, key: $key}' > _site/config.json
+          echo "Đã bật đăng nhập cho $url"
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
