@@ -1,4 +1,4 @@
-/* Hiên Nhà Bun — đồ dùng riêng và chăm sóc riêng cho từng bạn của Bun (mèo, thỏ, nhím) */
+/* Hiên Nhà Bun — đồ dùng riêng và chăm sóc riêng cho từng bạn của Bun (mèo, thỏ, nhím, và cún khi Bun là loài khác) */
 (function () {
   'use strict';
   const B = window.B, U = B.util, esc = U.esc, ic = B.icon;
@@ -29,10 +29,15 @@
     { id: 'hh_wheel', kind: 'hedgehog', role: 'toy', name: 'Bánh xe chạy', price: 95, desc: 'Nhím chạy rất nhiều vào ban đêm.' },
     { id: 'hh_ball', kind: 'hedgehog', role: 'toy', name: 'Bóng đồ chơi', price: 20, desc: 'Bóng nhỏ hai màu để đẩy.' },
     { id: 'hh_tunnel', kind: 'hedgehog', role: 'toy', name: 'Ống chui', price: 45, desc: 'Ống vải xanh để nhím chui.' },
+    { id: 'dog_bed', kind: 'dog', role: 'bed', name: 'Nệm cún', price: 70, desc: 'Nệm vuông viền nâu, đủ chỗ nằm duỗi chân.' },
+    { id: 'dog_food', kind: 'dog', role: 'food', name: 'Bát ăn cún', price: 25, desc: 'Bát inox chống trượt.' },
+    { id: 'dog_water', kind: 'dog', role: 'water', name: 'Bát nước cún', price: 25, desc: 'Bát nước to, uống bao nhiêu cũng đủ.' },
+    { id: 'dog_ball', kind: 'dog', role: 'toy', name: 'Bóng tennis', price: 20, desc: 'Ném đi là chạy theo ngay.' },
+    { id: 'dog_rope', kind: 'dog', role: 'toy', name: 'Dây thừng kéo co', price: 30, desc: 'Thắt nút hai đầu để kéo qua kéo lại.' },
   ];
-  const START = { cat: ['cat_bed', 'cat_food', 'cat_water', 'cat_yarn'], rabbit: ['rab_hutch', 'rab_food', 'rab_water', 'rab_carrot'], hedgehog: ['hh_igloo', 'hh_food', 'hh_water', 'hh_ball'] };
-  const FOOD = { cat: { name: 'Pate cá', price: 12 }, rabbit: { name: 'Cỏ khô và rau xanh', price: 8 }, hedgehog: { name: 'Hạt côn trùng', price: 10 } };
-  const TAG = { cat: '#8FA6B8', rabbit: '#9DB08A', hedgehog: '#E58E84' }; // màu thẻ tên trên bát của từng loài
+  const START = { dog: ['dog_bed', 'dog_food', 'dog_water', 'dog_ball'], cat: ['cat_bed', 'cat_food', 'cat_water', 'cat_yarn'], rabbit: ['rab_hutch', 'rab_food', 'rab_water', 'rab_carrot'], hedgehog: ['hh_igloo', 'hh_food', 'hh_water', 'hh_ball'] };
+  const FOOD = { dog: { name: 'Hạt cho cún', price: 10 }, cat: { name: 'Pate cá', price: 12 }, rabbit: { name: 'Cỏ khô và rau xanh', price: 8 }, hedgehog: { name: 'Hạt côn trùng', price: 10 } };
+  const TAG = { dog: '#D99A4E', cat: '#8FA6B8', rabbit: '#9DB08A', hedgehog: '#E58E84' }; // màu thẻ tên trên bát của từng loài
   const ROLE = { bed: 'Chỗ ngủ', food: 'Bát ăn', water: 'Bát nước', toy: 'Đồ chơi' };
   const item = (id) => ITEMS.find((x) => x.id === id);
 
@@ -73,6 +78,11 @@
       case 'hh_water': return `${sh(32)}<path d="M-30,-10 L30,-10 L26,0 L-26,0Z" fill="#B8B4AE"/><ellipse cx="0" cy="-10" rx="30" ry="5" fill="#CFCBC5"/>${lv ? '<ellipse cx="0" cy="-10.5" rx="24" ry="3.4" fill="#BFE3F0"/>' : '<ellipse cx="0" cy="-10.5" rx="24" ry="3.4" fill="#4A3A30" opacity=".25"/>'}`;
       case 'hh_wheel': return `${sh(40)}<path d="M-28,0 L-6,-40 M28,0 L6,-40" stroke="#A8774A" stroke-width="6" stroke-linecap="round"/><circle cx="0" cy="-50" r="38" fill="none" stroke="#C4915E" stroke-width="7"/><circle cx="0" cy="-50" r="31" fill="#F3E6CC" opacity=".6"/><path d="M0,-88 V-12 M-38,-50 H38 M-27,-77 L27,-23 M27,-77 L-27,-23" stroke="#C4915E" stroke-width="2"/><circle cx="0" cy="-50" r="5" fill="#8A6240"/>`;
       case 'hh_ball': return `${sh(16)}<circle cx="0" cy="-14" r="14" fill="#F3B6C2"/><path d="M-14,-14 a14,14 0 0 0 28,0Z" fill="#7FBFC0"/><circle cx="-4" cy="-19" r="3" fill="#fff" opacity=".5"/>`;
+      case 'dog_bed': return `${sh(58)}<rect x="-56" y="-26" width="112" height="26" rx="12" fill="#A0703F"/><rect x="-46" y="-24" width="92" height="16" rx="8" fill="#F2E4C8"/><path d="M-30,-16 h60" stroke="#E2CFA8" stroke-width="2" stroke-dasharray="5 4"/>`;
+      case 'dog_food': return bowl('#C9CDD2', '#E3E6EA', lv ? kib('#8A5A36') : empty, pawMark(TAG.dog));
+      case 'dog_water': return bowl('#C9CDD2', '#E3E6EA', lv ? wat : empty, `<path d="M0,-12 c3,4 4,5 4,7 a4,4 0 0 1 -8,0 c0,-2 1,-3 4,-7z" fill="${TAG.dog}"/>`);
+      case 'dog_ball': return `${sh(16)}<circle cx="0" cy="-14" r="14" fill="#D7E25A"/><path d="M-12,-22 q12,8 0,16 M12,-22 q-12,8 0,16" stroke="#FFFFFF" stroke-width="2.4" fill="none"/>`;
+      case 'dog_rope': return `${sh(26)}<path d="M-20,-10 C-8,-18 8,-4 20,-12" stroke="#D5503F" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M-20,-10 C-8,-18 8,-4 20,-12" stroke="#4E86C7" stroke-width="7" fill="none" stroke-dasharray="6 6" stroke-linecap="round"/><circle cx="-24" cy="-9" r="7" fill="#F2E4C8"/><circle cx="24" cy="-12" r="7" fill="#F2E4C8"/>`;
       case 'hh_tunnel': return `${sh(50)}<path d="M-44,-32 L36,-28 L36,0 L-44,-2Z" fill="#7FA36B"/><path d="M-30,-31 L-30,-2 M-12,-30 L-12,-1 M6,-29 L6,-1 M22,-29 L22,0" stroke="#6A8F58" stroke-width="2"/><ellipse cx="36" cy="-14" rx="10" ry="14" fill="#6A8F58"/><ellipse cx="36" cy="-14" rx="6" ry="10" fill="#3E5A35"/>`;
     }
     return '';

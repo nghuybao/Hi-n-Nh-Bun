@@ -6,7 +6,7 @@
   let started = false, last = 0;
   const pnow = () => performance.now();
   const reduce = () => document.documentElement.classList.contains('reduce-motion');
-  const SPEED = { cat: 84, rabbit: 116, hedgehog: 36 };
+  const SPEED = { cat: 84, rabbit: 116, hedgehog: 36, dog: 100 };
 
   /* ---------- Hình vẽ (mặt hướng sang phải, gốc toạ độ ở chân) ---------- */
   const ART = {
@@ -39,6 +39,19 @@
         <path d="M14,-30 C30,-30 38,-18 40,-10 C36,-4 22,-4 12,-6Z" fill="#F3E1C6"/><circle cx="40" cy="-10" r="3.4" fill="#2C2422"/><circle cx="24" cy="-18" r="2.6" fill="#3B2A22"/><ellipse cx="17" cy="-27" rx="4" ry="5" fill="#D9B88E"/></g>
       <g class="f-sleep"><path d="M-26,-2 L-32,-14 L-25,-15 L-27,-27 L-19,-24 L-17,-36 L-9,-30 L-4,-40 L2,-31 L9,-38 L12,-28 L20,-30 L20,-19 L27,-17 L22,-2Z" fill="#7A5535"/>
         <path d="M-18,-12 l-3,-8 M-8,-17 l-2,-9 M2,-18 l1,-9 M11,-14 l3,-8" stroke="#A8804F" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="18" cy="-6" rx="9" ry="6" fill="#F3E1C6"/><circle cx="26" cy="-5" r="2.6" fill="#2C2422"/><path d="M13,-8 q3,2.5 6,0" stroke="#3B2A22" stroke-width="1.4" fill="none" stroke-linecap="round"/></g>`,
+    dog: `<g class="f-up">
+        <g class="f-tail"><path d="M-30,-32 C-42,-38 -46,-50 -40,-58" stroke="#2F2A29" stroke-width="7" fill="none" stroke-linecap="round"/></g>
+        <rect x="-26" y="-16" width="10" height="16" rx="5" fill="#2A2525"/><rect x="10" y="-16" width="10" height="16" rx="5" fill="#2A2525"/>
+        <ellipse cx="-4" cy="-27" rx="32" ry="17" fill="#3A3534"/><path d="M14,-18 C24,-18 30,-24 30,-30" stroke="#C9A06A" stroke-width="6" fill="none" stroke-linecap="round"/>
+        <rect x="-18" y="-15" width="10" height="15" rx="5" fill="#3A3534"/><rect x="16" y="-15" width="10" height="15" rx="5" fill="#3A3534"/><rect x="16" y="-5" width="10" height="5" rx="2.5" fill="#C9A06A"/>
+        <g transform="translate(28,-46)"><path d="M-17,-4 C-24,-14 -22,-26 -12,-28 C-8,-20 -7,-12 -9,-4Z" fill="#262121"/><path d="M17,-4 C24,-14 22,-26 12,-28 C8,-20 7,-12 9,-4Z" fill="#262121"/>
+          <ellipse cx="0" cy="0" rx="18" ry="16" fill="#3A3534"/><ellipse cx="0" cy="8" rx="11" ry="7.5" fill="#C9A06A"/><circle cx="-8" cy="-8" r="2" fill="#C9A06A"/><circle cx="8" cy="-8" r="2" fill="#C9A06A"/>
+          <circle cx="-7" cy="-2" r="2.8" fill="#120E0E"/><circle cx="-6" cy="-3" r=".9" fill="#fff"/><circle cx="7" cy="-2" r="2.8" fill="#120E0E"/><circle cx="8" cy="-3" r=".9" fill="#fff"/>
+          <ellipse cx="0" cy="5" rx="3.6" ry="2.6" fill="#120E0E"/><path d="M0,7.6 q-3,3 -6,1 M0,7.6 q3,3 6,1" stroke="#5A3E2A" stroke-width="1.2" fill="none"/></g></g>
+      <g class="f-sleep"><path d="M-30,-10 C-46,-8 -48,6 -24,4" stroke="#2F2A29" stroke-width="7" fill="none" stroke-linecap="round"/>
+        <ellipse cx="-2" cy="-15" rx="36" ry="15" fill="#3A3534"/>
+        <g transform="translate(24,-13)"><path d="M-15,-2 C-22,-8 -22,-18 -14,-20 C-10,-14 -9,-8 -10,-2Z" fill="#262121"/><ellipse cx="0" cy="0" rx="17" ry="13" fill="#3A3534"/><ellipse cx="2" cy="6" rx="10" ry="6" fill="#C9A06A"/>
+          <path d="M-11,-1 q3,3 6,0 M4,-1 q3,3 6,0" stroke="#C9A06A" stroke-width="1.6" fill="none" stroke-linecap="round"/><ellipse cx="2" cy="3" rx="3" ry="2.2" fill="#120E0E"/></g></g>`,
   };
   function one(p) {
     return `<g class="friend ${p.kind}" id="fr-${p.id}" data-id="${p.id}" data-y="700" data-pose="up"><ellipse class="bun-shadow" cx="0" cy="0" rx="${p.kind === 'hedgehog' ? 30 : 36}" ry="6"/><g class="f-flip"><g class="f-in">${ART[p.kind] || ''}</g></g><g class="f-fx"></g></g>`;

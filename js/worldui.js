@@ -136,16 +136,26 @@
       <ul class="tips"><li>${ic('scale')}<span>${condition.tip}</span></li><li>${ic('food')}<span>Chất lượng bữa ăn gần đây: ${dietQuality}. Thức ăn dinh dưỡng giúp Bun lớn đều hơn, còn số lần cho ăn thì không làm Bun lớn nhanh hơn.</span></li>
         <li>${ic('paw')}<span>Hôm nay Bun đã đi dạo ${S.day.walks} lần và ăn ${S.day.treats} bánh thưởng.</span></li></ul>
       <h3 class="sec-title">Cân nặng theo ngày</h3>${spark()}
-      <p class="hint">Cân nặng 1 đến 3 kg là thang đo riêng của trò chơi để thấy Bun lớn dần, không phải cân nặng khỏe mạnh của một chú Corgi thật. Trong trò chơi nước uống tốn xu, còn chó thật luôn cần có nước sạch mọi lúc.</p>`;
+      <p class="hint">Cân nặng 1 đến 3 kg là thang đo riêng của trò chơi để thấy Bun lớn dần, không phải cân nặng khỏe mạnh của một ${B.species ? B.species().noun : 'chú cún'} thật. Trong trò chơi nước uống tốn xu, còn thú cưng thật luôn cần có nước sạch mọi lúc.</p>`;
   }
+  // Ghi chú lịch phòng bệnh theo loài của Bun (không tự đặt lịch, chỉ giải thích và nhắc hỏi bác sĩ thú y)
+  const AVA = '<a href="https://www.ava.com.au/policy/vaccination-of-dogs-and-cats" target="_blank" rel="noopener">Chính sách của AVA</a>';
+  const CARE_NOTES = {
+    cat: `<div class="note-box"><strong>Lịch tiêm không có một mẫu chung</strong><p>Hiệp hội Thú y Úc (AVA) xếp vắc-xin phòng giảm bạch cầu, herpes và calici (thường gộp thành mũi F3) là vắc-xin lõi cho mèo. Các mũi khác như bạch cầu mèo (FeLV) tùy vào việc mèo có ra ngoài hay không. Bác sĩ thú y quyết định lịch nhắc sau khi xét lối sống của từng con, nên ứng dụng không tự đặt lịch: bạn nhập ngày theo sổ tiêm và lời dặn của bác sĩ.</p>
+        <p>${AVA}. Thông tin này không thay cho tư vấn của bác sĩ thú y.</p></div>`,
+    rabbit: `<div class="note-box"><strong>Lịch tiêm của thỏ tùy nơi bạn sống</strong><p>Thỏ thường được tiêm phòng bệnh xuất huyết thỏ (RHDV). Ở những nơi có bệnh myxomatosis và có vắc-xin, bác sĩ có thể khuyên tiêm thêm mũi này. Lịch tiêm khác nhau theo từng nước, nên ứng dụng không tự đặt lịch: hãy hỏi bác sĩ thú y quen chữa thỏ và nhập ngày theo lời dặn.</p>
+        <p>Thỏ cũng cần cỏ khô mỗi ngày để mài răng và được kiểm tra răng định kỳ. Thông tin này không thay cho tư vấn của bác sĩ thú y.</p></div>`,
+    hedgehog: `<div class="note-box"><strong>Nhím kiểng thường không cần tiêm vắc-xin</strong><p>Điều quan trọng với nhím là khám định kỳ ở bác sĩ thú y quen chữa thú ngoại lai, giữ chuồng đủ ấm, cắt móng và theo dõi da, ve tai, răng và cân nặng. Bạn có thể dùng sổ này để ghi những lần khám và tẩy giun theo lời dặn của bác sĩ.</p>
+        <p>Thông tin này không thay cho tư vấn của bác sĩ thú y.</p></div>`,
+  };
   function careHTML(today) {
     const all = B.healthcare.list(), plan = all.filter((x) => x.status === 'planned').sort((a, b) => a.date < b.date ? -1 : 1), done = all.filter((x) => x.status === 'done').sort((a, b) => b.doneAt - a.doneAt);
     const plannedRows = plan.length ? `<ul class="hlist">${plan.map(careRowHTML).join('')}</ul>` : '<p class="empty">Chưa có lịch nào. Hãy thêm theo sổ tiêm và lời dặn của bác sĩ thú y.</p>';
     const doneRows = done.length ? `<ul class="hlist">${done.slice(0, 20).map(careRowHTML).join('')}</ul>` : '<p class="empty">Lịch sử sẽ hiện ở đây.</p>';
     return `<h3 class="sec-title" style="margin-top:0">Sắp tới</h3>${plannedRows}${healthFormHTML(today)}
       <h3 class="sec-title">Đã thực hiện</h3>${doneRows}
-      <div class="note-box"><strong>Lịch tiêm không có một mẫu chung</strong><p>Theo RSPCA Australia, vắc-xin lõi cho chó phòng bệnh care, viêm gan truyền nhiễm và parvo (thường gộp thành mũi C3). Chó con thường tiêm mũi đầu lúc 6 đến 8 tuần tuổi, nhắc lại mỗi 2 đến 4 tuần cho tới ít nhất 16 tuần tuổi; chó trưởng thành tiêm nhắc mỗi 1 đến 3 năm tùy loại vắc-xin. Hiệp hội Thú y Úc (AVA) nêu rằng bác sĩ thú y quyết định lịch nhắc sau khi xét lối sống và nguy cơ của từng con. Vì vậy ứng dụng không tự đặt lịch: bạn nhập ngày theo sổ tiêm và lời dặn của bác sĩ.</p>
-        <p><a href="https://kb.rspca.org.au/categories/companion-animals/dogs/caring-for-my-dog/what-vaccinations-should-my-dog-receive" target="_blank" rel="noopener">RSPCA Knowledgebase</a> · <a href="https://www.ava.com.au/policy/vaccination-of-dogs-and-cats" target="_blank" rel="noopener">Chính sách của AVA</a>. Thông tin này không thay cho tư vấn của bác sĩ thú y.</p></div>`;
+      ${CARE_NOTES[B.species ? B.species().id : 'dog'] || `<div class="note-box"><strong>Lịch tiêm không có một mẫu chung</strong><p>Theo RSPCA Australia, vắc-xin lõi cho chó phòng bệnh care, viêm gan truyền nhiễm và parvo (thường gộp thành mũi C3). Chó con thường tiêm mũi đầu lúc 6 đến 8 tuần tuổi, nhắc lại mỗi 2 đến 4 tuần cho tới ít nhất 16 tuần tuổi; chó trưởng thành tiêm nhắc mỗi 1 đến 3 năm tùy loại vắc-xin. Hiệp hội Thú y Úc (AVA) nêu rằng bác sĩ thú y quyết định lịch nhắc sau khi xét lối sống và nguy cơ của từng con. Vì vậy ứng dụng không tự đặt lịch: bạn nhập ngày theo sổ tiêm và lời dặn của bác sĩ.</p>
+        <p><a href="https://kb.rspca.org.au/categories/companion-animals/dogs/caring-for-my-dog/what-vaccinations-should-my-dog-receive" target="_blank" rel="noopener">RSPCA Knowledgebase</a> · <a href="https://www.ava.com.au/policy/vaccination-of-dogs-and-cats" target="_blank" rel="noopener">Chính sách của AVA</a>. Thông tin này không thay cho tư vấn của bác sĩ thú y.</p></div>`}`;
   }
   function careRowHTML(item) {
     let statusClass = '', statusLabel = '';

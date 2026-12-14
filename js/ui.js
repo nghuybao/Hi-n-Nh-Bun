@@ -316,12 +316,12 @@
       html += `<p class="hint" style="margin:0 0 10px">Thỉnh thoảng Bun tha về một món đồ nhỏ. Đã tìm thấy ${S.treasures.length}/${B.TREASURES.length}.</p><div class="treasures">${treasureCards}</div>`;
     } else {
       const currentTraits = B.traits().map((t) => `<span>${t.name}</span>`).join('');
-      html += `<div class="gen-card">${A.avatar(S.bun.outfit)}<div><strong>${esc(S.bun.name)} đời thứ ${S.bun.gen}</strong><p>Đang ở cùng bạn, ngày thứ ${B.gen.daysTogether()}.</p><div class="tags">${currentTraits}</div></div></div>`;
+      html += `<div class="gen-card">${A.avatar(S.bun.outfit)}<div><strong>${esc(S.bun.name)} đời thứ ${S.bun.gen}${B.SPECIES ? ` · ${B.species().label}` : ''}</strong><p>Đang ở cùng bạn, ngày thứ ${B.gen.daysTogether()}.</p><div class="tags">${currentTraits}</div></div></div>`;
       html += S.generations.slice().reverse().map((g) => {
         const highlightItems = g.highlights?.map((x) => `<li>${esc(x)}</li>`).join('') || '';
         const highlights = highlightItems ? '<ul>' + highlightItems + '</ul>' : '';
         const traitTags = (g.traits || []).map((t) => `<span>${esc(t)}</span>`).join('');
-        return `<div class="gen-card">${A.avatar(g.outfit)}<div><strong>${esc(g.name)} đời thứ ${g.gen}</strong>
+        return `<div class="gen-card">${A.avatar(g.outfit, g.species || 'dog')}<div><strong>${esc(g.name)} đời thứ ${g.gen}${B.SPECIES ? ` · ${B.species(g.species || 'dog').label}` : ''}</strong>
         <p>${U.fmtDateTime(g.bornAt)} đến ${U.fmtDateTime(g.endedAt)} · ${g.days} ngày bên nhau</p><p>${g.tasks} việc đã cùng hoàn thành · mức thân thiết: ${esc(g.bond)}</p>
         <div class="tags">${traitTags}</div>${highlights}</div></div>`;
       }).join('');
@@ -494,19 +494,70 @@
       <div class="row end"><button class="btn ghost" data-close>Để sau</button><button class="btn primary" data-open data-autofocus>${ic('sun')}Kéo rèm đón ngày mới (+5 xu)</button></div>` });
     m.body.addEventListener('click', (e) => { if (e.target.closest('[data-open]')) { m.close(); doMorning(); } });
   }
+  /* ---------- Chọn nhân vật: lúc bắt đầu và mỗi khi đón Bun đời mới ---------- */
+  function pickerHTML(selected, name) {
+    if (!B.SPECIES) return '';
+    const cards = B.SPECIES_ORDER.map((id) => {
+      const s = B.SPECIES[id], on = id === selected;
+      return `<button type="button" class="pick ${on ? 'on' : ''}" data-species="${id}" role="radio" aria-checked="${on}" aria-label="${s.label}: ${s.desc}">
+        ${A.portrait({ head: null, face: null, neck: 'bandana_blue', body: null }, 'sit', 'happy', id)}<strong>${s.label}</strong><small>${s.desc}</small></button>`;
+    }).join('');
+    return `<div class="pick-grid" role="radiogroup" aria-label="Chọn người bạn nhỏ">${cards}</div>
+      <label class="pick-name"><span>Đặt tên cho bạn nhỏ</span><input id="pickName" type="text" maxlength="20" value="${esc(name || 'Bun')}" autocomplete="off"></label>`;
+  }
+  // Gắn sự kiện chọn loài; trả về hàm đọc lựa chọn hiện tại
+  function bindPicker(body, selected) {
+    let pick = selected;
+    body.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-species]');
+      if (!card) return;
+      pick = card.dataset.species;
+      body.querySelectorAll('[data-species]').forEach((b) => { const on = b === card; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    });
+    return () => {
+      const input = body.querySelector ? body.querySelector('#pickName') : null;
+      const name = input ? input.value.trim().replace(/\s+/g, ' ').slice(0, 20) : '';
+      return { species: pick, name };
+    };
+  }
   function openIntro() {
-    const S = B.S;
-    const m = modal({ title: 'Chào mừng đến Hiên Nhà Bun', locked: true, html: `<div class="hello">${A.avatar(S.bun.outfit)}<div><p>Đây là Bun, và đây là căn phòng nhỏ của hai bạn. Mỗi khi bạn làm tốt hơn một chút, cuộc sống của Bun cũng tốt hơn một chút.</p></div></div>
+    const S = B.S, current = S.bun.species || 'dog', picker = pickerHTML(current, S.bun.name);
+    const hello = picker
+      ? `<p class="pick-lead">Đây là Bun, người bạn nhỏ sẽ sống cùng bạn trong căn phòng này. Bạn muốn Bun là bạn nào? Mỗi khi bạn làm tốt hơn một chút, cuộc sống của Bun cũng tốt hơn một chút.</p>${picker}`
+      : `<div class="hello">${A.avatar(S.bun.outfit)}<div><p>Đây là Bun, và đây là căn phòng nhỏ của hai bạn. Mỗi khi bạn làm tốt hơn một chút, cuộc sống của Bun cũng tốt hơn một chút.</p></div></div>`;
+    const m = modal({ title: 'Chào mừng đến Hiên Nhà Bun', cls: picker ? 'wide' : '', locked: true, html: `${hello}
       <ul class="tips"><li>${ic('check')}<span>Ghi việc cần làm vào sổ bên cạnh. Xong việc thì được xu, việc quan trọng được nhiều hơn.</span></li>
         <li>${ic('food')}<span>Dùng xu để cho Bun ăn, mua đồ và sửa sang căn nhà. Bấm vào Bun để vuốt ve.</span></li>
         <li>${ic('sun')}<span>Căn phòng chạy theo giờ thật: nắng sáng, đèn tối, và Bun đi ngủ khi đêm xuống.</span></li></ul>
       <div class="row end"><button class="btn primary" data-go data-autofocus>Vào nhà thôi</button></div>` });
+    const read = bindPicker(m.body, current);
     m.body.addEventListener('click', (e) => {
       if (!e.target.closest('[data-go]')) return;
+      const choice = read();
+      if (choice.name) S.bun.name = choice.name;
+      const changed = B.SPECIES?.[choice.species] && choice.species !== current;
+      if (changed) S.bun.species = choice.species;
       S.seenIntro = true;
-      B.mem.add({ key: 'first_day', icon: 'home', title: 'Ngày đầu tiên', text: 'Bun bước vào căn phòng nhỏ, ngửi khắp các góc rồi chọn chiếc hộp các-tông làm giường.' });
+      B.mem.add({ key: 'first_day', icon: 'home', title: 'Ngày đầu tiên', text: `${S.bun.name} bước vào căn phòng nhỏ, ngửi khắp các góc rồi chọn chiếc hộp các-tông làm giường.` });
       B.store.save(); m.close();
+      if (changed && B.scene?.build) { B.scene.build(); renderAll(); }
       B.bun.sayCat('day', 4500);
+    });
+  }
+  // Đón Bun đời mới: cho chọn lại loài và tên (mặc định giữ như đời trước)
+  function openNewGeneration() {
+    const S = B.S, old = S.bun.species || 'dog';
+    const m = modal({ title: 'Đón bạn nhỏ đời mới', cls: 'wide', locked: true, html: `<p class="pick-lead">Căn nhà vẫn vậy, chiếc giường vẫn ở chỗ cũ. Lần này bạn muốn đón ai về nhà?</p>${pickerHTML(old, S.bun.name)}
+      <div class="row end"><button class="btn primary" data-go data-autofocus>${ic('paw')}Đón về nhà</button></div>` });
+    const read = bindPicker(m.body, old);
+    m.body.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-go]')) return;
+      const choice = read();
+      B.gen.next(choice.species, choice.name);
+      m.close();
+      B.scene.build(); renderAll();
+      B.bun.welcome(13 * HOUR);
+      toast(`${esc(S.bun.name)} đời thứ ${S.bun.gen} đã về nhà. Một hành trình mới bắt đầu.`, { icon: 'home', ms: 6500 });
     });
   }
   function openAway() {
@@ -523,11 +574,13 @@
     m.body.addEventListener('click', (e) => {
       const tk = e.target.closest('[data-ticket]'), nx = e.target.closest('[data-next]');
       if (!tk && !nx) return;
-      if (tk) B.gen.useTicket(); else B.gen.next();
       ui.awayOpen = false; m.close();
+      // Đón đời mới thì cho chọn lại loài và tên trước
+      if (nx) return openNewGeneration();
+      B.gen.useTicket();
       B.scene.build(); renderAll();
-      B.bun.welcome(tk ? 72 * HOUR : 13 * HOUR);
-      toast(tk ? `${name} đã về nhà. Còn ${S.tickets} vé xe.` : `${name} đời thứ ${S.bun.gen} đã về nhà. Một hành trình mới bắt đầu.`, { icon: 'home', ms: 6500 });
+      B.bun.welcome(72 * HOUR);
+      toast(`${name} đã về nhà. Còn ${S.tickets} vé xe.`, { icon: 'home', ms: 6500 });
     });
   }
 

@@ -421,6 +421,19 @@ label.check input { width: 18px; height: 18px; accent-color: var(--corgi); }
 .tips .ic { color: var(--sage-d); margin-top: 1px; }
 .hello { display: flex; gap: 16px; align-items: center; margin-bottom: 12px; }
 .hello .bun-avatar { width: 84px; height: 84px; flex: none; }
+/* Chọn nhân vật */
+.pick-lead { margin: 0 0 12px; }
+.pick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+.pick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 8px 10px; border: 2px solid var(--line); border-radius: 18px; background: var(--ivory); color: var(--ink); text-align: center; cursor: pointer; transition: transform .15s var(--ease-out), border-color .15s, background .15s; }
+.pick:hover { transform: translateY(-2px); }
+.pick:focus-visible { outline: 3px solid var(--sage); outline-offset: 2px; }
+.pick.on { border-color: var(--brown); background: #FFF3D6; box-shadow: 0 3px 0 var(--line); }
+.pick .bun-portrait { width: 100%; max-width: 120px; aspect-ratio: 1 / 1.05; background: radial-gradient(circle at 50% 62%, #FFF3D6, #F3E6CC); }
+.pick strong { font-family: var(--font-h); font-size: 16px; color: var(--brown-d); margin-top: 4px; }
+.pick small { font-size: 12px; line-height: 1.35; color: var(--muted); }
+.pick-name { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-weight: 600; }
+.pick-name #pickName { flex: 1; max-width: 220px; padding: 8px 12px; border-radius: 12px; font: 700 16px var(--font-h); color: var(--brown-d); }
+@media (max-width: 640px) { .pick-grid { grid-template-columns: repeat(2, 1fr); } .pick small { display: none; } .pick-name { flex-wrap: wrap; } .pick-name #pickName { max-width: none; } }
 .plain-list { margin: 6px 0 0; padding-left: 20px; font-size: 14px; }
 .letter .modal-body { font-size: 15px; }
 .letter h2 { font-size: 23px; margin-bottom: 12px; }
@@ -587,7 +600,7 @@ label.check input { width: 18px; height: 18px; accent-color: var(--corgi); }
 .friend .f-in { transform-box: fill-box; transform-origin: 50% 100%; animation: breathe 3.6s ease-in-out infinite; }
 .friend.moving .f-in { animation: hop .32s ease-in-out infinite; }
 .friend.rabbit.moving .f-in { animation: hop .42s cubic-bezier(.3, .6, .4, 1) infinite; }
-.friend.cat .f-tail { transform-box: fill-box; transform-origin: 100% 100%; animation: wag 1.8s ease-in-out infinite alternate; }
+.friend.cat .f-tail, .friend.dog .f-tail { transform-box: fill-box; transform-origin: 100% 100%; animation: wag 1.8s ease-in-out infinite alternate; }
 .friend.rabbit .f-ears { transform-box: fill-box; transform-origin: 50% 100%; animation: twitch 4s ease-in-out infinite; }
 .friend.static .f-in { animation: none; }
 .fx-say { font: 700 15px var(--font-h); fill: var(--brown-d); paint-order: stroke; stroke: #fff; stroke-width: 5px; animation: floatUp 1.6s ease-out forwards; }
@@ -695,6 +708,39 @@ body.is-walking .hud-bottom, body.is-walking #actions { visibility: hidden; }
 .bun.slow .breath { animation-duration: 5.2s; }
 .bun.slow[data-pose=stand] .head-anchor { transform: translate(72px, -110px) rotate(6deg); }
 .bun.slow[data-pose=sit] .head-anchor { transform: translate(27px, -122px) rotate(7deg); }
+/* Loài khác cún: vị trí đầu theo dáng người của từng loài, gáy khi quay lưng */
+.bun .head-back { display: none; }
+.bun[data-pose=back] .head-back { display: block; }
+.bun[data-species=cat] .head-anchor { transform: translate(70px, -114px); }
+.bun[data-species=cat][data-pose=eat] .head-anchor { transform: translate(90px, -58px) rotate(30deg); }
+.bun[data-species=cat][data-pose=sit] .head-anchor { transform: translate(26px, -128px); }
+.bun[data-species=cat][data-pose=lie] .head-anchor { transform: translate(68px, -72px); }
+.bun[data-species=cat][data-pose=sleep] .head-anchor { transform: translate(82px, -34px) rotate(10deg); }
+.bun[data-species=cat][data-pose=back] .head-anchor { transform: translate(0, -120px); }
+.bun[data-species=cat][data-pose=back] .ear-in { fill: #8A837B; }
+.bun[data-species=cat] .pose-sit .tail { transform-origin: 0% 50%; }
+.bun[data-species=rabbit] .head-anchor { transform: translate(60px, -104px); }
+.bun[data-species=rabbit][data-pose=eat] .head-anchor { transform: translate(80px, -50px) rotate(30deg); }
+.bun[data-species=rabbit][data-pose=sit] .head-anchor { transform: translate(22px, -122px); }
+.bun[data-species=rabbit][data-pose=lie] .head-anchor { transform: translate(62px, -68px); }
+.bun[data-species=rabbit][data-pose=sleep] .head-anchor { transform: translate(76px, -30px) rotate(10deg); }
+.bun[data-species=rabbit][data-pose=back] .head-anchor { transform: translate(0, -118px); }
+.bun[data-species=rabbit][data-pose=back] .ear-in { fill: #E7DCCC; }
+.bun[data-species=rabbit] .tail { transform-origin: 50% 50%; }
+.bun[data-species=hedgehog] .head-anchor { transform: translate(62px, -82px); }
+.bun[data-species=hedgehog][data-pose=eat] .head-anchor { transform: translate(76px, -40px) rotate(28deg); }
+.bun[data-species=hedgehog][data-pose=sit] .head-anchor { transform: translate(16px, -104px); }
+.bun[data-species=hedgehog][data-pose=lie] .head-anchor { transform: translate(58px, -54px); }
+.bun[data-species=hedgehog][data-pose=sleep] .head-anchor { transform: translate(70px, -24px) rotate(10deg); }
+.bun[data-species=hedgehog][data-pose=back] .head-anchor { transform: translate(0, -100px); }
+.bun[data-species=hedgehog][data-pose=back] .ear-in { fill: #C9A67A; }
+.bun[data-species=hedgehog][data-pose=back] .head-base { fill: #7A5535; }
+.bun.slow[data-species=cat][data-pose=stand] .head-anchor { transform: translate(70px, -106px) rotate(6deg); }
+.bun.slow[data-species=cat][data-pose=sit] .head-anchor { transform: translate(26px, -120px) rotate(7deg); }
+.bun.slow[data-species=rabbit][data-pose=stand] .head-anchor { transform: translate(60px, -96px) rotate(6deg); }
+.bun.slow[data-species=rabbit][data-pose=sit] .head-anchor { transform: translate(22px, -114px) rotate(7deg); }
+.bun.slow[data-species=hedgehog][data-pose=stand] .head-anchor { transform: translate(62px, -76px) rotate(6deg); }
+.bun.slow[data-species=hedgehog][data-pose=sit] .head-anchor { transform: translate(16px, -98px) rotate(7deg); }
 .stress-meter { --c: #9C88AA; }
 .stress-row { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin: 0 0 4px; font-size: 13px; }
 
@@ -837,7 +883,7 @@ body.is-walking .hud-bottom, body.is-walking #actions { visibility: hidden; }
   .bun.walking .leg-nb, .bun.walking .leg-ff, .bun.walking .leg-nf, .bun.walking .leg-fb,
   .bun.running .leg-nb, .bun.running .leg-ff, .bun.running .leg-nf, .bun.running .leg-fb,
   .fx-heart, .fx-spark, .fx-zzz .z, .task-form input.shake, .pill,
-  .friend.cat .f-tail, .friend.rabbit .f-ears, .fx-say, .friend.hop .f-in, .wk-bfly {
+  .friend.cat .f-tail, .friend.dog .f-tail, .friend.rabbit .f-ears, .fx-say, .friend.hop .f-in, .wk-bfly {
     animation: none;
     transition: none;
   }

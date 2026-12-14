@@ -108,8 +108,12 @@
     return '';
   }
 
-  function head(outfit) {
-    const o = outfit || {};
+  // Loài đang vẽ: tham số truyền vào, hoặc loài của Bun hiện tại; cún là hình gốc trong tệp này
+  const speciesOf = (sp) => sp || B.S?.bun?.species || 'dog';
+  const creature = (sp) => (sp !== 'dog' && B.CREATURES ? B.CREATURES[sp] : null);
+  function head(outfit, species) {
+    const o = outfit || {}, cr = creature(speciesOf(species));
+    if (cr) return cr.head({ neck: neckwear(o.neck), hat: headwear(o.head), face: facewear(o.face) });
     return `<g class="bun-head">
       <g class="neckwear">${neckwear(o.neck)}</g>
       <g class="ear ear-l"><path d="M-36,-14 C-51,-40 -51,-70 -41,-86 C-26,-79 -10,-57 -6,-34Z" fill="${FUR}"/><path class="ear-in" d="M-34,-25 C-43,-45 -43,-63 -38,-74 C-28,-67 -17,-51 -14,-37Z" fill="${EAR}"/></g>
@@ -160,7 +164,7 @@
     else for (let yy = y + 12; yy < y + h - 12; yy += step) pattern += `<rect x="${x}" y="${yy}" width="${w}" height="${thickness}" fill="${g.pc}"/>`;
     return pattern;
   }
-  function knitPattern(g, box) {
+  function knitPattern(g, T, box) {
     const { x, y, w, h } = box;
     let pattern = '';
     for (let yy = y + 10; yy < y + h; yy += 13) {
@@ -170,7 +174,7 @@
     }
     return pattern;
   }
-  function zigPattern(g, box) {
+  function zigPattern(g, T, box) {
     const { x, y, w, h } = box, middle = y + h * 0.5;
     let path = `M${x},${middle}`;
     for (let xx = x; xx < x + w; xx += 16) path += ' l8,-9 l8,9';
@@ -178,7 +182,7 @@
     for (let xx = x + 12; xx < x + w; xx += 20) pattern += `<circle cx="${xx}" cy="${middle - 22}" r="2.6" fill="${g.pc}"/><circle cx="${xx + 10}" cy="${middle + 18}" r="2.6" fill="${g.pc}"/>`;
     return pattern;
   }
-  function flowerPattern(g, box) {
+  function flowerPattern(g, T, box) {
     const { x, y, w, h } = box;
     let pattern = '', row = 0;
     for (let yy = y + 14; yy < y + h - 6; yy += 22) {
@@ -188,22 +192,26 @@
     }
     return pattern;
   }
-  function pocketPattern(g, box) {
+  function pocketPattern(g, T, box) {
     const { x, y, w, h } = box, px = x + w * 0.42, py = y + h * 0.5;
     return `<rect x="${px}" y="${py}" width="24" height="18" rx="3" fill="${g.pc}"/><path d="M${px + 2},${py + 5} h20" stroke="${g.trim}" stroke-width="1.5" stroke-dasharray="3 2"/><path d="M${x + w * 0.5},${y} v${h}" stroke="${g.trim}" stroke-width="1.4" stroke-dasharray="4 3" opacity=".6"/>`;
   }
   const PATTERNS = { stripes: stripePattern, bands: stripePattern, knit: knitPattern, zig: zigPattern, flowers: flowerPattern, pocket: pocketPattern };
-  function garment(id, pose) {
-    const g = GARMENTS[id], T = TORSO[pose];
+  function garment(id, pose, species) {
+    const cr = creature(speciesOf(species));
+    const g = GARMENTS[id], T = cr ? cr.torso[pose] : TORSO[pose];
     if (!g || !T) return '';
     const cid = 'gc' + ++gid, x = T.box[0], y = T.box[1], w = T.box[2], h = T.box[3];
     const pat = PATTERNS[g.pat]?.(g, T, { x, y, w, h }) || '';
     const trim = T.trim.map((r) => `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" fill="${g.trim}"/>`).join('');
     const wings = g.wings ? `<ellipse cx="${T.wing[0] - 12}" cy="${T.wing[1] - 12}" rx="20" ry="12" fill="#fff" opacity=".85" transform="rotate(-24 ${T.wing[0] - 12} ${T.wing[1] - 12})"/><ellipse cx="${T.wing[0] + 14}" cy="${T.wing[1] - 12}" rx="20" ry="12" fill="#fff" opacity=".85" transform="rotate(24 ${T.wing[0] + 14} ${T.wing[1] - 12})"/>` : '';
-    return `${wings}<clipPath id="${cid}"><path d="${T.d}"/></clipPath><g clip-path="url(#${cid})"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${g.base}"/>${pat}${trim}</g><path d="${T.d}" fill="none" stroke="#3A2616" stroke-opacity=".12" stroke-width="2"/>`;
+    return `${wings}<clipPath id="${cid}"><path d="${T.d}"/></clipPath><g clip-path="url(#${cid})"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${g.base}"/>${pat}${trim}</g>${T.outline === false ? '' : `<path d="${T.d}" fill="none" stroke="#3A2616" stroke-opacity=".12" stroke-width="2"/>`}`;
   }
 
-  const poses = (bodyId) => { const G = (p) => garment(bodyId, p); return `
+  const poses = (bodyId, species) => {
+    const sp = speciesOf(species), cr = creature(sp), G = (p) => garment(bodyId, p, sp);
+    if (cr) return cr.poses(G);
+    return `
   <g class="pose pose-stand"><g class="bobber">
     <g class="leg leg-fb"><rect x="-64" y="-46" width="20" height="46" rx="9" fill="${FUR_D}"/><rect x="-64" y="-17" width="20" height="17" rx="8" fill="${CREAM_D}"/></g>
     <g class="leg leg-ff"><rect x="36" y="-48" width="19" height="48" rx="9" fill="${CREAM_D}"/></g>
@@ -253,19 +261,23 @@
 
   // Bun đầy đủ (dùng cho cả diễn viên trong phòng lẫn chân dung tĩnh)
   function bun(opts) {
-    const o = opts || {};
+    const o = opts || {}, sp = speciesOf(o.species);
     const idAttr = o.id ? `id="${o.id}"` : '';
-    return `<g class="bun ${o.cls || ''}" ${idAttr} data-pose="${o.pose || 'stand'}" data-eyes="${o.eyes || 'open'}" data-mouth="${o.mouth || 'open'}" data-mood="${o.mood || 'happy'}">
+    return `<g class="bun ${o.cls || ''}" ${idAttr} data-species="${sp}" data-pose="${o.pose || 'stand'}" data-eyes="${o.eyes || 'open'}" data-mouth="${o.mouth || 'open'}" data-mood="${o.mood || 'happy'}">
       <ellipse class="bun-shadow" cx="0" cy="0" rx="84" ry="11"/>
-      <g class="bun-flip"><g class="bun-inner">${poses(o.outfit?.body)}<g class="head-anchor">${head(o.outfit)}</g></g></g>
+      <g class="bun-flip"><g class="bun-inner">${poses(o.outfit?.body, sp)}<g class="head-anchor">${head(o.outfit, sp)}</g></g></g>
       <g class="bun-fx"></g>
     </g>`;
   }
-  function portrait(outfit, pose, mood) {
-    return `<svg class="bun-portrait" viewBox="-110 -235 220 250" aria-hidden="true">${bun({ pose: pose || 'sit', outfit, mood: mood || 'happy', mouth: mood === 'sad' ? 'sad' : 'open', cls: 'static' })}</svg>`;
+  // Khung nhìn của từng loài (tai thỏ cao, nhím thấp hơn cún)
+  const frameOf = (sp, key, dogBox) => creature(sp)?.boxes[key] || dogBox;
+  function portrait(outfit, pose, mood, species) {
+    const sp = speciesOf(species);
+    return `<svg class="bun-portrait" viewBox="${frameOf(sp, 'portrait', '-110 -235 220 250')}" aria-hidden="true">${bun({ pose: pose || 'sit', outfit, species: sp, mood: mood || 'happy', mouth: mood === 'sad' ? 'sad' : 'open', cls: 'static' })}</svg>`;
   }
-  function avatar(outfit) {
-    return `<svg class="bun-avatar" viewBox="-58 -92 116 140" aria-hidden="true"><g class="bun static" data-eyes="open" data-mouth="open">${head(outfit)}</g></svg>`;
+  function avatar(outfit, species) {
+    const sp = speciesOf(species);
+    return `<svg class="bun-avatar" viewBox="${frameOf(sp, 'avatar', '-58 -92 116 140')}" aria-hidden="true"><g class="bun static" data-species="${sp}" data-eyes="open" data-mouth="open">${head(outfit, sp)}</g></svg>`;
   }
 
   /* ---------- Nội thất ---------- */
@@ -371,7 +383,7 @@
         <circle cx="26" cy="-14" r="11" fill="#F2C14E"/><path d="M-52,22 Q-28,-16 -4,12 Q14,-8 52,18 L52,38 L-52,38Z" fill="#9DB08A"/><path d="M-52,30 Q-10,8 52,28 L52,38 L-52,38Z" fill="#7F9A72"/>`;
     if (id === 'wall2')
       return `<rect x="-48" y="-58" width="96" height="116" rx="5" fill="#96693F"/><rect x="-40" y="-50" width="80" height="100" fill="#F3E6CC"/>
-        <g transform="translate(0,14) scale(.6)" class="bun static" data-eyes="open" data-mouth="open">${head(outfit)}</g>`;
+        <g transform="translate(0,14) scale(.6)" class="bun static" data-species="${speciesOf()}" data-eyes="open" data-mouth="open">${head(outfit)}</g>`;
     if (id === 'wall3') {
       let ticks = '';
       for (let i = 0; i < 12; i++) {
@@ -493,7 +505,8 @@
     if (s === 'body') return `<svg viewBox="-120 -215 240 232" aria-hidden="true">${bun({ pose: 'stand', outfit: { body: item.id }, cls: 'static' })}</svg>`;
     if (s === 'head' || s === 'face' || s === 'neck') {
       const o = { [s]: item.id };
-      return `<svg viewBox="-66 -96 132 170" aria-hidden="true"><g class="bun static" data-eyes="open" data-mouth="open">${head(o)}</g></svg>`;
+      const sp = speciesOf();
+      return `<svg viewBox="${frameOf(sp, 'head', '-66 -96 132 170')}" aria-hidden="true"><g class="bun static" data-species="${sp}" data-eyes="open" data-mouth="open">${head(o, sp)}</g></svg>`;
     }
     return '';
   }
