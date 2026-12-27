@@ -1,4 +1,4 @@
-/* Hiên Nhà Bun — hình vẽ riêng cho từng loài Bun có thể chọn: mèo, thỏ, nhím.
+/* Hiên Nhà Bun — hình vẽ riêng cho từng loài Bun có thể chọn: mèo, thỏ, nhím, phốc hươu, trăn hoàng gia, koala.
    Cún là hình gốc trong art.js. Mỗi loài có đủ 4 dáng người (đứng, ngồi, nằm, quay lưng), cùng tên lớp
    với cún (ear, tail, leg-*, breath, eyes-*, mouth-*...) để mọi hoạt ảnh, áo, mũ, kính và khăn vẫn dùng chung.
    Toạ độ: gốc ở chân, mặt quay sang phải; đầu vẽ nhìn thẳng và được đặt vào chỗ qua .head-anchor trong CSS. */
@@ -278,5 +278,228 @@
   </g>`,
   };
 
-  B.CREATURES = { cat, rabbit, hedgehog };
+  /* ================= Phốc hươu (Min Pin) đỏ nâu ================= */
+  // Phốc hươu đỏ: lông đỏ nâu một màu, lưng sẫm hơn, ngực và mõm sáng hơn chút. Tên khóa giữ như cũ (black = màu lông chính)
+  const K = { black: '#9A4A26', blackL: '#7E3A1E', tan: '#B0603A', tanL: '#C47A52', tanD: '#86401F', ear: '#D9A08C', nose: '#1A1110', iris: '#3A2216', eye: '#140E0C' };
+  const MIN_BODY = {
+    stand: 'M-80,-92 C-82,-114 -56,-122 -26,-120 C4,-118 30,-120 48,-114 C64,-108 68,-90 62,-76 C56,-64 38,-60 10,-60 C-26,-60 -54,-58 -68,-66 C-78,-72 -80,-82 -80,-92Z',
+    sit: 'M-44,-10 C-56,-46 -36,-112 2,-118 C30,-122 46,-102 44,-70 C42,-40 38,-14 30,0 L-34,0 C-40,0 -43,-4 -44,-10Z',
+    lie: 'M-90,-28 C-94,-58 -60,-66 -20,-64 C20,-62 54,-62 66,-46 C76,-32 72,-10 58,-2 L-70,-2 C-86,-4 -90,-16 -90,-28Z',
+    back: 'M-40,0 C-54,-34 -40,-104 0,-110 C40,-104 54,-34 40,0Z',
+  };
+  // Chân cao mảnh, nửa dưới sáng màu hơn một chút
+  const pinLeg = (cls, x, w, top, fur, sock) => `<g class="leg ${cls}"><rect x="${x}" y="${top}" width="${w}" height="${-top}" rx="${w / 2}" fill="${fur}"/><rect x="${x}" y="-26" width="${w}" height="26" rx="${w / 2}" fill="${sock}"/><ellipse cx="${x + w / 2 + 2}" cy="-3" rx="${w / 2 + 3}" ry="4" fill="${sock}"/></g>`;
+  const minpin = {
+    scale: 0.9,
+    boxes: { avatar: '-62 -104 124 152', portrait: '-112 -256 224 272', head: '-62 -104 124 182' },
+    torso: {
+      stand: torso(MIN_BODY.stand, [-70, -124, 118, 66], 11, [-12, -116], 'x'),
+      sit: torso(MIN_BODY.sit, [-48, -124, 96, 66], 11, [-10, -112], 'y'),
+      lie: torso(MIN_BODY.lie, [-66, -68, 110, 66], 11, [-8, -62], 'x'),
+      back: torso(MIN_BODY.back, [-50, -110, 100, 80], 11, [0, -92], 'y'),
+    },
+    head(o) {
+      const ear = (s) => `<g class="ear ear-${s < 0 ? 'l' : 'r'}"><path d="M${30 * s},-24 L${50 * s},-98 L${8 * s},-42Z" fill="${K.black}" stroke="${K.black}" stroke-width="6" stroke-linejoin="round"/><path class="ear-in" d="M${30 * s},-34 L${45 * s},-84 L${16 * s},-44Z" fill="${K.ear}"/></g>`;
+      const base = `<path class="head-base" d="M-44,-4 C-44,-32 -24,-42 0,-42 C24,-42 44,-32 44,-4 C44,18 28,34 0,34 C-28,34 -44,18 -44,-4Z" fill="${K.black}"/>
+        <g class="head-back"><path d="M-20,-38 C-8,-44 8,-44 20,-38" stroke="${K.blackL}" stroke-width="4" fill="none" stroke-linecap="round"/></g>`;
+      const face = `<path d="M-23,6 C-28,22 -15,34 0,34 C15,34 28,22 23,6 C14,-1 -14,-1 -23,6Z" fill="${K.tan}"/>
+        <ellipse cx="-30" cy="10" rx="7" ry="6" fill="${K.tan}"/><ellipse cx="30" cy="10" rx="7" ry="6" fill="${K.tan}"/>
+        ${brows(K.blackL)}
+        <g class="eyes eyes-open"><circle cx="-19" cy="-8" r="6.6" fill="${K.iris}"/><circle cx="-19" cy="-8" r="4.4" fill="${K.eye}"/><circle cx="-16.8" cy="-10.6" r="2.2" fill="#fff"/>
+          <circle cx="19" cy="-8" r="6.6" fill="${K.iris}"/><circle cx="19" cy="-8" r="4.4" fill="${K.eye}"/><circle cx="21.2" cy="-10.6" r="2.2" fill="#fff"/></g>
+        ${closedEyes(K.eye, 19)}${blush(29, 13)}
+        <g class="mouth mouth-open"><path d="M-12,18 Q-6,23 0,18 Q6,23 12,18 Q10,30 0,31 Q-10,30 -12,18Z" fill="${MOUTH}"/><path class="tongue" d="M-5,23 Q0,20 5,23 L5,29 Q0,36 -5,29Z" fill="${TONGUE}"/></g>
+        <g class="mouth mouth-calm"><path d="M-9,18 Q-4,23 0,18 Q4,23 9,18" stroke="${K.nose}" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>
+        <g class="mouth mouth-sad"><path d="M-7,23 Q0,17 7,23" stroke="${K.nose}" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>
+        <path class="nose" d="M-7,6 C-7,2 7,2 7,6 C7,10 3,13 0,13 C-3,13 -7,10 -7,6Z" fill="${K.nose}"/><ellipse cx="-2.2" cy="5" rx="2.2" ry="1.1" fill="#fff" opacity=".3"/>`;
+      return wrapHead(o, '', ear(-1) + ear(1), base, face);
+    },
+    poses: (G) => `
+  <g class="pose pose-stand"><g class="bobber">
+    ${pinLeg('leg-fb', -62, 12, -72, K.blackL, K.tanD)}
+    ${pinLeg('leg-ff', 38, 12, -72, K.blackL, K.tanD)}
+    <g class="tail"><path d="M-76,-100 C-88,-110 -92,-128 -86,-142" stroke="${K.black}" stroke-width="9" fill="none" stroke-linecap="round"/></g>
+    <g class="breath">
+      <path d="${MIN_BODY.stand}" fill="${K.black}"/>
+      <path d="M-50,-62 C-20,-56 20,-56 44,-62 C24,-68 -24,-70 -50,-62Z" fill="${K.tan}"/>${G('stand')}
+      <path d="M40,-114 C60,-116 72,-100 68,-82 C66,-70 56,-62 42,-61 C50,-76 50,-98 40,-114Z" fill="${K.tan}"/>
+      <path d="M-70,-104 C-50,-116 -10,-118 20,-114" stroke="${K.blackL}" stroke-width="3" fill="none" opacity=".7" stroke-linecap="round"/>
+    </g>
+    ${pinLeg('leg-nb', -74, 13, -74, K.black, K.tan)}
+    ${pinLeg('leg-nf', 50, 13, -74, K.black, K.tan)}
+  </g></g>
+  <g class="pose pose-sit">
+    <g class="tail"><path d="M-40,-8 C-58,-6 -66,-18 -64,-30" stroke="${K.black}" stroke-width="8" fill="none" stroke-linecap="round"/></g>
+    <rect x="28" y="-66" width="12" height="66" rx="6" fill="${K.blackL}"/><rect x="28" y="-24" width="12" height="24" rx="6" fill="${K.tanD}"/>
+    <g class="breath">
+      <path d="${MIN_BODY.sit}" fill="${K.black}"/>
+      <path d="M10,-114 C30,-116 42,-100 40,-80 C38,-68 30,-60 20,-58 C22,-76 20,-98 10,-114Z" fill="${K.tan}"/>${G('sit')}
+    </g>
+    <ellipse cx="-18" cy="-26" rx="26" ry="26" fill="${K.black}"/>
+    <path d="M-38,-36 C-30,-48 -12,-50 0,-42" stroke="${K.blackL}" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="-4" cy="-5" rx="18" ry="6" fill="${K.tan}"/>
+    <rect x="14" y="-66" width="12" height="66" rx="6" fill="${K.black}"/><rect x="14" y="-24" width="12" height="24" rx="6" fill="${K.tan}"/>
+  </g>
+  <g class="pose pose-lie">
+    <g class="tail"><path d="M-86,-30 C-104,-36 -112,-50 -108,-62" stroke="${K.black}" stroke-width="8" fill="none" stroke-linecap="round"/></g>
+    <ellipse cx="66" cy="-9" rx="18" ry="6" fill="${K.tanD}"/>
+    <g class="breath">
+      <path d="${MIN_BODY.lie}" fill="${K.black}"/>${G('lie')}
+      <path d="M42,-60 C62,-60 74,-44 72,-28 C70,-14 62,-4 54,-2 L38,-2 C48,-20 50,-42 42,-60Z" fill="${K.tan}"/>
+    </g>
+    <ellipse cx="-104" cy="-6" rx="22" ry="7" fill="${K.tan}"/>
+    <ellipse cx="82" cy="-6" rx="22" ry="6" fill="${K.tan}"/>
+  </g>
+  <g class="pose pose-back">
+    <rect x="-34" y="-30" width="12" height="30" rx="6" fill="${K.tan}"/><rect x="22" y="-30" width="12" height="30" rx="6" fill="${K.tan}"/>
+    <g class="breath"><path d="${MIN_BODY.back}" fill="${K.black}"/>${G('back')}</g>
+    <g class="tail"><path d="M0,-30 C2,-50 -2,-66 6,-82" stroke="${K.black}" stroke-width="9" fill="none" stroke-linecap="round"/></g>
+  </g>`,
+  };
+
+  /* ================= Trăn hoàng gia (ball python): không có chân, thân là chuỗi khúc tròn ================= */
+  // Trăn trắng (leucistic): thân trắng sữa ánh xanh nhạt và hồng đào, vảy mờ, mõm hồng, mắt đỏ hồng
+  // Tên khóa giữ như cũ: base = màu thân, tan/tanL = ánh xanh và hồng đào, line = viền xanh xám để trăn trắng không chìm vào nền sáng
+  const P = { base: '#F3F6F6', baseD: '#D5E1E6', tan: '#D3E6EF', tanL: '#F5DCCB', line: '#9FB3BF', belly: '#FCF8F0', iris: '#B0474F', tongue: '#D9606C', snout: '#F2BDB4' };
+  // Vảy: vài đường cong nhỏ màu xanh xám nhạt, xếp so le như lớp vảy
+  const scales = (cx, cy, rx, ry) => {
+    let d = '';
+    for (let r = 0; r < 2; r++) for (let k = -1; k <= 1; k++) {
+      const x = cx + k * rx * 0.42 + (r % 2) * rx * 0.21, y = cy - ry * (0.52 - r * 0.3), w = rx * 0.17;
+      d += `M${(x - w).toFixed(1)},${y.toFixed(1)} q${w.toFixed(1)},${(w * 0.9).toFixed(1)} ${(w * 2).toFixed(1)},0 `;
+    }
+    return `<path d="${d}" stroke="${P.baseD}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+  };
+  // Một khúc thân: trắng, mảng ánh xanh hoặc hồng đào trên lưng, bụng màu kem, viền mảnh
+  const bead = (cx, cy, rx, ry, i) => {
+    const tint = `<ellipse cx="${cx - rx * 0.1}" cy="${cy - ry * 0.4}" rx="${rx * 0.55}" ry="${ry * 0.32}" fill="${i % 3 === 1 ? P.tanL : P.tan}" opacity=".75"/>`;
+    return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${P.base}" stroke="${P.line}" stroke-width="1.8"/>${tint}<ellipse cx="${cx}" cy="${cy + ry * 0.58}" rx="${rx * 0.78}" ry="${ry * 0.3}" fill="${P.belly}"/>${scales(cx, cy, rx, ry)}`;
+  };
+  const beads = (list, segs) => list.map((b, i) => (segs ? `<g class="seg">${bead(...b, i)}</g>` : bead(...b, i))).join('');
+  // Vòng cuộn tròn: các vòng chồng lên nhau, vòng trên nhỏ dần
+  const ring = (cx, cy, rx, ry, n) => {
+    let marks = '';
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * (0.12 + (0.76 * i) / Math.max(1, n - 1)), x = cx - Math.cos(a) * rx * 0.78, y = cy - Math.sin(a) * ry * 0.25;
+      marks += `<ellipse cx="${x.toFixed(1)}" cy="${(y - ry * 0.2).toFixed(1)}" rx="${(rx * 0.17).toFixed(1)}" ry="${(ry * 0.34).toFixed(1)}" fill="${i % 3 === 1 ? P.tanL : P.tan}" opacity=".8"/>`;
+      marks += `<path d="M${(x - rx * 0.07).toFixed(1)},${(y - ry * 0.05).toFixed(1)} q${(rx * 0.07).toFixed(1)},${(ry * 0.22).toFixed(1)} ${(rx * 0.14).toFixed(1)},0" stroke="${P.baseD}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+    }
+    return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${P.base}" stroke="${P.line}" stroke-width="1.8"/><path d="M${cx - rx * 0.92},${cy + ry * 0.25} C${cx - rx * 0.5},${cy + ry * 1.05} ${cx + rx * 0.5},${cy + ry * 1.05} ${cx + rx * 0.92},${cy + ry * 0.25} C${cx + rx * 0.5},${cy + ry * 0.7} ${cx - rx * 0.5},${cy + ry * 0.7} ${cx - rx * 0.92},${cy + ry * 0.25}Z" fill="${P.belly}"/>${marks}`;
+  };
+  const COIL = `${ring(0, -15, 58, 17, 6)}${ring(-4, -35, 48, 16, 5)}${ring(2, -54, 36, 14, 4)}`;
+  const snake = {
+    scale: 1,
+    noBody: true,
+    boxes: { avatar: '-60 -96 120 146', portrait: '-110 -206 220 222', head: '-60 -96 120 172' },
+    torso: {},
+    head(o) {
+      const base = `<path class="head-base" d="M-46,2 C-46,-26 -26,-38 0,-38 C26,-38 46,-26 46,2 C46,22 26,30 0,30 C-26,30 -46,22 -46,2Z" fill="${P.base}" stroke="${P.line}" stroke-width="2"/>
+        <g class="head-back"><path d="M-14,-34 C-6,-20 6,-20 14,-34 C8,-38 -8,-38 -14,-34Z" fill="${P.tan}" stroke="${P.line}" stroke-width="2"/><ellipse cx="-26" cy="-10" rx="8" ry="10" fill="${P.tan}" stroke="${P.line}" stroke-width="2"/><ellipse cx="26" cy="-10" rx="8" ry="10" fill="${P.tan}" stroke="${P.line}" stroke-width="2"/></g>`;
+      // Mặt trăn trắng: đỉnh đầu ánh xanh nhạt, vảy mờ, mõm hồng đào, mắt đỏ hồng
+      const face = `<path d="M-45,2 C-42,26 -20,32 0,32 C20,32 42,26 45,2 C30,9 14,8 0,8 C-14,8 -30,9 -45,2Z" fill="${P.belly}"/>
+        <path d="M-30,-24 C-16,-34 16,-34 30,-24 C18,-28 -18,-28 -30,-24Z" fill="${P.tan}" opacity=".8"/>
+        <path d="M-18,-30 q4,3 8,0 M-4,-32 q4,3 8,0 M10,-30 q4,3 8,0 M-32,-18 q4,3 8,0 M24,-18 q4,3 8,0" stroke="${P.baseD}" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+        <path d="M-30,9 C-20,15 20,15 30,9 C20,19 -20,19 -30,9Z" fill="${P.snout}" opacity=".7"/>
+        ${brows(P.line)}
+        <g class="eyes eyes-open"><circle cx="-20" cy="-6" r="7.4" fill="${P.iris}"/><circle cx="-20" cy="-6" r="7.4" fill="none" stroke="${P.line}" stroke-width="1.6"/><circle cx="-17.4" cy="-9" r="2.6" fill="#fff"/><circle cx="-22" cy="-3" r="1.2" fill="#fff" opacity=".7"/>
+          <circle cx="20" cy="-6" r="7.4" fill="${P.iris}"/><circle cx="20" cy="-6" r="7.4" fill="none" stroke="${P.line}" stroke-width="1.6"/><circle cx="22.6" cy="-9" r="2.6" fill="#fff"/><circle cx="18" cy="-3" r="1.2" fill="#fff" opacity=".7"/></g>
+        ${closedEyes('#7C8F9B', 20)}${blush(31, 8)}
+        <ellipse cx="-6" cy="3" rx="1.6" ry="1.1" fill="#C9A3A0"/><ellipse cx="6" cy="3" rx="1.6" ry="1.1" fill="#C9A3A0"/>
+        <g class="mouth mouth-open"><path d="M-16,13 Q0,24 16,13 Q0,30 -16,13Z" fill="${MOUTH}"/><path class="tongue-flick" d="M0,18 L0,34 L-4,40 M0,34 L4,40" stroke="${P.tongue}" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+        <g class="mouth mouth-calm"><path d="M-16,13 Q0,22 16,13" stroke="${P.line}" stroke-width="2.2" fill="none" stroke-linecap="round"/><path class="tongue-flick" d="M0,17 L0,32 L-4,38 M0,32 L4,38" stroke="${P.tongue}" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+        <g class="mouth mouth-sad"><path d="M-10,19 Q0,13 10,19" stroke="${P.line}" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>`;
+      return wrapHead(o, '', '', base, face);
+    },
+    poses: () => `
+  <g class="pose pose-stand"><g class="bobber">
+    ${beads([[-106, -9, 8, 7], [-92, -11, 11, 10], [-74, -14, 14, 13], [-52, -16, 17, 15], [-26, -17, 18, 17], [0, -18, 19, 18]], true)}
+    ${beads([[24, -20, 19, 19], [42, -34, 18, 19], [52, -54, 17, 18], [58, -74, 16, 17]])}
+  </g></g>
+  <g class="pose pose-sit">
+    <g class="breath">${COIL}${beads([[16, -66, 15, 14], [20, -80, 14, 14]])}</g>
+  </g>
+  <g class="pose pose-lie">
+    <g class="breath">${beads([[-118, -7, 7, 6], [-104, -8, 10, 8], [-86, -10, 13, 11], [-62, -12, 16, 13], [-34, -13, 18, 14], [-6, -14, 19, 15], [22, -14, 19, 15], [48, -13, 18, 14], [70, -13, 17, 14]])}</g>
+  </g>
+  <g class="pose pose-back">
+    <g class="breath">${COIL}${beads([[0, -66, 15, 14], [0, -82, 14, 14]])}</g>
+  </g>`,
+  };
+
+  /* ================= Koala xám ================= */
+  const Q = { fur: '#8F949B', furD: '#737880', furL: '#C3C7CC', cream: '#F4F2EE', creamD: '#DEDAD3', nose: '#262224', eye: '#1E1A1A' };
+  const KO_BODY = {
+    stand: 'M-76,-58 C-80,-92 -48,-104 -12,-102 C24,-100 50,-90 58,-68 C62,-52 54,-36 36,-32 C6,-28 -40,-28 -62,-34 C-74,-40 -76,-48 -76,-58Z',
+    sit: 'M-56,-4 C-70,-48 -46,-104 0,-106 C40,-106 60,-80 58,-50 C56,-24 48,-6 36,0 L-46,0 C-52,0 -55,-1 -56,-4Z',
+    lie: 'M-86,-26 C-90,-56 -56,-64 -16,-62 C22,-60 54,-60 64,-44 C72,-30 68,-8 54,-2 L-66,-2 C-82,-4 -86,-14 -86,-26Z',
+    back: 'M-46,0 C-60,-34 -46,-96 0,-100 C46,-96 60,-34 46,0Z',
+  };
+  // Lông tai xù: vòng răng cưa mềm quanh tai
+  const fluff = (cx, cy, r, fill) => `<path d="${spikes(cx, cy, r, r, 0, 360, 9, 0.16)}" fill="${fill}" stroke="${fill}" stroke-width="3" stroke-linejoin="round"/>`;
+  const koLeg = (cls, x, w, fur) => `<g class="leg ${cls}"><rect x="${x}" y="-40" width="${w}" height="40" rx="${w / 2}" fill="${fur}"/><ellipse cx="${x + w / 2 + 2}" cy="-4" rx="${w / 2 + 3}" ry="5" fill="${Q.furD}"/><path d="M${x + w - 2},-6 l4,2 M${x + w - 4},-2 l4,2" stroke="${Q.nose}" stroke-width="1.6" stroke-linecap="round" opacity=".6"/></g>`;
+  const koala = {
+    scale: 0.95,
+    boxes: { avatar: '-72 -96 144 150', portrait: '-120 -232 240 248', head: '-72 -96 144 176' },
+    torso: {
+      stand: torso(KO_BODY.stand, [-66, -106, 112, 74], 11, [-14, -98], 'x'),
+      sit: torso(KO_BODY.sit, [-60, -110, 116, 66], 11, [-10, -100], 'y'),
+      lie: torso(KO_BODY.lie, [-66, -64, 108, 64], 11, [-10, -58], 'x'),
+      back: torso(KO_BODY.back, [-54, -100, 108, 76], 11, [0, -84], 'y'),
+    },
+    head(o) {
+      // Tai tròn to màu xám, túm lông trắng xù ở giữa như koala thật
+      const ear = (s) => `<g class="ear ear-${s < 0 ? 'l' : 'r'}"><circle cx="${47 * s}" cy="-27" r="25" fill="${Q.fur}"/>${fluff(50 * s, -26, 15, Q.cream)}<circle class="ear-in" cx="${49 * s}" cy="-26" r="7" fill="${Q.creamD}"/></g>`;
+      const base = `<path class="head-base" d="M-48,0 C-48,-30 -28,-42 0,-42 C28,-42 48,-30 48,0 C48,22 30,34 0,34 C-30,34 -48,22 -48,0Z" fill="${Q.fur}"/>
+        <g class="head-back"><path d="M-30,-30 C-14,-40 14,-40 30,-30" stroke="${Q.furL}" stroke-width="4" fill="none" stroke-linecap="round"/></g>`;
+      const face = `<ellipse cx="0" cy="18" rx="24" ry="15" fill="${Q.furL}"/><ellipse cx="0" cy="27" rx="13" ry="7" fill="${Q.cream}"/>
+        ${brows(Q.furD)}
+        <g class="eyes eyes-open"><circle cx="-23" cy="-8" r="4.8" fill="${Q.eye}"/><circle cx="-21.6" cy="-9.8" r="1.6" fill="#fff"/><circle cx="23" cy="-8" r="4.8" fill="${Q.eye}"/><circle cx="24.4" cy="-9.8" r="1.6" fill="#fff"/></g>
+        ${closedEyes(Q.eye, 23)}${blush(32, 6)}
+        <g class="mouth mouth-open"><path d="M-7,22 Q0,32 7,22Z" fill="${MOUTH}"/><path class="tongue" d="M-3,26 Q0,24 3,26 L2,29 Q0,31 -2,29Z" fill="${TONGUE}"/></g>
+        <g class="mouth mouth-calm"><path d="M-6,22 Q0,27 6,22" stroke="${Q.nose}" stroke-width="2" fill="none" stroke-linecap="round"/></g>
+        <g class="mouth mouth-sad"><path d="M-6,26 Q0,21 6,26" stroke="${Q.nose}" stroke-width="2" fill="none" stroke-linecap="round"/></g>
+        <path class="nose" d="M-11,-6 C-11,-16 11,-16 11,-6 L10,10 C10,18 -10,18 -10,10Z" fill="${Q.nose}"/><ellipse cx="-4" cy="-8" rx="3" ry="4.5" fill="#fff" opacity=".22"/>`;
+      return wrapHead(o, '', ear(-1) + ear(1), base, face);
+    },
+    poses: (G) => `
+  <g class="pose pose-stand"><g class="bobber">
+    ${koLeg('leg-fb', -60, 18, Q.furD)}
+    ${koLeg('leg-ff', 28, 18, Q.furD)}
+    <g class="tail"><ellipse cx="-76" cy="-62" rx="8" ry="7" fill="${Q.furL}"/></g>
+    <g class="breath">
+      <path d="${KO_BODY.stand}" fill="${Q.fur}"/>
+      <ellipse cx="-64" cy="-58" rx="12" ry="20" fill="${Q.furL}"/><circle cx="-66" cy="-66" r="2" fill="#fff" opacity=".7"/><circle cx="-60" cy="-52" r="2" fill="#fff" opacity=".7"/>${G('stand')}
+      <path d="M30,-96 C52,-96 62,-80 58,-62 C56,-48 46,-38 34,-36 C42,-54 42,-78 30,-96Z" fill="${Q.cream}"/>
+    </g>
+    ${koLeg('leg-nb', -74, 21, Q.fur)}
+    ${koLeg('leg-nf', 38, 20, Q.fur)}
+  </g></g>
+  <g class="pose pose-sit">
+    <g class="tail"><ellipse cx="-46" cy="-10" rx="8" ry="6" fill="${Q.furL}"/></g>
+    <g class="breath">
+      <path d="${KO_BODY.sit}" fill="${Q.fur}"/>
+      <ellipse cx="18" cy="-50" rx="28" ry="44" fill="${Q.cream}"/>${G('sit')}
+    </g>
+    <ellipse cx="-18" cy="-24" rx="30" ry="26" fill="${Q.fur}"/>
+    <ellipse cx="0" cy="-6" rx="24" ry="8" fill="${Q.furD}"/>
+    <rect x="10" y="-62" width="18" height="50" rx="9" fill="${Q.fur}"/><ellipse cx="20" cy="-14" rx="11" ry="7" fill="${Q.furD}"/>
+  </g>
+  <g class="pose pose-lie">
+    <g class="tail"><ellipse cx="-86" cy="-30" rx="8" ry="6" fill="${Q.furL}"/></g>
+    <ellipse cx="64" cy="-9" rx="18" ry="7" fill="${Q.furD}"/>
+    <g class="breath">
+      <path d="${KO_BODY.lie}" fill="${Q.fur}"/>${G('lie')}
+      <path d="M40,-58 C60,-58 72,-42 70,-26 C68,-12 62,-4 52,-2 L34,-2 C44,-20 46,-42 40,-58Z" fill="${Q.cream}"/>
+    </g>
+    <ellipse cx="-100" cy="-7" rx="22" ry="8" fill="${Q.furD}"/>
+    <ellipse cx="80" cy="-7" rx="20" ry="7" fill="${Q.furD}"/>
+  </g>
+  <g class="pose pose-back">
+    <ellipse cx="-28" cy="-5" rx="18" ry="7" fill="${Q.furD}"/><ellipse cx="28" cy="-5" rx="18" ry="7" fill="${Q.furD}"/>
+    <g class="breath"><path d="${KO_BODY.back}" fill="${Q.fur}"/><ellipse cx="0" cy="-26" rx="26" ry="18" fill="${Q.furL}"/>${G('back')}</g>
+    <g class="tail"><ellipse cx="0" cy="-22" rx="8" ry="7" fill="${Q.furL}"/></g>
+  </g>`,
+  };
+
+  B.CREATURES = { cat, rabbit, hedgehog, minpin, snake, koala };
 })();

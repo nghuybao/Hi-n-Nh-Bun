@@ -243,7 +243,7 @@
   function shopHTML() {
     const S = B.S, tab = ui.shopTab;
     const shopTabs = B.SHOP_TABS.map((t) => `<button data-stab="${t.id}" class="${t.id === tab ? 'on' : ''}">${t.label}</button>`).join('');
-    let html = `<div class="row" style="margin-bottom:12px"><span class="wallet">${ic('coin')}${S.coins} xu</span><span class="hint" style="margin:0">Mỗi món mua về đều xuất hiện trong phòng.</span></div>
+    let html = `<div class="row" style="margin-bottom:12px"><span class="wallet">${ic('coin')}${S.coins} xu</span><span class="hint" style="margin:0">Mỗi món mua về đều xuất hiện trong ${B.habitats ? B.habitats.name() : 'phòng'}.</span></div>
       <div class="seg" role="tablist">${shopTabs}</div>`;
     if (tab === 'friends') return html + B.pets.shopHTML();
     if (tab === 'pantry') return html + B.worldui.shopTab(tab);
@@ -260,11 +260,14 @@
       return html;
     }
     const slots = B.SHOP_TABS.find((t) => t.id === tab).slots;
-    html += '<div class="shop-grid">' + B.ITEMS.filter((it) => slots.includes(it.slot)).map((it) => {
+    // Chỉ bày đồ hợp với chỗ ở hiện tại (bể kính, khu rừng hay căn phòng); trăn không mặc áo
+    const sp = B.species ? B.species() : {}, noWear = (slot) => sp.wear && !sp.wear.includes(slot);
+    html += '<div class="shop-grid">' + B.ITEMS.filter((it) => slots.includes(it.slot) && (!B.inHab || B.inHab(it))).map((it) => {
       const own = B.shop.owns(it.id), using = own && B.shop.placed(it), lockLv = it.level && S.house.level < it.level, fixed = it.slot === 'bed' || it.slot === 'rug' || it.slot === 'curtain';
       let btn;
-      if (!own) btn = lockLv ? `<button class="btn soft sm" disabled>Cần nhà cấp ${it.level}</button>` : `<button class="btn primary sm price-btn" data-buy="${it.id}">${ic('coin')}${it.price}</button>`;
-      else if (it.slot === 'toy') btn = '<button class="btn soft sm" disabled>Đã có trong phòng</button>';
+      if (noWear(it.slot)) btn = `<button class="btn soft sm" disabled>${sp.label} không mặc áo</button>`;
+      else if (!own) btn = lockLv ? `<button class="btn soft sm" disabled>Cần nhà cấp ${it.level}</button>` : `<button class="btn primary sm price-btn" data-buy="${it.id}">${ic('coin')}${it.price}</button>`;
+      else if (it.slot === 'toy') btn = `<button class="btn soft sm" disabled>Đã có trong ${B.habitats ? B.habitats.name() : 'phòng'}</button>`;
       else if (using) btn = fixed ? '<button class="btn soft sm" disabled>Đang dùng</button>' : `<button class="btn soft sm" data-use="${it.id}">Cất đi</button>`;
       else btn = `<button class="btn soft sm" data-use="${it.id}">Dùng</button>`;
       return `<div class="item ${using ? 'using' : ''}"><div class="thumb">${A.thumb(it, S.bun.outfit)}</div><span class="tag">${B.SLOT_NAMES[it.slot]}</span><strong>${it.name}</strong><small>${it.desc}</small>${btn}</div>`;
@@ -500,7 +503,7 @@
     const cards = B.SPECIES_ORDER.map((id) => {
       const s = B.SPECIES[id], on = id === selected;
       return `<button type="button" class="pick ${on ? 'on' : ''}" data-species="${id}" role="radio" aria-checked="${on}" aria-label="${s.label}: ${s.desc}">
-        ${A.portrait({ head: null, face: null, neck: 'bandana_blue', body: null }, 'sit', 'happy', id)}<strong>${s.label}</strong><small>${s.desc}</small></button>`;
+        ${A.portrait({ head: null, face: null, neck: 'bandana_blue', body: null }, 'sit', 'happy', id)}<strong>${s.label}</strong>${s.hab ? `<em class="pick-hab">${s.hab === 'terrarium' ? 'Sống trong bể kính' : 'Sống trong khu rừng nhỏ'}</em>` : ''}<small>${s.desc}</small></button>`;
     }).join('');
     return `<div class="pick-grid" role="radiogroup" aria-label="Chọn người bạn nhỏ">${cards}</div>
       <label class="pick-name"><span>Đặt tên cho bạn nhỏ</span><input id="pickName" type="text" maxlength="20" value="${esc(name || 'Bun')}" autocomplete="off"></label>`;
@@ -547,7 +550,7 @@
   // Đón Bun đời mới: cho chọn lại loài và tên (mặc định giữ như đời trước)
   function openNewGeneration() {
     const S = B.S, old = S.bun.species || 'dog';
-    const m = modal({ title: 'Đón bạn nhỏ đời mới', cls: 'wide', locked: true, html: `<p class="pick-lead">Căn nhà vẫn vậy, chiếc giường vẫn ở chỗ cũ. Lần này bạn muốn đón ai về nhà?</p>${pickerHTML(old, S.bun.name)}
+    const m = modal({ title: 'Đón bạn nhỏ đời mới', cls: 'wide', locked: true, html: `<p class="pick-lead">Căn nhà vẫn vậy, chiếc giường vẫn ở chỗ cũ. Lần này bạn muốn đón ai về nhà? Trăn sẽ có bể kính riêng, koala có khu rừng nhỏ riêng, còn căn phòng cũ vẫn được giữ nguyên.</p>${pickerHTML(old, S.bun.name)}
       <div class="row end"><button class="btn primary" data-go data-autofocus>${ic('paw')}Đón về nhà</button></div>` });
     const read = bindPicker(m.body, old);
     m.body.addEventListener('click', (e) => {

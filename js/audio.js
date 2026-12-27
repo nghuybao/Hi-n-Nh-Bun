@@ -92,6 +92,12 @@
     cat: { ch: 'animals', gap: 3000, fn(t, o) { const p = vary(1, 0.2); tone(t, 0.55, 'sawtooth', 520 * p, 430 * p, 0.12, o, [1300, 3], 0.12); tone(t + 0.08, 0.32, 'sawtooth', 700 * p, 520 * p, 0.06, o, [2400, 4]); } },
     rabbit: { ch: 'animals', gap: 3000, fn(t, o) { tone(t, 0.09, 'sine', 140, 60, 0.3, o); noise(t + 0.25, 0.05, 'highpass', 3000, 0.8, 0.06, o); noise(t + 0.34, 0.05, 'highpass', 3000, 0.8, 0.06, o); } },
     hedgehog: { ch: 'animals', gap: 3000, fn(t, o) { for (let i = 0; i < 4; i++) noise(t + i * 0.12, 0.06, 'bandpass', vary(900, 0.3), 2.5, 0.09, o); } },
+    // Phốc hươu: tiếng sủa nhỏ, cao và nhanh hơn cún
+    minpin: { ch: 'animals', gap: 1000, fn(t, o) { const p = vary(1); [0, 0.14, 0.28].slice(0, Math.random() < 0.5 ? 2 : 3).forEach((dt) => { tone(t + dt, 0.09, 'sawtooth', 720 * p, 420 * p, 0.26, o, [1500, 2.4], 0.006); noise(t + dt, 0.05, 'bandpass', 2100, 1.4, 0.12, o); }); } },
+    // Trăn: tiếng xì kéo dài, nhỏ dần
+    snake: { ch: 'animals', gap: 3000, fn(t, o) { noise(t, 0.9, 'highpass', vary(4200, 0.2), 0.7, 0.07, o, 0.12); } },
+    // Koala: tiếng ư ừm trầm, rung nhẹ
+    koala: { ch: 'animals', gap: 3500, fn(t, o) { const p = vary(1, 0.15); tone(t, 0.32, 'sawtooth', 150 * p, 120 * p, 0.12, o, [420, 3], 0.05); tone(t + 0.36, 0.42, 'sawtooth', 135 * p, 100 * p, 0.1, o, [380, 3], 0.05); noise(t + 0.36, 0.4, 'bandpass', 300, 2, 0.05, o, 0.08); } },
     duck: { ch: 'animals', gap: 2500, fn(t, o) { [0, 0.24].forEach((dt) => tone(t + dt, 0.16, 'sawtooth', 320, 280, 0.12, o, [1100, 5])); } },
     // Tiếng tương tác và di chuyển
     step: { ch: 'sfx', gap: 90, fn(t, o) { noise(t, 0.045, 'lowpass', vary(520, 0.3), 0.7, 0.12, o); } },

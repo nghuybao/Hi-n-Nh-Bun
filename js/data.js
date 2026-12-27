@@ -33,17 +33,49 @@
   };
 
   // q: chất lượng dinh dưỡng (1 = cân bằng). Giá đã tăng để mỗi bữa ăn là một quyết định chi tiêu.
-  B.FOODS = [
-    { id: 'kibble', kind: 'food', name: 'Hạt khô thường', price: 12, hunger: 35, joy: 1, q: 0.8, desc: 'Đủ no, dinh dưỡng ở mức cơ bản' },
+  // sp: những loài ăn được món này (bỏ trống là thức ăn của cún và phốc). basic: suất miễn phí mỗi ngày khi ví trống.
+  const ALL_FOODS = [
+    { id: 'kibble', kind: 'food', name: 'Hạt khô thường', price: 12, hunger: 35, joy: 1, q: 0.8, basic: true, desc: 'Đủ no, dinh dưỡng ở mức cơ bản' },
     { id: 'kibble_pro', kind: 'food', name: 'Hạt dinh dưỡng', price: 22, hunger: 40, joy: 2, q: 1.1, desc: 'Cân bằng đạm, béo và khoáng' },
     { id: 'pate', kind: 'food', name: 'Pate gà', price: 28, hunger: 55, joy: 8, q: 1.0, desc: 'No lâu, Bun rất thích' },
     { id: 'fresh', kind: 'food', name: 'Cơm gà rau củ', price: 36, hunger: 60, joy: 6, q: 1.25, desc: 'Bữa tươi, tốt nhất cho tăng trưởng' },
     { id: 'treat', kind: 'food', name: 'Bánh thưởng', price: 15, hunger: 10, joy: 18, q: 0.5, treat: true, desc: 'Ăn vặt cho vui, quá 3 cái mỗi ngày dễ thừa cân' },
-    { id: 'water', kind: 'drink', name: 'Nước lọc', price: 4, thirst: 50, joy: 0, desc: 'Giải khát tốt nhất mỗi ngày' },
-    { id: 'milk', kind: 'drink', name: 'Sữa cho thú cưng', price: 14, thirst: 40, hunger: 8, joy: 6, desc: 'Sữa không lactose, thỉnh thoảng mới uống' },
-    { id: 'broth', kind: 'drink', name: 'Nước hầm xương', price: 18, thirst: 45, hunger: 12, joy: 5, desc: 'Ấm bụng ngày mưa' },
+    // Mèo
+    { id: 'cat_kibble', sp: ['cat'], kind: 'food', name: 'Hạt cho mèo', price: 12, hunger: 35, joy: 1, q: 0.85, basic: true, desc: 'Nhiều đạm, đủ taurine cho mèo' },
+    { id: 'cat_pate', sp: ['cat'], kind: 'food', name: 'Pate cá ngừ', price: 26, hunger: 52, joy: 9, q: 1.05, desc: 'Mềm, thơm mùi cá, mèo nào cũng mê' },
+    { id: 'cat_fish', sp: ['cat'], kind: 'food', name: 'Cá hấp gỡ xương', price: 34, hunger: 60, joy: 7, q: 1.25, desc: 'Bữa tươi, tốt nhất cho lông mượt' },
+    { id: 'cat_treat', sp: ['cat'], kind: 'food', name: 'Súp thưởng cho mèo', price: 15, hunger: 8, joy: 18, q: 0.5, treat: true, desc: 'Liếm từng chút, quá 3 gói mỗi ngày dễ béo' },
+    // Thỏ: cỏ khô là chính, cà rốt chỉ là món thưởng
+    { id: 'rab_hay', sp: ['rabbit'], kind: 'food', name: 'Cỏ khô timothy', price: 9, hunger: 34, joy: 2, q: 1.2, basic: true, desc: 'Nên chiếm phần lớn khẩu phần, tốt cho răng và bụng' },
+    { id: 'rab_pellet', sp: ['rabbit'], kind: 'food', name: 'Viên nén cho thỏ', price: 16, hunger: 40, joy: 2, q: 1.0, desc: 'Bổ sung vi chất, mỗi ngày một ít' },
+    { id: 'rab_greens', sp: ['rabbit'], kind: 'food', name: 'Rau xanh tươi', price: 22, hunger: 45, joy: 8, q: 1.15, desc: 'Xà lách, rau mùi, ngò, rửa sạch để ráo' },
+    { id: 'rab_carrot', sp: ['rabbit'], kind: 'food', name: 'Cà rốt thưởng', price: 12, hunger: 10, joy: 16, q: 0.55, treat: true, desc: 'Nhiều đường, chỉ là món thưởng nhỏ' },
+    // Nhím
+    { id: 'hh_kibble', sp: ['hedgehog'], kind: 'food', name: 'Hạt cho nhím', price: 12, hunger: 36, joy: 1, q: 0.9, basic: true, desc: 'Hạt nhỏ, ít béo, hợp răng nhím' },
+    { id: 'hh_worm', sp: ['hedgehog'], kind: 'food', name: 'Sâu gạo', price: 22, hunger: 40, joy: 10, q: 1.05, desc: 'Côn trùng tươi, nhím mê nhất' },
+    { id: 'hh_cricket', sp: ['hedgehog'], kind: 'food', name: 'Dế', price: 26, hunger: 48, joy: 9, q: 1.2, desc: 'Nhiều đạm, để nhím được săn mồi' },
+    { id: 'hh_treat', sp: ['hedgehog'], kind: 'food', name: 'Sâu khô thưởng', price: 14, hunger: 8, joy: 16, q: 0.5, treat: true, desc: 'Giòn rụm, nhiều béo, đừng cho quá nhiều' },
+    // Trăn: ăn ít bữa nhưng mỗi bữa rất no
+    { id: 'sn_mouse', sp: ['snake'], kind: 'food', name: 'Mồi nhỏ rã đông', price: 26, hunger: 70, joy: 4, q: 1.0, basic: true, desc: 'Rã đông kỹ, đưa bằng kẹp gắp' },
+    { id: 'sn_rat', sp: ['snake'], kind: 'food', name: 'Mồi lớn rã đông', price: 44, hunger: 100, joy: 6, q: 1.2, desc: 'Một bữa no cho cả tuần' },
+    { id: 'sn_chick', sp: ['snake'], kind: 'food', name: 'Mồi gà con rã đông', price: 36, hunger: 85, joy: 8, q: 1.1, desc: 'Đổi món cho đỡ chán' },
+    // Koala: chỉ ăn lá bạch đàn
+    { id: 'ko_leaf', sp: ['koala'], kind: 'food', name: 'Lá bạch đàn', price: 12, hunger: 34, joy: 2, q: 0.9, basic: true, desc: 'Món duy nhất koala ăn, mỗi ngày cả bó lớn' },
+    { id: 'ko_young', sp: ['koala'], kind: 'food', name: 'Chồi bạch đàn non', price: 24, hunger: 44, joy: 8, q: 1.2, desc: 'Lá non mềm, nhiều nước, koala kén chọn lắm' },
+    { id: 'ko_mix', sp: ['koala'], kind: 'food', name: 'Bó lá bạch đàn tuyển', price: 34, hunger: 58, joy: 7, q: 1.25, desc: 'Ba giống bạch đàn trộn lẫn cho đủ chất' },
+    { id: 'ko_treat', sp: ['koala'], kind: 'food', name: 'Lá bạch đàn chanh', price: 14, hunger: 8, joy: 16, q: 0.6, treat: true, desc: 'Thơm mùi chanh, món thưởng thỉnh thoảng' },
+    // Đồ uống: nước cho mọi loài, sữa và nước hầm chỉ cho cún, phốc và mèo
+    { id: 'water', sp: 'all', kind: 'drink', name: 'Nước lọc', price: 4, thirst: 50, joy: 0, basic: true, desc: 'Giải khát tốt nhất mỗi ngày' },
+    { id: 'milk', sp: ['dog', 'minpin', 'cat'], kind: 'drink', name: 'Sữa cho thú cưng', price: 14, thirst: 40, hunger: 8, joy: 6, desc: 'Sữa không lactose, thỉnh thoảng mới uống' },
+    { id: 'broth', sp: ['dog', 'minpin', 'cat'], kind: 'drink', name: 'Nước hầm xương', price: 18, thirst: 45, hunger: 12, joy: 5, desc: 'Ấm bụng ngày mưa' },
   ];
-  B.food = (id) => B.FOODS.find((f) => f.id === id);
+  // Thực đơn của loài hiện tại (cửa tiệm, nút Cho ăn); B.food tìm trên mọi món để lịch sử chi tiêu cũ vẫn đọc được
+  const eats = (f, sp) => f.sp === 'all' || (f.sp ? f.sp.includes(sp) : (sp === 'dog' || sp === 'minpin'));
+  Object.defineProperty(B, 'FOODS', {
+    configurable: true, enumerable: true,
+    get() { const sp = B.species ? B.species().id : 'dog'; return ALL_FOODS.filter((f) => eats(f, sp)); },
+  });
+  B.food = (id) => ALL_FOODS.find((f) => f.id === id);
 
   /* ---------- Lập kế hoạch thông minh ---------- */
   B.CATS = ['Đại học', 'Tài chính', 'Tiếng Anh', 'Công việc', 'Cá nhân', 'Khác'];
@@ -99,22 +131,77 @@
   B.SPECIES = {
     dog: { id: 'dog', label: 'Cún', noun: 'chú cún', sound: 'Gâu', sfx: 'bark', desc: 'Hiếu động, mê đi dạo và chạy theo quả bóng.',
       cheer: 'vẫy đuôi suốt một lúc lâu', sleepy: 'đi ngủ với cái đuôi vẫn còn vẫy',
-      vaccines: ['Vắc-xin lõi C3 (care, viêm gan, parvo)', 'Ho cũi chó (parainfluenza, Bordetella)', 'Xoắn khuẩn (leptospirosis)', 'Tẩy giun', 'Phòng ve, bọ chét', 'Phòng giun tim'] },
+      vaccines: ['Vắc-xin lõi C3 (care, viêm gan, parvo)', 'Ho cũi chó (parainfluenza, Bordetella)', 'Xoắn khuẩn (leptospirosis)', 'Tẩy giun', 'Phòng ve, bọ chét', 'Phòng giun tim'],
+      walkHi: 'Đi dạo thôi! Gâu!', runLine: 'Gâu! Chạy nè!' },
     cat: { id: 'cat', label: 'Mèo', noun: 'chú mèo', sound: 'Meo', sfx: 'cat', desc: 'Thích nằm sưởi nắng bên cửa sổ, hay dụi đầu vào tay bạn.',
       cheer: 'kêu rừ rừ suốt một lúc lâu', sleepy: 'cuộn tròn đi ngủ, vẫn còn kêu rừ rừ khe khẽ',
-      vaccines: ['Vắc-xin lõi F3 (giảm bạch cầu, herpes, calici)', 'Bạch cầu mèo FeLV (nếu hay ra ngoài)', 'Dại', 'Tẩy giun', 'Phòng ve, bọ chét'] },
+      vaccines: ['Vắc-xin lõi F3 (giảm bạch cầu, herpes, calici)', 'Bạch cầu mèo FeLV (nếu hay ra ngoài)', 'Dại', 'Tẩy giun', 'Phòng ve, bọ chét'],
+      speed: 1, act: { window: 2.6, sit: 1.5, door: 0.4, trick: 0.5, rug: 1.4 },
+      walkHi: 'Ra ngoài một chút cũng được. Meo.', runLine: 'Meo! Tớ chạy đây!',
+      lines: { window: ['Con chim sẻ kia… meo.', 'Nắng ở bệ cửa sổ ấm nhất nhà.', 'Tớ thích ngắm trời.'] } },
     rabbit: { id: 'rabbit', label: 'Thỏ', noun: 'chú thỏ', sound: 'Khịt khịt', sfx: 'rabbit', desc: 'Nhanh nhẹn, hay nhảy quanh tấm thảm và mê gặm rau.',
       cheer: 'nhảy cẫng lên mấy vòng liền', sleepy: 'nằm duỗi dài đi ngủ, đôi tai vẫn còn khẽ động đậy',
-      vaccines: ['Bệnh xuất huyết thỏ (RHDV1, RHDV2)', 'Myxomatosis (nơi có lưu hành)', 'Tẩy giun', 'Kiểm tra răng'] },
+      vaccines: ['Bệnh xuất huyết thỏ (RHDV1, RHDV2)', 'Myxomatosis (nơi có lưu hành)', 'Tẩy giun', 'Kiểm tra răng'],
+      speed: 1.15, act: { trick: 1.6, rug: 1.4, door: 0.6 },
+      walkHi: 'Đi dạo thôi! Khịt khịt!', runLine: 'Khịt khịt! Xem tớ nhảy xa nè!',
+      lines: { played: ['Vui quá! Tớ nhảy cẫng lên luôn!', 'Tớ bắt được rồi nè!', 'Chơi nữa đi!'] } },
     hedgehog: { id: 'hedgehog', label: 'Nhím', noun: 'bạn nhím', sound: 'Phì phì', sfx: 'hedgehog', desc: 'Chậm rãi, hơi nhút nhát, nhưng rất thích được ở gần bạn.',
       cheer: 'khụt khịt vui suốt một lúc lâu', sleepy: 'cuộn tròn thành một quả bóng gai nhỏ rồi ngủ ngon lành',
-      vaccines: ['Khám tổng quát (nhím không cần tiêm vắc-xin)', 'Tẩy giun', 'Kiểm tra ve tai và nấm da', 'Cắt móng'] },
+      vaccines: ['Khám tổng quát (nhím không cần tiêm vắc-xin)', 'Tẩy giun', 'Kiểm tra ve tai và nấm da', 'Cắt móng'],
+      speed: 0.7, act: { trick: 0.4, door: 0.5, rug: 1.6, front: 0.6 },
+      walkHi: 'Đi dạo thôi! Phì phì!', runLine: 'Phì phì! Tớ chạy nhanh nhất có thể rồi đó!',
+      walkSay: { bush: 'Trong bụi cây có sâu kìa! Phì phì!', flowers: 'Hoa thơm ghê, chắc có côn trùng quanh đây.' } },
+    minpin: { id: 'minpin', label: 'Phốc hươu', noun: 'chú phốc', sound: 'Gâu', sfx: 'minpin', desc: 'Nhỏ mà lanh, chân cao như chú hươu con, chạy nhảy cả ngày không biết mệt.',
+      cheer: 'chạy vòng vòng quanh phòng rồi nhảy cẫng lên', sleepy: 'chui vào chăn chỉ chừa ra hai cái tai dựng đứng',
+      vaccines: ['Vắc-xin lõi C3 (care, viêm gan, parvo)', 'Ho cũi chó (parainfluenza, Bordetella)', 'Xoắn khuẩn (leptospirosis)', 'Tẩy giun', 'Phòng ve, bọ chét', 'Kiểm tra xương bánh chè'],
+      speed: 1.25, act: { trick: 2.4, door: 1.6, wander: 1.5, rug: 0.7, sit: 0.6 },
+      walkHi: 'Đi dạo! Đi dạo! Gâu gâu!', runLine: 'Gâu! Xem tớ chạy nè, nhanh như gió!',
+      lines: { window: ['Có ai ngoài kia! Gâu gâu!', 'Tớ canh nhà cho cậu nha.', 'Con chim kia dám đậu trước cửa nhà mình!'], played: ['Nữa đi! Nữa đi!', 'Tớ bắt được rồi! Ném tiếp đi!', 'Tớ chưa mệt chút nào hết!'] } },
+    snake: { id: 'snake', label: 'Trăn', noun: 'bạn trăn', sound: 'Sss', sfx: 'snake', hab: 'terrarium', wear: ['head', 'face', 'neck'],
+      desc: 'Trăn hoàng gia hiền lành, hay cuộn tròn trong hang và thích nằm sưởi dưới đèn.',
+      cheer: 'thè lưỡi liên tục rồi cuộn tròn thật chặt vì vui', sleepy: 'cuộn tròn trong hang, chỉ còn cái đầu nhỏ ló ra ngoài',
+      vaccines: ['Khám bò sát tổng quát (trăn không cần tiêm vắc-xin)', 'Xét nghiệm phân tìm ký sinh trùng', 'Kiểm tra lột da', 'Kiểm tra miệng và đường thở'],
+      speed: 0.55, hunger: 0.35, thirst: 0.6, act: { window: 3, rug: 2.6, trick: 0, door: 0.3, front: 0.4, wander: 0.6, mope: 0.4 },
+      walkHi: 'Sss… ra ngoài một chút cũng hay.', runLine: 'Sss! Tớ trườn nhanh hết sức rồi đó!',
+      walkSay: { bench: 'Sss… cuộn tròn dưới ghế cho mát.', butterfly: 'Bướm kìa! Tớ nhìn theo thôi.', ball: 'Quả bóng còn to hơn đầu tớ…', tree: 'Gốc cây này leo được nè.', bush: 'Bụi cây này mát ghê, cho tớ chui vào chút.' },
+      lines: {
+        window: ['Đèn sưởi ấm ghê…', 'Nằm đây một chút cho ấm bụng.', 'Sss… chỗ này dễ chịu nhất bể.'],
+        door: ['Ngoài kia rộng ghê…'], rain: ['Mưa rồi, độ ẩm trong bể vừa đẹp.'], newDay: ['Ngày mới rồi! Bật đèn sưởi thôi.'],
+        played: ['Sss… vui ghê!', 'Tớ trườn qua cành cây rồi nè!', 'Leo thêm chút nữa nha.'],
+        gift: ['Tớ vừa lột da xong, tặng cậu lớp da cũ nè!', 'Nhìn nè, tớ tìm thấy cái này trong rêu!'],
+        pet: ['Sss… tay cậu ấm ghê.', 'Tớ thích được cậu bế nhẹ thế này.', 'Sss…'],
+        hungry: ['Sss… tớ hơi đói rồi.', 'Lâu rồi chưa có bữa mới…'], newHome: ['Bể của mình đẹp hơn rồi!', 'Chỗ này mới ghê, để tớ trườn thử.'],
+      } },
+    koala: { id: 'koala', label: 'Koala', noun: 'bạn koala', sound: 'Ư ừm', sfx: 'koala', hab: 'forest',
+      desc: 'Chậm rãi và hiền khô, ngủ thật nhiều trên chạc cây và chỉ thích lá bạch đàn.',
+      cheer: 'ôm chặt lấy thân cây rồi ư ử vui suốt một lúc lâu', sleepy: 'ôm chạc cây ngủ say, thỉnh thoảng còn nhai nhóp nhép',
+      vaccines: ['Khám tổng quát định kỳ', 'Kiểm tra Chlamydia', 'Kiểm tra răng', 'Theo dõi cân nặng'],
+      speed: 0.5, thirst: 0.4, napper: true, act: { rug: 2.6, trick: 0.3, door: 0.4, front: 0.6, wander: 0.5, window: 1.2 },
+      walkHi: 'Ư ừm… đi chậm thôi nha.', runLine: 'Ư ừm! Tớ cố hết sức rồi đó!',
+      walkSay: { tree: 'Cây này cao ghê, cho tớ trèo lên chút nha!', bench: 'Ư ừm, ngồi nghỉ xíu.', butterfly: 'Bướm kìa… đuổi chậm thôi nha.', ball: 'Quả bóng lăn chậm thôi, tớ không đuổi kịp đâu.' },
+      lines: {
+        window: ['Nắng xuyên qua tán lá đẹp ghê.', 'Có chim kookaburra đang cười kìa.', 'Gió thổi lá bạch đàn thơm ghê.'],
+        door: ['Đường mòn kia dẫn đi đâu nhỉ?'], rain: ['Mưa rồi. Tớ ôm cây trú mưa nha.'], newDay: ['Ngày mới rồi… cho tớ ngủ thêm chút nữa nha.'],
+        played: ['Ư ừm, vui ghê!', 'Tớ đu được lên cành rồi nè!', 'Chơi chậm thôi nha.'],
+        tired: ['Tớ buồn ngủ quá, cho tớ lên cây ngủ chút nha.'], hungry: ['Bụng tớ kêu rồi… có lá bạch đàn không cậu?'],
+        gift: ['Tớ hái được chùm lá non nhất, tặng cậu!', 'Nhìn nè, quả bạch đàn rơi trúng đầu tớ đó!'],
+        newHome: ['Khu rừng của mình đẹp hơn rồi!', 'Chỗ này mới ghê, để tớ trèo thử.'],
+      } },
   };
-  B.SPECIES_ORDER = ['dog', 'cat', 'rabbit', 'hedgehog'];
+  B.SPECIES_ORDER = ['dog', 'minpin', 'cat', 'rabbit', 'hedgehog', 'snake', 'koala'];
   // Loài của Bun hiện tại (hoặc loài được hỏi); dữ liệu cũ chưa có loài là cún
   B.species = (id) => B.SPECIES[id || B.S?.bun?.species] || B.SPECIES.dog;
-  // Thay tiếng kêu "Gâu" trong lời thoại bằng tiếng kêu của loài hiện tại
-  B.voice = (text) => String(text).replace(/Gâu/g, B.species().sound);
+  // Đổi tiếng sủa sang tiếng của loài, kể cả "gâu gâu" lặp lại. Tiếng đã có hai âm (Phì phì, Ư ừm) thì không lặp thêm
+  B.voice = (text) => {
+    const snd = B.species().sound, low = snd.charAt(0).toLowerCase() + snd.slice(1);
+    if (snd === 'Gâu') return String(text);
+    const twice = (cap) => { const one = cap ? snd : low; return snd.includes(' ') ? one : `${one} ${low}`; };
+    return String(text).replace(/(Gâu|gâu)(?:[ -](?:Gâu|gâu))+/g, (m, first) => twice(first === 'Gâu')).replace(/Gâu/g, snd).replace(/gâu/g, low);
+  };
+  // Lời thoại theo loài: loài có câu riêng (trăn ở bể kính không có cửa sổ) thì dùng câu riêng
+  B.lines = (cat) => B.species().lines?.[cat] || B.LINES[cat];
+  // Chỗ ở theo loài: bể kính cho trăn, khu rừng nhỏ cho koala, các loài khác ở căn phòng
+  B.habitat = (id) => B.species(id).hab || 'room';
 
   /* ---------- Bạn của Bun ---------- */
   const ALL_FRIENDS = [
@@ -123,10 +210,16 @@
     { kind: 'hedgehog', name: 'Hạt Dẻ', price: 280, trait: 'Chậm rãi', desc: 'Bạn nhím nhỏ đi rất chậm, thích cuộn tròn ngủ cạnh giường của Bun.', sound: 'Phì phì' },
     { kind: 'dog', name: 'Mực', price: 380, trait: 'Hiếu động', desc: 'Chú cún đen láy thích chạy theo bóng và nằm gác cằm cạnh Bun.', sound: 'Gâu gâu' },
   ];
-  // Cửa tiệm luôn có ba bạn khác loài với Bun: nếu Bun là mèo, thỏ hay nhím thì bạn cùng loài được thay bằng một bạn cún
+  // Cửa tiệm luôn có ba bạn khác loài với Bun: nếu Bun là mèo, thỏ hay nhím thì bạn cùng loài được thay bằng một bạn cún.
+  // Phốc hươu cũng là cún nên không có thêm bạn cún. Koala không ở chung với cún (ngoài đời chó là mối nguy lớn của koala).
+  // Trăn sống một mình trong bể kính nên không đón bạn nào.
   Object.defineProperty(B, 'FRIENDS', {
     configurable: true, enumerable: true,
-    get() { const me = B.species().id; return ALL_FRIENDS.filter((f) => (me === 'dog' ? f.kind !== 'dog' : f.kind !== me)); },
+    get() {
+      const me = B.species().id;
+      if (me === 'snake') return [];
+      return ALL_FRIENDS.filter((f) => (['dog', 'minpin', 'koala'].includes(me) ? f.kind !== 'dog' : f.kind !== me));
+    },
   });
   B.friendDef = (kind) => ALL_FRIENDS.find((f) => f.kind === kind);
 

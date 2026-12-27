@@ -67,8 +67,8 @@
     const S = B.S;
     if ((S.pantry[id] || 0) > 0) { S.pantry[id]--; return { free: false, fromStock: true }; }
     if (S.coins >= food.price) { B.spend(food.price); B.ledgerAdd(drink ? 'drink' : 'food', food.name, food.price); return { free: false, fromStock: false }; }
-    if (id === 'kibble' && !S.day.freeMeal) { S.day.freeMeal = true; return { free: true, fromStock: false }; }
-    if (id === 'water' && !S.day.freeWater) { S.day.freeWater = true; return { free: true, fromStock: false }; }
+    if (food.basic && !drink && !S.day.freeMeal) { S.day.freeMeal = true; return { free: true, fromStock: false }; }
+    if (food.basic && drink && !S.day.freeWater) { S.day.freeWater = true; return { free: true, fromStock: false }; }
     return { ok: false, reason: 'coins', need: food.price - S.coins };
   }
   function applyFood(food, stats, drink) {

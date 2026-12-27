@@ -230,7 +230,7 @@
   }
   function say(text, ms) {
     const bb = $('#wkBubble');
-    bb.textContent = text;
+    bb.textContent = B.voice ? B.voice(text) : text;
     bb.classList.add('on');
     st.bubbleUntil = pnow() + (ms || 3000);
     placeBubble();
@@ -247,7 +247,7 @@
   function act(p) {
     st.visited[p.x] = 1;
     st.spots.push(p.name);
-    say(p.say, p.ms + 400);
+    say((B.species && B.species().walkSay?.[p.kind]) || p.say, p.ms + 400);
     snd(activitySound(p));
     if (startChase(p)) return;
     st.mode = 'stop'; st.until = pnow() + (reduce() ? 900 : p.ms); setMove('stop');
@@ -344,7 +344,7 @@
     requestAnimationFrame(() => ov.classList.add('on'));
     document.body.classList.add('is-walking');
     const s = B.S.bun.stats;
-    let greeting = 'Đi dạo thôi! Gâu!';
+    let greeting = (B.species && B.species().walkHi) || 'Đi dạo thôi! Gâu!';
     if (s.hunger < 50) greeting = 'Tớ hơi đói, mình đi chậm thôi nha.';
     else if (c.recent) greeting = 'Lại được đi dạo nữa! Vui quá!';
     setTimeout(() => say(greeting, 3200), 500);
@@ -389,7 +389,7 @@
     if (B.S.bun.stats.energy < 25) return say('Tớ hơi mệt, đi bộ thôi nha.', 2600);
     if (B.S.bun.stats.hunger < 50) return say('Bụng đói nên tớ không chạy nổi…', 2600);
     st.paused = false; st.mode = 'run'; st.until = pnow() + 2600; st.target = null;
-    setPose('stand'); setMove('run'); snd('bark'); say('Gâu! Chạy nè!', 1600);
+    setPose('stand'); setMove('run'); snd('bark'); say((B.species && B.species().runLine) || 'Gâu! Chạy nè!', 1600);
   }
   function handleWalkAction(button) {
     const action = button.dataset.wk;

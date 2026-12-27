@@ -137,7 +137,8 @@
   /* ---------- Chăm sóc ---------- */
   function sim(h, rest) {
     pets().forEach((p) => {
-      if (rest) { ['hunger', 'thirst', 'joy'].forEach((k) => (p[k] += (75 - p[k]) * Math.min(1, h * 0.5))); return; }
+      // Khi Bun là trăn, các bạn được ông bà chăm hộ nên chỉ số giữ ổn định như lúc nghỉ
+      if (rest || (B.habitat && B.habitat() === 'terrarium')) { ['hunger', 'thirst', 'joy'].forEach((k) => (p[k] += (75 - p[k]) * Math.min(1, h * 0.5))); return; }
       p.hunger = U.clamp(p.hunger - 2.2 * h, 0, 100);
       p.thirst = U.clamp(p.thirst - 2.8 * h, 0, 100);
       p.joy = U.clamp(p.joy - (p.hunger < 40 ? 2.4 : 1.4) * h, 0, 100);
@@ -236,6 +237,8 @@
 
   /* ---------- Thẻ "Bạn của Bun" trong cửa tiệm ---------- */
   function shopHTML() {
+    // Trăn sống một mình trong bể kính: không đón bạn mới, những bạn đã có vẫn được ông bà chăm hộ
+    if (B.species && B.species().id === 'snake') return `<div class="note-box"><strong>Trăn thích ở một mình</strong><p>Trăn hoàng gia sống đơn độc và dễ căng thẳng khi có thú khác ở gần, nên bể kính của Bun không đón thêm bạn. ${pets().length ? 'Các bạn cũ đang được ông bà chăm hộ, khi Bun đời sau là loài khác thì các bạn sẽ về lại.' : ''}</p></div>`;
     const sel = B.ui.state.shopPet;
     let h = '';
     B.FRIENDS.forEach((d) => {

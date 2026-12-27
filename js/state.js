@@ -337,13 +337,15 @@
     let asleep;
     if (live) asleep = !!S.bun.asleep;
     else {
-      if (st.energy < 20) S.bun.nap = true;
+      if (st.energy < (B.species && B.species().napper ? 48 : 20)) S.bun.nap = true;
       if (st.energy >= 85) S.bun.nap = false;
       asleep = night || S.bun.nap;
     }
     const slow = asleep ? 0.45 : 1;
-    st.hunger -= 2.8 * k * slow * h;
-    st.thirst -= 3.6 * k * slow * h;
+    // Trăn ăn rất thưa (mỗi bữa no lâu), koala lấy nước chủ yếu từ lá nên ít khát
+    const sp = B.species ? B.species() : {}, mh = sp.hunger || 1, mt = sp.thirst || 1;
+    st.hunger -= 2.8 * k * slow * mh * h;
+    st.thirst -= 3.6 * k * slow * mt * h;
     // Đói dưới 50% thì niềm vui giảm nhanh hơn; đói, khát nặng thì càng nhanh
     const joyDrain = joyDrainFactor(st);
     st.joy -= 2.1 * k * (asleep ? 0.3 : 1) * joyDrain * h;
@@ -351,7 +353,7 @@
     const b = S.bun, joy = st.joy;
     b.stress = U.clamp((b.stress || 0) + stressDelta(joy, st, asleep, h), 0, 100);
     // Căng thẳng cao làm Bun ngủ kém hồi sức và hao năng lượng hơn khi thức
-    st.energy += (asleep ? 13 * (1 - b.stress / 250) : -4.2 * (1 + b.stress / 160)) * h;
+    st.energy += (asleep ? 13 * (1 - b.stress / 250) : -4.2 * (1 + b.stress / 160) * (sp.napper ? 1.5 : 1)) * h;
     // Căng thẳng cao kéo dài làm Bun gầy đi từ từ (thang cân nặng của trò chơi)
     if (b.stress > 65 && b.bcs != null) b.bcs = Math.max(1.5, b.bcs - 0.006 * (0.5 + (b.stress - 65) / 35) * h);
     ['thirst', 'joy', 'energy'].forEach((n) => (st[n] = U.clamp(st[n], 0, 100)));
@@ -407,16 +409,16 @@
     feed(foodId) {
       const S = B.S, st = S.bun.stats, f = B.FOODS.find((x) => x.id === foodId);
       if (!f) return { ok: false };
-      if (f.id !== 'treat' && st.hunger > 90) return { ok: false, reason: 'full' };
+      if (!f.treat && st.hunger > 90) return { ok: false, reason: 'full' };
       let free = false;
       if (S.coins < f.price) {
-        if (f.id === 'kibble' && !S.day.freeMeal) { S.day.freeMeal = true; free = true; }
+        if (f.basic && !S.day.freeMeal) { S.day.freeMeal = true; free = true; }
         else return { ok: false, reason: 'coins' };
       } else B.spend(f.price);
       st.hunger = U.clamp(st.hunger + f.hunger, 0, 100);
       st.joy = U.clamp(st.joy + f.joy, 0, 100);
       S.bun.counters.feed++;
-      if (f.id === 'treat') S.bun.counters.treat++;
+      if (f.treat) S.bun.counters.treat++;
       B.addBond(2, true); B.care();
       B.mem.add({ key: 'first_feed', icon: 'food', title: 'Bữa ăn đầu tiên', text: `Bạn đổ ${f.name.toLowerCase()} vào bát, Bun ăn không ngẩng đầu lên.` });
       B.store.save(); B.emit('change');
@@ -567,7 +569,10 @@
       fresh.species = B.SPECIES?.[species] ? species : (old.species || 'dog');
       S.bun = fresh;
       S.lastCareAt = now; S.lastTick = now;
-      B.mem.add({ key: 'gen_start', icon: 'paw', title: `${fresh.name} đời thứ ${fresh.gen} về nhà`, text: 'Căn nhà vẫn vậy, chiếc giường vẫn ở chỗ cũ. Một hành trình mới bắt đầu.' });
+      // Đời mới khác chỗ ở (trăn ở bể kính, koala ở khu rừng): nói về chỗ ở mới thay vì căn nhà cũ
+      const moved = B.habitat && B.habitat(old.species) !== B.habitat(fresh.species);
+      const homeText = { terrarium: 'Một bể kính ấm áp đã sẵn sàng, có hang trốn và đèn sưởi. Một hành trình mới bắt đầu.', forest: 'Một khoảnh rừng bạch đàn nhỏ đã sẵn sàng, có chạc cây để ngủ. Một hành trình mới bắt đầu.', room: 'Căn phòng cũ vẫn ở đó, chiếc giường vẫn ở chỗ cũ. Một hành trình mới bắt đầu.' };
+      B.mem.add({ key: 'gen_start', icon: 'paw', title: `${fresh.name} đời thứ ${fresh.gen} về nhà`, text: moved ? homeText[B.habitat(fresh.species)] : 'Căn nhà vẫn vậy, chiếc giường vẫn ở chỗ cũ. Một hành trình mới bắt đầu.' });
       B.store.saveNow(); B.emit('change');
       return fresh;
     },
