@@ -21,7 +21,7 @@
   }
   function menuFoodHTML(food, state) {
     const count = B.pantry.count(food.id);
-    const free = !count && state.coins < food.price && ((food.id === 'kibble' && !state.day.freeMeal) || (food.id === 'water' && !state.day.freeWater));
+    const free = !count && state.coins < food.price && food.basic && (food.kind === 'drink' ? !state.day.freeWater : !state.day.freeMeal);
     let price = ic('coin') + food.price;
     if (count) price = 'còn ' + count;
     else if (free) price = 'Cứu trợ';
@@ -147,6 +147,10 @@
         <p>Thỏ cũng cần cỏ khô mỗi ngày để mài răng và được kiểm tra răng định kỳ. Thông tin này không thay cho tư vấn của bác sĩ thú y.</p></div>`,
     hedgehog: `<div class="note-box"><strong>Nhím kiểng thường không cần tiêm vắc-xin</strong><p>Điều quan trọng với nhím là khám định kỳ ở bác sĩ thú y quen chữa thú ngoại lai, giữ chuồng đủ ấm, cắt móng và theo dõi da, ve tai, răng và cân nặng. Bạn có thể dùng sổ này để ghi những lần khám và tẩy giun theo lời dặn của bác sĩ.</p>
         <p>Thông tin này không thay cho tư vấn của bác sĩ thú y.</p></div>`,
+    snake: `<div class="note-box"><strong>Trăn hoàng gia không cần tiêm vắc-xin</strong><p>Trăn cần bể kính có một đầu ấm (khoảng 31 đến 33°C ở chỗ sưởi) và một đầu mát, độ ẩm vừa phải, hang trốn ở cả hai đầu và nước sạch. Trăn trưởng thành thường chỉ ăn mỗi tuần đến mỗi hai tuần một lần, bằng mồi rã đông. Nên khám ở bác sĩ thú y chữa bò sát, xét nghiệm phân tìm ký sinh trùng và để ý mỗi lần lột da: lột không trọn có thể là dấu hiệu bể quá khô.</p>
+        <p>Thông tin này không thay cho tư vấn của bác sĩ thú y.</p></div>`,
+    koala: `<div class="note-box"><strong>Koala ngoài đời không phải thú cưng</strong><p>Koala là động vật hoang dã được pháp luật Úc bảo vệ, chỉ sống ở vườn thú, trung tâm cứu hộ hoặc ngoài tự nhiên. Trong trò chơi, Bun koala sống trong một khu rừng nhỏ: ngủ rất nhiều (ngoài tự nhiên có thể tới 18 đến 22 giờ mỗi ngày), chỉ ăn lá bạch đàn và ít khi xuống đất. Sổ này dùng để ghi những lần khám của Bun trong trò chơi.</p>
+        <p>Muốn giúp koala thật, bạn có thể tìm hiểu các tổ chức cứu hộ động vật hoang dã ở Úc.</p></div>`,
   };
   function careHTML(today) {
     const all = B.healthcare.list(), plan = all.filter((x) => x.status === 'planned').sort((a, b) => a.date < b.date ? -1 : 1), done = all.filter((x) => x.status === 'done').sort((a, b) => b.doneAt - a.doneAt);
@@ -223,11 +227,13 @@
     const guide = (x, w, y, h2, label) => `<div class="wall-guide" style="left:${(x / W * 100).toFixed(2)}%;width:${(w / W * 100).toFixed(2)}%;top:${U.clamp((y - 96) / 290 * 100, 0, 100).toFixed(1)}%;height:${(h2 / 290 * 100).toFixed(1)}%">${label}</div>`;
     const draw = () => {
       const S = B.S, sel = S.photos.find((p) => p.id === st.sel);
+      // Nhãn theo chỗ ở: bể kính có đèn sưởi và hang, khu rừng có khoảng trời và lối mòn
+      const lb = { terrarium: ['Đèn sưởi', 'Hang', 'Gờ vỏ bần', 'Gờ đá'], forest: ['Khoảng trời', 'Lối mòn', 'Cành cây', 'Gốc cây'] }[L.hab] || ['Cửa sổ', 'Cửa', 'Kệ', 'Đèn bàn'];
       const guides = [
-        guide(L.win.x1 - 20, L.win.w + 40, L.win.top - 20, 260, 'Cửa sổ'),
-        guide(L.door.x - 10, L.door.w + 20, L.door.top, 240, 'Cửa'),
-        guide(L.shelf.cx - 95, 190, L.shelf.y - 40, 60, 'Kệ'),
-        guide(L.desk.x, 150, 300, 90, 'Đèn bàn'),
+        guide(L.win.x1 - 20, L.win.w + 40, L.win.top - 20, 260, lb[0]),
+        guide(L.door.x - 10, L.door.w + 20, L.door.top, 240, lb[1]),
+        guide(L.shelf.cx - 95, 190, L.shelf.y - 40, 60, lb[2]),
+        guide(L.desk.x, 150, 300, 90, lb[3]),
       ].join('');
       const photos = S.photos.map((photo) => photoHTML(photo, sel, W)).join('');
       const emptyWall = S.photos.length ? '' : '<p class="empty" style="position:absolute;inset:0;display:grid;place-items:center;margin:0">Bức tường còn trống. Thêm vài tấm ảnh của Bun nhé.</p>';

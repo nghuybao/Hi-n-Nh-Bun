@@ -15,6 +15,9 @@
   // Tiếng kêu 'bark' đổi theo loài của Bun (mèo kêu meo, thỏ khịt mũi, nhím phì phì)
   const voiceSfx = (n) => (n === 'bark' && B.species ? B.species().sfx : n);
   const snd = (n) => { if (B.audio) B.audio.play(voiceSfx(n)); };
+  // Mỗi loài một nhịp: phốc hươu lanh lẹ, nhím và koala chậm rãi, trăn trườn từ từ
+  const spec = () => (B.species ? B.species() : {});
+  const speciesSpeed = () => spec().speed || 1;
   const moodSpeed = () => {
     const speeds = { needy: 0.5, hungry: 0.62, stressed: 0.62, sad: 0.72 };
     return speeds[B.mood()] || 1;
@@ -44,7 +47,8 @@
     // Bun lớn dần theo cân nặng, tròn hoặc gầy theo thể trạng
     // Mỗi loài một cỡ người: thỏ và nhím nhỏ hơn cún
     const sh = B.nutri ? B.nutri.shape() : { size: 1, wide: 1 }, kind = B.S.bun.species, sc = scaleAt(st.y) * sh.size * ((kind && B.CREATURES?.[kind]?.scale) || 1);
-    el.setAttribute('transform', `translate(${st.x.toFixed(1)},${st.y.toFixed(1)}) scale(${(sc * sh.wide).toFixed(3)},${sc.toFixed(3)})`);
+    // Khi ngủ trên chạc cây hay võng (koala), Bun được nâng lên khỏi mặt đất; thứ tự trước sau vẫn theo chỗ đứng
+    el.setAttribute('transform', `translate(${st.x.toFixed(1)},${(st.y - (st.pose === 'sleep' ? st.lift || 0 : 0)).toFixed(1)}) scale(${(sc * sh.wide).toFixed(3)},${sc.toFixed(3)})`);
     flipEl.style.transform = `scaleX(${st.dir})`;
     const z = fxG.firstElementChild;
     if (z) z.setAttribute('transform', `translate(${st.dir * 78},-74)`);
@@ -81,6 +85,7 @@
     opts = opts || {};
     const f = Lay().floor;
     st.target = { x: U.clamp(x, f.x1, f.x2), y: U.clamp(y, f.y1, f.y2) };
+    st.lift = 0;
     st.run = !!opts.run; st.onArrival = opts.onArrival || null;
     if (st.pose !== 'stand') setPose('stand');
     el.classList.toggle('running', st.run); el.classList.toggle('walking', !st.run);
@@ -100,7 +105,7 @@
     requestAnimationFrame(frame);
   }
   function moveFrame(dt) {
-    const dx = st.target.x - st.x, dy = st.target.y - st.y, distance = Math.hypot(dx, dy), speed = (st.run ? 340 : 100) * moodSpeed() * (reduce() ? 5 : 1);
+    const dx = st.target.x - st.x, dy = st.target.y - st.y, distance = Math.hypot(dx, dy), speed = (st.run ? 340 : 100) * moodSpeed() * speciesSpeed() * (reduce() ? 5 : 1);
     if (Math.abs(dx) > 2) st.dir = dx > 0 ? 1 : -1;
     if (distance <= speed * dt) return arriveAtTarget();
     st.x += (dx / distance) * speed * dt; st.y += (dy / distance) * speed * dt;
@@ -176,7 +181,7 @@
     st.bubbleUntil = pnow() + (ms || 3800);
     placeBubble();
   }
-  const sayCat = (cat, ms) => say(U.pick(B.LINES[cat] || ['Gâu!']), ms);
+  const sayCat = (cat, ms) => say(U.pick((B.lines ? B.lines(cat) : B.LINES[cat]) || ['Gâu!']), ms);
 
   /* ---------- Tự quyết định việc tiếp theo ---------- */
   function bedSpot() { return B.scene.spots().bed; }
@@ -185,8 +190,8 @@
     return total >= 6 && cur >= 3 && cur / total >= 0.18;
   }
   function sleepAt(spot) {
-    if (st.pose === 'sleep' && Math.hypot(st.x - spot.x, st.y - spot.y) < 8) { st.until = pnow() + 15000; return; }
-    goTo(spot.x, spot.y, { onArrival() { st.dir = 1; applyTransform(); setPose('sleep'); st.until = pnow() + 15000; } });
+    if (st.pose === 'sleep' && Math.hypot(st.x - spot.x, st.y - spot.y) < 8) { if ((st.lift || 0) !== (spot.lift || 0)) { st.lift = spot.lift || 0; applyTransform(); } st.until = pnow() + 15000; return; }
+    goTo(spot.x, spot.y, { onArrival() { st.dir = 1; st.lift = spot.lift || 0; setPose('sleep'); applyTransform(); st.until = pnow() + 15000; } });
   }
   function companion() {
     const sp = B.scene.spots().desk, pose = isNight() ? 'sleep' : 'lie';
@@ -196,8 +201,8 @@
   function decide() {
     const S = B.S, s = S.bun.stats, h = B.time.hour(), sp = B.scene.spots(), t = pnow(), L = Lay(), f = L.floor;
     if (handlePriority(S, s, h, t, sp)) return;
-    const context = { sp, L, f, rainy: B.scene.weather() === 'rain', toys: S.house.owned.filter((id) => id.startsWith('toy_')), pal: B.friends?.nearest() };
-    runActivity(weightedPick(activityOptions(S, s, h, L, context.pal)), context);
+    const context = { sp, L, f, rainy: B.scene.weather() === 'rain', toys: S.house.owned.filter((id) => id.startsWith('toy_') && L.toys[id] && (!B.inHab || B.inHab(B.item(id)))), pal: B.friends?.nearest() };
+    runActivity(weightedPick(speciesWeights(activityOptions(S, s, h, L, context.pal))), context);
   }
   function activityOptions(S, stats, hour, layout, pal) {
     const counters = S.bun.counters, rainy = B.scene.weather() === 'rain';
@@ -214,9 +219,14 @@
     const doorWeight = hour >= 16 && hour < 19 ? 8 : 3;
     return [['wander', 30], ['sit', 13], ['rug', 14], ['window', windowWeight], ['front', frontWeight], ['door', doorWeight], ['trick', 4]];
   }
+  // Tập tính riêng của loài: nhân trọng số từng hoạt động (mèo hay ra cửa sổ, trăn nằm sưởi, koala nằm nghỉ)
+  function speciesWeights(options) {
+    const act = spec().act || {};
+    return options.map(([name, w]) => [name, w * (act[name] ?? 1)]);
+  }
   function addOptionalActivities(options, state, stats, low, layout, pal) {
     const counters = state.bun.counters;
-    if (state.house.owned.some((id) => id.startsWith('toy_')) && !low) options.push(['toy', counters.play >= 10 ? 18 : 9]);
+    if (state.house.owned.some((id) => id.startsWith('toy_') && (!B.inHab || B.inHab(B.item(id)))) && !low) options.push(['toy', counters.play >= 10 ? 18 : 9]);
     if (pal) options.push(['friend', 16]);
     if (layout.lvl >= 4 && B.scene.light().fireOn) options.push(['fire', 16]);
     if (stats.joy < 30) options.push(['mope', 26]);
@@ -224,8 +234,10 @@
   function handlePriority(S, stats, hour, now, spots) {
     if (S.focus) { companion(); return true; }
     if (isNight() && now > st.wakeUntil) { sleepAt(bedSpot()); return true; }
-    if (stats.energy < 22) st.napping = true;
-    else if (stats.energy > 62) st.napping = false;
+    // Koala ngủ rất nhiều: buồn ngủ sớm hơn và ngủ lâu hơn các loài khác
+    const napAt = spec().napper ? 48 : 22, wakeAt = spec().napper ? 88 : 62;
+    if (stats.energy < napAt) st.napping = true;
+    else if (stats.energy > wakeAt) st.napping = false;
     if (st.napping && now > st.wakeUntil) { sleepAt(bedSpot()); return true; }
     if (stats.hunger < 28 && cool('begFood', 100000)) { beg('food'); return true; }
     if (stats.thirst < 28 && cool('begWater', 100000)) { beg('water'); return true; }
@@ -518,7 +530,7 @@
     setInterval(() => {
       if (!el || st.pose === 'sleep' || reduce()) return;
     if (Math.random() < 0.75) { el.classList.add('blink'); setTimeout(() => el?.classList.remove('blink'), 150); }
-      if (Math.random() < 0.22) { const ear = el.querySelector(Math.random() < 0.5 ? '.ear-l' : '.ear-r'); ear.classList.add('twitch'); setTimeout(() => ear.classList.remove('twitch'), 420); }
+      if (Math.random() < 0.22) { const ear = el.querySelector(Math.random() < 0.5 ? '.ear-l' : '.ear-r'); if (!ear) return; ear.classList.add('twitch'); setTimeout(() => ear.classList.remove('twitch'), 420); }
     }, 3300);
     if (!started) { started = true; last = pnow(); requestAnimationFrame(frame); }
   }

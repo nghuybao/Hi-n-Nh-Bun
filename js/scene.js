@@ -49,6 +49,8 @@
       toys: { toy_ball: { x: Math.round(W * 0.57), y: 776 }, toy_rope: { x: Math.round(W * 0.86), y: 760 }, toy_duck: { x: Math.round(W * 0.3), y: 612 } },
       floor: { x1: 80, x2: W - 80, y1: 592, y2: 768 },
     };
+    // Bể kính và khu rừng đặt cửa sổ, cửa, bàn, kệ ở chỗ khác căn phòng
+    if (B.habitats) B.habitats.layout(lay); else lay.hab = 'room';
     // Vị trí người dùng đã kéo thả (lưu trong house.pos) đè lên vị trí mặc định
     const ov = B.S.house.pos || {}, at = (k) => ov[k] && Number.isFinite(+ov[k].x) && Number.isFinite(+ov[k].y) ? { x: U.clamp(ov[k].x, 40, W - 40), y: U.clamp(ov[k].y, 560, 790) } : null;
     const bed = at('bed'); if (bed) { lay.bed.cx = bed.x; lay.bed.cy = bed.y; }
@@ -223,30 +225,34 @@
     }
     if (p.lamp) s += `<g id="floorLamp" ${tf('lamp', L.lamp.x, L.lamp.y)}>${A.lamp(p.lamp)}</g>`;
     s += `<g id="bowlFood" ${tf('bowlFood', L.bowls.fx, L.bowls.fy)}></g><g id="bowlWater" ${tf('bowlWater', L.bowls.wx, L.bowls.wy)}></g>`;
-    S.house.owned.filter((id) => id.startsWith('toy_') && !stored.includes(id)).forEach((id) => {
+    S.house.owned.filter((id) => id.startsWith('toy_') && !stored.includes(id) && (!B.inHab || B.inHab(B.item(id)))).forEach((id) => {
       const q = L.toys[id];
       if (q) s += `<g class="toy" data-toy="${id}" ${tf(id, q.x, q.y)}>${A.toy(id)}</g>`;
     });
     if (p.plant) s += `<g ${tf('plant', L.plant.x, L.plant.y)}>${A.plant(p.plant)}</g>`;
     // Đồ riêng của các bạn, mỗi bạn một góc
-    if (B.pets?.objects) B.pets.objects(L).forEach((o) => (s += `<g class="pet-obj" data-owner="${o.pet.id}" ${tf(o.key, o.x, o.y)}>${o.html}</g>`));
-    s += (B.friends ? B.friends.svg() : '') + A.bun({ id: 'bun', outfit: S.bun.outfit }) + '</g>';
+    // Trăn sống một mình trong bể kính: các bạn và đồ của các bạn không hiện ở đây
+    const alone = L.hab === 'terrarium';
+    if (B.pets?.objects && !alone) B.pets.objects(L).forEach((o) => (s += `<g class="pet-obj" data-owner="${o.pet.id}" ${tf(o.key, o.x, o.y)}>${o.html}</g>`));
+    s += (B.friends && !alone ? B.friends.svg() : '') + A.bun({ id: 'bun', outfit: S.bun.outfit }) + '</g>';
     return s;
   }
 
   /* ---------- Dựng cảnh ---------- */
   function build() {
+    if (B.habitats) B.habitats.ensure();
     L = computeLayout();
     const vb = `0 ${L.top} ${L.W} ${L.H}`;
     ['svgBg', 'svgActors', 'svgMul', 'svgGlow'].forEach((id) => { el(id).setAttribute('viewBox', vb); el(id).setAttribute('preserveAspectRatio', 'xMidYMax slice'); });
-    el('svgBg').innerHTML = defs() + wallSVG() + (B.photos ? B.photos.svg(L) : '') + (B.S.house.placed.lights ? `<g id="stringLights">${A.lights(L.W, 78)}</g>` : '') + windowSVG() + shelfSVG() + doorSVG() + deskSVG();
+    if (L.hab && L.hab !== 'room') el('svgBg').innerHTML = B.habitats.bg(L);
+    else el('svgBg').innerHTML = defs() + wallSVG() + (B.photos ? B.photos.svg(L) : '') + (B.S.house.placed.lights ? `<g id="stringLights">${A.lights(L.W, 78)}</g>` : '') + windowSVG() + shelfSVG() + doorSVG() + deskSVG();
     el('svgActors').innerHTML = actorsSVG();
     el('svgMul').innerHTML = `<defs><radialGradient id="cut"><stop offset="0" stop-color="#FFF6E0" stop-opacity="1"/><stop offset=".42" stop-color="#FFF0CF" stop-opacity=".72"/><stop offset="1" stop-color="#FFF0CF" stop-opacity="0"/></radialGradient></defs>
       <rect id="amb" x="0" y="-1400" width="${L.W}" height="3400" fill="#ffffff"/><g id="cuts"></g>`;
     el('svgGlow').innerHTML = `<defs><radialGradient id="halo"><stop offset="0" stop-color="#FFE7A8" stop-opacity=".75"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient>
       <linearGradient id="beamG" x1="0" y1="0" x2="0" y2="1"><stop id="beamC1" offset="0" stop-color="#FFF3D0" stop-opacity=".9"/><stop id="beamC2" offset="1" stop-color="#FFF3D0" stop-opacity=".1"/></linearGradient>
       <filter id="soft" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="8"/></filter></defs>
-      <polygon id="beam" fill="url(#beamG)" opacity="0"/><polygon id="patch" filter="url(#soft)" opacity="0"/><g id="halos"></g>`;
+      <polygon id="beam" fill="url(#beamG)" opacity="0"/><polygon id="patch" filter="url(#soft)" opacity="0"/><g id="halos"></g>${B.habitats ? B.habitats.front(L) : ''}`;
     sortAll();
     updateBowls(); updateJar(); updateLight();
     B.emit('sceneBuilt', L);
@@ -284,6 +290,7 @@
     let top = k.top, bot = k.bot;
     if (wx === 'rain') { top = mix(top, '#6F7C8C', 0.6); bot = mix(bot, '#A9B4BE', 0.6); }
     else if (wx === 'cloudy') { top = mix(top, '#9AA9B8', 0.35); bot = mix(bot, '#D5DCE0', 0.35); }
+    if (!el('skyTop')) return; // bể kính không có bầu trời
     el('skyTop').setAttribute('stop-color', top); el('skyBot').setAttribute('stop-color', bot);
     const dp = (h - 5.6) / 13, np = (((h - 18.6) % 24) + 24) % 24 / 11;
     updateSun(dp, wx, w); updateMoon(np, wx, w);
@@ -316,18 +323,18 @@
     if (!lampOn) return src;
     src.push({ x: L.deskLamp.x, y: L.deskLamp.y + 30, r: 440, a: 1, halo: 64, hy: L.deskLamp.y });
     const lamp = S.house.placed.lamp;
-    if (lamp) { const y = L.lamp.y - (lamp === 'lamp1' ? 250 : 170); src.push({ x: L.lamp.x, y: y + 40, r: 420, a: 1, halo: lamp === 'lamp1' ? 70 : 84, hy: y }); }
+    if (lamp) { const y = L.lamp.y - (B.item(lamp)?.glow ?? (lamp === 'lamp1' ? 250 : 170)); src.push({ x: L.lamp.x, y: y + 40, r: 420, a: 1, halo: lamp === 'lamp1' ? 70 : 84, hy: y }); }
     if (S.house.placed.lights) for (let x = 85; x < L.W; x += 190) src.push({ x, y: 100, r: 170, a: 0.75, halo: 0 });
     return src;
   }
   function effectSources(S, lampOn, fireOn, dark) {
     const src = [];
-    if (fireOn) src.push({ x: L.shelf.cx, y: 500, r: lampOn ? 340 : 280, a: 1, halo: 78, hy: 500, cls: 'flick' });
+    if (fireOn) src.push({ x: L.fire ? L.fire.x : L.shelf.cx, y: L.fire ? L.fire.y - 20 : 500, r: lampOn ? 340 : 280, a: 1, halo: 78, hy: L.fire ? L.fire.y - 30 : 500, cls: 'flick' });
     if (!lampOn && dark) src.push({ x: L.jar.x, y: L.jar.y, r: 110, a: 0.55, halo: 26, hy: L.jar.y });
     return src;
   }
-  function drawLightSources(S, lampOn, fireOn, dark) {
-    const sources = lampSources(S, lampOn).concat(effectSources(S, lampOn, fireOn, dark));
+  function drawLightSources(S, lampOn, fireOn, dark, extra) {
+    const sources = lampSources(S, lampOn).concat(effectSources(S, lampOn, fireOn, dark), extra || []);
     el('cuts').innerHTML = sources.map((source) => `<circle class="${source.cls || ''}" cx="${source.x}" cy="${source.y}" r="${source.r}" fill="url(#cut)" opacity="${source.a}"/>`).join('');
     el('halos').innerHTML = sources.filter((source) => source.halo).map((source) => `<circle class="${source.cls || ''}" cx="${source.x}" cy="${source.hy}" r="${source.halo * 1.7}" fill="url(#halo)" opacity=".55"/>`).join('');
   }
@@ -360,10 +367,11 @@
     if (lampOn) amb = mix(amb, '#DDBB96', 0.36);
     el('amb').setAttribute('fill', amb);
 
-    drawLightSources(S, lampOn, fireOn, dark);
+    const closed = L.hab === 'forest' ? false : curtainsClosed(h);
+    const hab = B.habitats ? B.habitats.light(L, { h, dark, closed, lampOn }) : { extra: [], handledBeam: false };
+    drawLightSources(S, lampOn, fireOn, dark, hab.extra);
 
-    const closed = curtainsClosed(h);
-    updateBeam(h, wx, k, w, lampOn, closed);
+    if (!hab.handledBeam) updateBeam(h, wx, k, w, lampOn, closed);
 
     scene.classList.toggle('lamp-on', lampOn);
     scene.classList.toggle('fire-on', fireOn);
@@ -444,11 +452,11 @@
       desk: { x: L.desk.x + L.desk.w / 2 + 34, y: 606 },
       rug: { x: L.rug.cx, y: L.rug.cy + 8 },
       // Chưa có giường (đã cất vào kho) thì Bun ngủ trên thảm
-      bed: B.S.house.placed.bed ? { x: L.bed.cx, y: L.bed.cy } : { x: L.rug.cx + 40, y: L.rug.cy + 10 },
+      bed: B.S.house.placed.bed ? { x: L.bed.cx, y: L.bed.cy, lift: B.item(B.S.house.placed.bed)?.lift || 0 } : { x: L.rug.cx + 40, y: L.rug.cy + 10 },
       food: { x: L.bowls.fx + 96, y: L.bowls.fy - 6 },
       water: { x: L.bowls.wx + 96, y: L.bowls.wy - 6 },
       front: { x: Math.round(L.W * 0.5), y: 744 },
-      fire: { x: L.shelf.cx - 20, y: 604 },
+      fire: L.fire ? { x: L.fire.x - 80, y: Math.max(604, L.fire.y + 36) } : { x: L.shelf.cx - 20, y: 604 },
     };
   }
 

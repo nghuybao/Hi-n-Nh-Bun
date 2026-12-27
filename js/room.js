@@ -54,7 +54,7 @@
   }
   function stored() {
     const S = B.S, out = [];
-    B.ITEMS.filter((it) => SLOTS.has(it.slot) && B.shop.owns(it.id) && S.house.placed[it.slot] !== it.id).forEach((it) => out.push({ owner: 'Bun', name: it.name, ref: 'slot:' + it.id, thumb: B.art.thumb(it, S.bun.outfit) }));
+    B.ITEMS.filter((it) => SLOTS.has(it.slot) && B.shop.owns(it.id) && S.house.placed[it.slot] !== it.id && (!B.inHab || B.inHab(it))).forEach((it) => out.push({ owner: 'Bun', name: it.name, ref: 'slot:' + it.id, thumb: B.art.thumb(it, S.bun.outfit) }));
     (S.house.stored || []).forEach((id) => { const it = B.item(id); if (it) out.push({ owner: 'Bun', name: it.name, ref: 'toy:' + id, thumb: B.art.thumb(it, S.bun.outfit) }); });
     B.pets.list().forEach((p) => p.items.filter((x) => !x.placed).forEach((x) => { const it = B.pets.item(x.id); if (it) out.push({ owner: p.name, name: it.name, ref: `pet:${p.id}:${x.uid}`, thumb: B.pets.thumb(x.id) }); }));
     return out;
