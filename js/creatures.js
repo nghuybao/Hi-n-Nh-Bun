@@ -278,82 +278,90 @@
   </g>`,
   };
 
-  /* ================= Phốc hươu (Min Pin) đỏ nâu ================= */
-  // Phốc hươu đỏ: lông đỏ nâu một màu, lưng sẫm hơn, ngực và mõm sáng hơn chút. Tên khóa giữ như cũ (black = màu lông chính)
-  const K = { black: '#9A4A26', blackL: '#7E3A1E', tan: '#B0603A', tanL: '#C47A52', tanD: '#86401F', ear: '#D9A08C', nose: '#1A1110', iris: '#3A2216', eye: '#140E0C' };
+  /* ================= Phốc hươu (Min Pin) vàng cam ================= */
+  // Theo hình mẫu: lông cam vàng ấm, yếm cổ và mõm màu kem, tai to hồng bên trong, thân thon ngực sâu, eo thắt, chân mảnh
+  const K = { fur: '#D9884A', furD: '#BF6F35', cream: '#F6CB9C', ear: '#F4AFA2', toe: '#9A5A2E', nose: '#2A1A14', iris: '#3A2216', eye: '#1E120C' };
   const MIN_BODY = {
-    stand: 'M-80,-92 C-82,-114 -56,-122 -26,-120 C4,-118 30,-120 48,-114 C64,-108 68,-90 62,-76 C56,-64 38,-60 10,-60 C-26,-60 -54,-58 -68,-66 C-78,-72 -80,-82 -80,-92Z',
+    stand: 'M-70,-112 C-56,-122 -20,-122 10,-120 C34,-119 50,-122 60,-112 C70,-102 68,-76 58,-62 C50,-54 30,-54 14,-60 C-6,-68 -26,-82 -44,-86 C-58,-88 -74,-86 -80,-98 C-82,-106 -78,-110 -70,-112Z',
     sit: 'M-44,-10 C-56,-46 -36,-112 2,-118 C30,-122 46,-102 44,-70 C42,-40 38,-14 30,0 L-34,0 C-40,0 -43,-4 -44,-10Z',
     lie: 'M-90,-28 C-94,-58 -60,-66 -20,-64 C20,-62 54,-62 66,-46 C76,-32 72,-10 58,-2 L-70,-2 C-86,-4 -90,-16 -90,-28Z',
     back: 'M-40,0 C-54,-34 -40,-104 0,-110 C40,-104 54,-34 40,0Z',
   };
-  // Chân cao mảnh, nửa dưới sáng màu hơn một chút
-  const pinLeg = (cls, x, w, top, fur, sock) => `<g class="leg ${cls}"><rect x="${x}" y="${top}" width="${w}" height="${-top}" rx="${w / 2}" fill="${fur}"/><rect x="${x}" y="-26" width="${w}" height="26" rx="${w / 2}" fill="${sock}"/><ellipse cx="${x + w / 2 + 2}" cy="-3" rx="${w / 2 + 3}" ry="4" fill="${sock}"/></g>`;
+  const toes = (cx) => `<path d="M${cx - 2},-6 v4 M${cx + 3},-6 v4" stroke="${K.toe}" stroke-width="1.5" stroke-linecap="round"/>`;
+  // Chân trước thẳng và mảnh, bàn chân tròn có vạch ngón
+  const frontLeg = (cls, x, top, fill) => `<g class="leg ${cls}"><rect x="${x}" y="${top}" width="11" height="${-top - 4}" rx="5.5" fill="${fill}"/><ellipse cx="${x + 7}" cy="-5" rx="9" ry="5.5" fill="${fill}"/>${toes(x + 8)}</g>`;
+  // Chân sau có bắp đùi, cẳng chân gập về sau rồi xuống bàn chân
+  const hindLeg = (cls, x, fill, contour) => `<g class="leg ${cls}"><path d="M${x - 16},-106 C${x + 4},-112 ${x + 16},-96 ${x + 12},-78 C${x + 8},-62 ${x - 2},-50 ${x - 6},-42 L${x - 2},-8 L${x - 12},-8 L${x - 23},-36 C${x - 27},-58 ${x - 29},-80 ${x - 24},-96 C${x - 22},-102 ${x - 20},-105 ${x - 16},-106Z" fill="${fill}"/>
+    ${contour ? `<path d="M${x + 12},-80 C${x + 8},-62 ${x - 2},-50 ${x - 6},-40" stroke="${K.furD}" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/>` : ''}<ellipse cx="${x - 4}" cy="-5" rx="9" ry="5.5" fill="${fill}"/>${toes(x - 3)}</g>`;
   const minpin = {
     scale: 0.9,
-    boxes: { avatar: '-62 -104 124 152', portrait: '-112 -256 224 272', head: '-62 -104 124 182' },
+    boxes: { avatar: '-64 -118 128 166', portrait: '-112 -268 224 284', head: '-64 -118 128 196' },
     torso: {
-      stand: torso(MIN_BODY.stand, [-70, -124, 118, 66], 11, [-12, -116], 'x'),
+      stand: torso(MIN_BODY.stand, [-76, -124, 134, 68], 11, [-12, -118], 'x'),
       sit: torso(MIN_BODY.sit, [-48, -124, 96, 66], 11, [-10, -112], 'y'),
       lie: torso(MIN_BODY.lie, [-66, -68, 110, 66], 11, [-8, -62], 'x'),
       back: torso(MIN_BODY.back, [-50, -110, 100, 80], 11, [0, -92], 'y'),
     },
     head(o) {
-      const ear = (s) => `<g class="ear ear-${s < 0 ? 'l' : 'r'}"><path d="M${30 * s},-24 L${50 * s},-98 L${8 * s},-42Z" fill="${K.black}" stroke="${K.black}" stroke-width="6" stroke-linejoin="round"/><path class="ear-in" d="M${30 * s},-34 L${45 * s},-84 L${16 * s},-44Z" fill="${K.ear}"/></g>`;
-      const base = `<path class="head-base" d="M-44,-4 C-44,-32 -24,-42 0,-42 C24,-42 44,-32 44,-4 C44,18 28,34 0,34 C-28,34 -44,18 -44,-4Z" fill="${K.black}"/>
-        <g class="head-back"><path d="M-20,-38 C-8,-44 8,-44 20,-38" stroke="${K.blackL}" stroke-width="4" fill="none" stroke-linecap="round"/></g>`;
-      const face = `<path d="M-23,6 C-28,22 -15,34 0,34 C15,34 28,22 23,6 C14,-1 -14,-1 -23,6Z" fill="${K.tan}"/>
-        <ellipse cx="-30" cy="10" rx="7" ry="6" fill="${K.tan}"/><ellipse cx="30" cy="10" rx="7" ry="6" fill="${K.tan}"/>
-        ${brows(K.blackL)}
-        <g class="eyes eyes-open"><circle cx="-19" cy="-8" r="6.6" fill="${K.iris}"/><circle cx="-19" cy="-8" r="4.4" fill="${K.eye}"/><circle cx="-16.8" cy="-10.6" r="2.2" fill="#fff"/>
-          <circle cx="19" cy="-8" r="6.6" fill="${K.iris}"/><circle cx="19" cy="-8" r="4.4" fill="${K.eye}"/><circle cx="21.2" cy="-10.6" r="2.2" fill="#fff"/></g>
-        ${closedEyes(K.eye, 19)}${blush(29, 13)}
-        <g class="mouth mouth-open"><path d="M-12,18 Q-6,23 0,18 Q6,23 12,18 Q10,30 0,31 Q-10,30 -12,18Z" fill="${MOUTH}"/><path class="tongue" d="M-5,23 Q0,20 5,23 L5,29 Q0,36 -5,29Z" fill="${TONGUE}"/></g>
-        <g class="mouth mouth-calm"><path d="M-9,18 Q-4,23 0,18 Q4,23 9,18" stroke="${K.nose}" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>
-        <g class="mouth mouth-sad"><path d="M-7,23 Q0,17 7,23" stroke="${K.nose}" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>
-        <path class="nose" d="M-7,6 C-7,2 7,2 7,6 C7,10 3,13 0,13 C-3,13 -7,10 -7,6Z" fill="${K.nose}"/><ellipse cx="-2.2" cy="5" rx="2.2" ry="1.1" fill="#fff" opacity=".3"/>`;
+      // Tai hình lá, dựng cao, lòng tai hồng (nhỏ hơn bản trước khoảng 20% cho cân với đầu)
+      const ear = (s) => `<g class="ear ear-${s < 0 ? 'l' : 'r'}"><path d="M${14.4 * s},-31.6 C${9.6 * s},-63.6 ${25.6 * s},-92.4 ${40 * s},-97.2 C${52.8 * s},-76.4 ${49.6 * s},-44.4 ${36.8 * s},-22Z" fill="${K.fur}" stroke="${K.furD}" stroke-width="2" stroke-linejoin="round"/><path class="ear-in" d="M${20 * s},-36.4 C${17.6 * s},-62 ${28.8 * s},-82.8 ${38.4 * s},-87.6 C${46.4 * s},-70 ${44 * s},-47.6 ${35.2 * s},-30Z" fill="${K.ear}"/></g>`;
+      const base = `<path class="head-base" d="M-42,-6 C-42,-32 -24,-42 0,-42 C24,-42 42,-32 42,-6 C42,14 30,30 0,32 C-30,30 -42,14 -42,-6Z" fill="${K.fur}"/>
+        <g class="head-back"><path d="M-20,-38 C-8,-44 8,-44 20,-38" stroke="${K.furD}" stroke-width="3" fill="none" stroke-linecap="round"/></g>`;
+      const face = `<path d="M-12,-37 q4,-3 8,0 M4,-37 q4,-3 8,0" stroke="${K.furD}" stroke-width="2" fill="none" stroke-linecap="round" opacity=".8"/>
+        <path d="M-24,4 C-32,14 -24,31 0,32 C24,31 32,14 24,4 C15,-3 -15,-3 -24,4Z" fill="${K.cream}"/>
+        ${brows(K.furD)}
+        <g class="eyes eyes-open"><circle cx="-19" cy="-9" r="6" fill="${K.iris}"/><circle cx="-19" cy="-9" r="4.2" fill="${K.eye}"/><circle cx="-17" cy="-11.4" r="2" fill="#fff"/>
+          <circle cx="19" cy="-9" r="6" fill="${K.iris}"/><circle cx="19" cy="-9" r="4.2" fill="${K.eye}"/><circle cx="21" cy="-11.4" r="2" fill="#fff"/></g>
+        ${closedEyes(K.eye, 19)}${blush(30, 11)}
+        <g class="mouth mouth-open"><path d="M-13,15 Q-6,21 0,15 Q6,21 13,15 Q11,30 0,31 Q-11,30 -13,15Z" fill="${MOUTH}"/><path class="tongue" d="M-5,21 Q0,18 5,21 L5,28 Q0,35 -5,28Z" fill="${TONGUE}"/></g>
+        <g class="mouth mouth-calm"><path d="M-10,16 Q-5,21 0,16 Q5,21 10,16" stroke="${K.nose}" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>
+        <g class="mouth mouth-sad"><path d="M-7,22 Q0,16 7,22" stroke="${K.nose}" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>
+        <path class="nose" d="M-8,4 C-8,-1 8,-1 8,4 C8,9 3,12 0,12 C-3,12 -8,9 -8,4Z" fill="${K.nose}"/><ellipse cx="-2.4" cy="2.6" rx="2.4" ry="1.2" fill="#fff" opacity=".3"/>`;
       return wrapHead(o, '', ear(-1) + ear(1), base, face);
     },
     poses: (G) => `
   <g class="pose pose-stand"><g class="bobber">
-    ${pinLeg('leg-fb', -62, 12, -72, K.blackL, K.tanD)}
-    ${pinLeg('leg-ff', 38, 12, -72, K.blackL, K.tanD)}
-    <g class="tail"><path d="M-76,-100 C-88,-110 -92,-128 -86,-142" stroke="${K.black}" stroke-width="9" fill="none" stroke-linecap="round"/></g>
+    ${hindLeg('leg-fb', -44, K.furD)}
+    ${frontLeg('leg-ff', 30, -74, K.furD)}
+    <g class="tail"><path d="M-72,-104 C-84,-112 -90,-132 -84,-146 C-81,-152 -74,-151 -74,-145 C-76,-132 -70,-118 -62,-110Z" fill="${K.furD}"/></g>
     <g class="breath">
-      <path d="${MIN_BODY.stand}" fill="${K.black}"/>
-      <path d="M-50,-62 C-20,-56 20,-56 44,-62 C24,-68 -24,-70 -50,-62Z" fill="${K.tan}"/>${G('stand')}
-      <path d="M40,-114 C60,-116 72,-100 68,-82 C66,-70 56,-62 42,-61 C50,-76 50,-98 40,-114Z" fill="${K.tan}"/>
-      <path d="M-70,-104 C-50,-116 -10,-118 20,-114" stroke="${K.blackL}" stroke-width="3" fill="none" opacity=".7" stroke-linecap="round"/>
+      <path class="mp-neck-up" d="M36,-112 C40,-134 54,-152 72,-152 C88,-148 90,-128 82,-108 C76,-92 68,-78 60,-64 L40,-80Z" fill="${K.fur}"/>
+      <path class="mp-neck-down" d="M36,-114 C54,-116 74,-104 86,-84 L74,-60 C64,-72 50,-84 38,-88Z" fill="${K.fur}"/>
+      <path d="${MIN_BODY.stand}" fill="${K.fur}"/>
+      <path class="mp-neck-up" d="M62,-136 C76,-134 82,-118 76,-100 C70,-84 62,-72 52,-62 C46,-80 48,-108 62,-136Z" fill="${K.cream}"/>
+      <path class="mp-neck-down" d="M66,-98 C76,-92 80,-82 76,-70 C70,-64 62,-60 54,-60 C56,-72 60,-86 66,-98Z" fill="${K.cream}"/>${G('stand')}
     </g>
-    ${pinLeg('leg-nb', -74, 13, -74, K.black, K.tan)}
-    ${pinLeg('leg-nf', 50, 13, -74, K.black, K.tan)}
+    ${hindLeg('leg-nb', -58, K.fur, true)}
+    ${frontLeg('leg-nf', 44, -66, K.fur)}
   </g></g>
   <g class="pose pose-sit">
-    <g class="tail"><path d="M-40,-8 C-58,-6 -66,-18 -64,-30" stroke="${K.black}" stroke-width="8" fill="none" stroke-linecap="round"/></g>
-    <rect x="28" y="-66" width="12" height="66" rx="6" fill="${K.blackL}"/><rect x="28" y="-24" width="12" height="24" rx="6" fill="${K.tanD}"/>
+    <g class="tail"><path d="M-40,-8 C-58,-6 -66,-18 -64,-30" stroke="${K.furD}" stroke-width="8" fill="none" stroke-linecap="round"/></g>
+    ${frontLeg('', 30, -70, K.furD)}
     <g class="breath">
-      <path d="${MIN_BODY.sit}" fill="${K.black}"/>
-      <path d="M10,-114 C30,-116 42,-100 40,-80 C38,-68 30,-60 20,-58 C22,-76 20,-98 10,-114Z" fill="${K.tan}"/>${G('sit')}
+      <path d="${MIN_BODY.sit}" fill="${K.fur}"/>
+      <path d="M12,-116 C30,-116 42,-100 40,-80 C38,-66 30,-56 20,-52 C22,-74 20,-98 12,-116Z" fill="${K.cream}"/>${G('sit')}
     </g>
-    <ellipse cx="-18" cy="-26" rx="26" ry="26" fill="${K.black}"/>
-    <path d="M-38,-36 C-30,-48 -12,-50 0,-42" stroke="${K.blackL}" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-    <ellipse cx="-4" cy="-5" rx="18" ry="6" fill="${K.tan}"/>
-    <rect x="14" y="-66" width="12" height="66" rx="6" fill="${K.black}"/><rect x="14" y="-24" width="12" height="24" rx="6" fill="${K.tan}"/>
+    <path d="M-46,-4 C-52,-30 -38,-54 -16,-54 C4,-54 12,-32 6,-4Z" fill="${K.fur}"/>
+    <path d="M-36,-40 C-28,-50 -12,-52 -2,-44" stroke="${K.furD}" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/>
+    <ellipse cx="-8" cy="-5" rx="17" ry="5.5" fill="${K.fur}"/>${toes(4)}
+    ${frontLeg('', 14, -66, K.fur)}
   </g>
   <g class="pose pose-lie">
-    <g class="tail"><path d="M-86,-30 C-104,-36 -112,-50 -108,-62" stroke="${K.black}" stroke-width="8" fill="none" stroke-linecap="round"/></g>
-    <ellipse cx="66" cy="-9" rx="18" ry="6" fill="${K.tanD}"/>
+    <g class="tail"><path d="M-86,-30 C-104,-36 -112,-50 -108,-62" stroke="${K.furD}" stroke-width="8" fill="none" stroke-linecap="round"/></g>
+    <ellipse cx="66" cy="-9" rx="18" ry="6" fill="${K.furD}"/>
     <g class="breath">
-      <path d="${MIN_BODY.lie}" fill="${K.black}"/>${G('lie')}
-      <path d="M42,-60 C62,-60 74,-44 72,-28 C70,-14 62,-4 54,-2 L38,-2 C48,-20 50,-42 42,-60Z" fill="${K.tan}"/>
+      <path d="${MIN_BODY.lie}" fill="${K.fur}"/>${G('lie')}
+      <path d="M42,-60 C62,-60 74,-44 72,-28 C70,-14 62,-4 54,-2 L38,-2 C48,-20 50,-42 42,-60Z" fill="${K.cream}"/>
     </g>
-    <ellipse cx="-104" cy="-6" rx="22" ry="7" fill="${K.tan}"/>
-    <ellipse cx="82" cy="-6" rx="22" ry="6" fill="${K.tan}"/>
+    <path d="M-86,-16 C-88,-40 -66,-48 -48,-42 C-34,-36 -32,-16 -40,-4 L-80,-4 C-84,-6 -86,-10 -86,-16Z" fill="${K.fur}"/>
+    <path d="M-74,-38 C-62,-44 -46,-40 -40,-28" stroke="${K.furD}" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/>
+    <ellipse cx="-102" cy="-6" rx="20" ry="6" fill="${K.fur}"/>${toes(-114)}
+    <ellipse cx="84" cy="-6" rx="20" ry="6" fill="${K.fur}"/>${toes(96)}
   </g>
   <g class="pose pose-back">
-    <rect x="-34" y="-30" width="12" height="30" rx="6" fill="${K.tan}"/><rect x="22" y="-30" width="12" height="30" rx="6" fill="${K.tan}"/>
-    <g class="breath"><path d="${MIN_BODY.back}" fill="${K.black}"/>${G('back')}</g>
-    <g class="tail"><path d="M0,-30 C2,-50 -2,-66 6,-82" stroke="${K.black}" stroke-width="9" fill="none" stroke-linecap="round"/></g>
+    <rect x="-34" y="-30" width="12" height="30" rx="6" fill="${K.furD}"/><rect x="22" y="-30" width="12" height="30" rx="6" fill="${K.furD}"/>
+    <g class="breath"><path d="${MIN_BODY.back}" fill="${K.fur}"/>${G('back')}</g>
+    <g class="tail"><path d="M0,-30 C2,-50 -2,-66 6,-82" stroke="${K.furD}" stroke-width="9" fill="none" stroke-linecap="round"/></g>
   </g>`,
   };
 

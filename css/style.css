@@ -109,6 +109,17 @@ p { margin: 0 0 10px; }
 .bun[data-species=minpin].walking .leg-nb, .bun[data-species=minpin].walking .leg-ff { animation: prance .36s ease-in-out infinite; }
 .bun[data-species=minpin].walking .leg-nf, .bun[data-species=minpin].walking .leg-fb { animation: prance .36s ease-in-out infinite reverse; }
 .bun[data-species=minpin].walking .bobber { animation: bob .18s ease-in-out infinite alternate; }
+/* Phốc phi nước đại: hai chân trước vươn cùng nhịp, hai chân sau đạp cùng nhịp (chân xa đi trước một chút),
+   thân nhún và chúi theo vòng chạy, đầu đi theo thân, đuôi duỗi ra sau, tai hơi ép lại vì gió */
+.bun[data-species=minpin].running .bobber { transform-box: fill-box; transform-origin: 50% 80%; animation: gallopBody .34s linear infinite; }
+.bun[data-species=minpin].running .bun-head { animation: gallopHead .34s linear infinite; }
+.bun[data-species=minpin].running .leg-nf { animation: gallopFront .34s linear infinite; }
+.bun[data-species=minpin].running .leg-ff { animation: gallopFront .34s linear infinite; animation-delay: -.03s; }
+.bun[data-species=minpin].running .leg-nb { animation: gallopHind .34s linear infinite; }
+.bun[data-species=minpin].running .leg-fb { animation: gallopHind .34s linear infinite; animation-delay: -.03s; }
+.bun[data-species=minpin].running .tail { animation: gallopTail .34s ease-in-out infinite; }
+.bun[data-species=minpin].running .ear { transform: rotate(-9deg); }
+.bun[data-species=minpin].running .bun-shadow { animation: gallopShadow .34s linear infinite; }
 /* Koala đi chậm, lắc lư sang hai bên */
 .bun[data-species=koala].walking .leg-nb, .bun[data-species=koala].walking .leg-ff { animation: legA .7s ease-in-out infinite; }
 .bun[data-species=koala].walking .leg-nf, .bun[data-species=koala].walking .leg-fb { animation: legB .7s ease-in-out infinite; }
@@ -150,6 +161,12 @@ p { margin: 0 0 10px; }
 @keyframes hopFront { 0%, 100% { transform: rotate(0); } 35% { transform: rotate(-30deg); } 62% { transform: rotate(-42deg); } 85% { transform: rotate(6deg); } }
 @keyframes hopShadow { 0%, 100% { transform: scaleX(1); opacity: .16; } 50% { transform: scaleX(.7); opacity: .08; } }
 @keyframes prance { 0%, 100% { transform: rotate(26deg); } 30% { transform: rotate(-10deg) translateY(-6px); } 55% { transform: rotate(-30deg); } }
+@keyframes gallopBody { 0%, 100% { transform: translateY(-7px) rotate(-2deg); } 25% { transform: translateY(0) rotate(3deg); } 50% { transform: translateY(-2px) rotate(0); } 75% { transform: translateY(-1px) rotate(-4deg); } }
+@keyframes gallopHead { 0%, 100% { transform: translate(-4px, -9px) rotate(-2deg); } 25% { transform: translate(6px, 4px) rotate(3deg); } 50% { transform: translate(0, -2px) rotate(0); } 75% { transform: translate(-7px, -5px) rotate(-3deg); } }
+@keyframes gallopFront { 0%, 100% { transform: rotate(-40deg); } 25% { transform: rotate(4deg); } 50% { transform: rotate(30deg); } 72% { transform: rotate(-6deg) scaleY(.84); } }
+@keyframes gallopHind { 0%, 100% { transform: rotate(32deg); } 25% { transform: rotate(4deg) scaleY(.86); } 50% { transform: rotate(-28deg); } 75% { transform: rotate(-4deg); } }
+@keyframes gallopTail { 0%, 100% { transform: rotate(-34deg); } 50% { transform: rotate(-20deg); } }
+@keyframes gallopShadow { 0%, 100% { transform: scaleX(.82); opacity: .1; } 25%, 75% { transform: scaleX(1); opacity: .16; } }
 @keyframes waddle { 0%, 100% { transform: rotate(-2.5deg) translateY(0); } 25%, 75% { transform: rotate(0) translateY(-2px); } 50% { transform: rotate(2.5deg) translateY(0); } }
 @keyframes slither { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @keyframes glide { 0%, 100% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(3px, -4px) rotate(-3deg); } }
@@ -787,7 +804,11 @@ body.is-walking .hud-bottom, body.is-walking #actions { visibility: hidden; }
 .bun[data-species=minpin][data-pose=lie] .head-anchor { transform: translate(68px, -76px); }
 .bun[data-species=minpin][data-pose=sleep] .head-anchor { transform: translate(84px, -36px) rotate(10deg); }
 .bun[data-species=minpin][data-pose=back] .head-anchor { transform: translate(0, -128px); }
-.bun[data-species=minpin][data-pose=back] .ear-in { fill: #9A4A26; }
+.bun[data-species=minpin][data-pose=back] .ear-in { fill: #D9884A; }
+/* Phốc cúi ăn thì cổ cúi xuống theo, còn lại cổ dựng cao */
+.bun[data-species=minpin] .mp-neck-down { display: none; }
+.bun[data-species=minpin][data-pose=eat] .mp-neck-down { display: inline; }
+.bun[data-species=minpin][data-pose=eat] .mp-neck-up { display: none; }
 .bun[data-species=minpin] .tail { transform-origin: 0% 100%; }
 .bun.slow[data-species=minpin][data-pose=stand] .head-anchor { transform: translate(66px, -132px) rotate(6deg); }
 .bun.slow[data-species=minpin][data-pose=sit] .head-anchor { transform: translate(24px, -140px) rotate(7deg); }
@@ -959,6 +980,9 @@ body.is-walking .hud-bottom, body.is-walking #actions { visibility: hidden; }
     animation: none;
     transition: none;
   }
+  /* Phốc phi nước đại cũng đứng yên khi bật giảm chuyển động */
+  .bun[data-species=minpin].running .bobber, .bun[data-species=minpin].running .bun-head, .bun[data-species=minpin].running .leg,
+  .bun[data-species=minpin].running .tail, .bun[data-species=minpin].running .bun-shadow { animation: none; }
 }
 
 [hidden] { display: none; }
