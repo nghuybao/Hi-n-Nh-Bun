@@ -42,6 +42,18 @@
     st.best = Math.max(st.best, st.current);
     return true;
   }
+  // Tick muộn cho một ngày cũ có thể nối lại chuỗi ngày đã đứt: đếm lại từ lịch sử, chỉ tăng chứ không giảm
+  function mendStreak() {
+    const S = B.S, st = S.streak, today = B.time.today();
+    const doneOn = (k) => (k === today ? S.tasks.some((t) => t.date === k && t.done) : (S.history[k]?.done || 0) > 0);
+    let k = doneOn(today) ? today : U.addDays(today, -1), n = 0, last = null, guard = 0;
+    while (guard++ < 400) {
+      if (doneOn(k)) { n++; last = last || k; } else if (!S.restDays[k]) break;
+      k = U.addDays(k, -1);
+    }
+    if (!last || n <= B.tasks.liveStreak()) return;
+    st.current = n; st.lastDate = last; st.best = Math.max(st.best, n);
+  }
   function awardCompletionBonuses(today, shift, bonuses) {
     const S = B.S;
     if (bumpStreak(today) && !S.day.bonus.streak) {
@@ -118,11 +130,21 @@
     return result.capped;
   }
 
+  // Đổi giữa "liền mạch" và "chia nhỏ". Thời gian đã làm (spent) vẫn được giữ.
+  function updateMode(task, mode) {
+    if (mode === undefined) return;
+    const next = mode === 'block' ? 'block' : null;
+    if (next === (task.mode || null)) return;
+    task.mode = next;
+    if (next === 'block') task.steps = [];
+    else if (!task.done && task.est > 90 && !task.steps.some((step) => !step.done)) task.steps = B.plan.makeSteps(task.title, B.plan.remainingOf(task));
+  }
+
   function updateEstimate(task, estimate) {
-    const next = U.clamp(Math.round(+estimate), 5, 600), unfinished = task.steps.filter((step) => !step.done);
+    const next = U.clamp(Math.round(+estimate), 5, B.plan.MAX_EST), unfinished = task.steps.filter((step) => !step.done);
     if (!unfinished.length) {
       task.est = next;
-      if (next > 90 && !task.done) task.steps = B.plan.makeSteps(task.title, next);
+      if (next > 90 && !task.done && task.mode !== 'block') task.steps = B.plan.makeSteps(task.title, next);
       return;
     }
     const ratio = next / Math.max(5, unfinished.reduce((sum, step) => sum + step.est, 0));
@@ -202,17 +224,19 @@
       if (!title) return null;
       const today = B.time.today(), date = data.date || today, g = B.plan.guess(title);
       const cap = B.tasks.capPriority(B.PRI[data.priority] ? data.priority : 'i', date);
-      const est = U.clamp(Math.round(+data.est || 30), 5, 600), noon = B.plan.toMin(B.S.plan.noonAt);
+      const est = U.clamp(Math.round(+data.est || 30), 5, B.plan.MAX_EST), noon = B.plan.toMin(B.S.plan.noonAt);
       const t = {
         id: U.uid(), title, shift: data.shift === 'pm' || (!data.shift && date === today && B.plan.nowMin() >= noon) ? 'pm' : 'am', priority: cap.priority, date,
         done: false, doneAt: null, createdAt: B.now(), planned: date > today, carried: 0, reward: 0,
         cat: String(data.cat || g.cat).slice(0, 30), est, load: B.LOADS[data.load] ? data.load : g.load, diff: B.DIFFS[data.diff] ? data.diff : 'med',
         deadline: data.deadline || null, prefTime: data.prefTime || null, shiftPref: data.shiftPref === "am" || data.shiftPref === "pm" ? data.shiftPref : null, dod: String(data.dod || '').trim().slice(0, 240), dodAuto: false,
-        notes: String(data.notes || '').trim().slice(0, 500), steps: [], spent: 0,
+        notes: String(data.notes || '').trim().slice(0, 500), steps: [], spent: 0, mode: data.mode === 'block' ? 'block' : null,
       };
       if (!t.dod) { t.dod = B.plan.scope(title, Math.min(est, 90)); t.dodAuto = true; }
-      // Việc lớn hơn một phiên dài được chia thành các bước nhỏ, làm từng bước một
-      if (data.steps?.length) t.steps = data.steps;
+      // Việc lớn hơn một phiên dài được chia thành các bước nhỏ, làm từng bước một.
+      // Việc liền mạch (ví dụ chạy xe 6 tiếng) giữ nguyên một khối.
+      if (t.mode === 'block') t.steps = [];
+      else if (data.steps?.length) t.steps = data.steps;
       else if (est > 90) t.steps = B.plan.makeSteps(title, est);
       B.S.tasks.push(t);
       B.store.save(); B.emit('tasks');
@@ -223,6 +247,7 @@
       if (!t) return null;
       const capped = updatePriority(t, patch.priority);
       updateTaskFields(t, patch);
+      updateMode(t, patch.mode);
       if (patch.est != null && +patch.est !== t.est) updateEstimate(t, patch.est);
       updateAutoDescription(t);
       B.store.save(); B.emit('tasks');
@@ -286,7 +311,52 @@
       return { task: t, undone: true };
     },
 
-    // Chuyển ngày: lưu lịch sử, dời việc dang dở, đặt lại bộ đếm
+    // Việc chưa xong của các ngày trước, mới nhất trước
+    leftovers() {
+      const today = B.time.today();
+      return B.S.tasks.filter((t) => !t.done && t.date < today).sort((a, b) => b.date.localeCompare(a.date) || rank[a.priority] - rank[b.priority] || a.createdAt - b.createdAt);
+    },
+    // Tick muộn một việc của ngày trước: xu và lịch sử tính cho đúng ngày đó
+    leftReward(t) {
+      const h = B.S.history[t.date], slot = slotRate(h ? h.done : 0), plan = t.planned && !t.carried ? R.planBonus : 1;
+      return { slot, coins: Math.max(1, Math.round(B.PRI[t.priority].coins * slot * plan)) };
+    },
+    completeLeft(t) {
+      const S = B.S, today = B.time.today();
+      if (!t || t.done || t.date >= today) return null;
+      const h = S.history[t.date], { slot, coins } = B.tasks.leftReward(t);
+      if (S.focus && S.focus.taskId === t.id && S.focus.kind !== 'break') B.focus.finishEarly(true);
+      const now = B.now();
+      t.done = true; t.doneAt = now; t.lateDone = true; t.reward = coins; t.timeBonus = 0; t.slotAtDone = slot; t.freshDone = false;
+      (t.steps || []).forEach((step) => { if (!step.done) { step.done = true; step.doneAt = now; } });
+      // Xu vào ví như thường, nhưng không tính vào thống kê của hôm nay (đã ghi cho ngày của việc ở dưới)
+      const earned = B.earn(coins);
+      S.day.coinsEarned = Math.max(0, S.day.coinsEarned - earned);
+      S.totals.tasksDone++; S.bun.counters.tasks++;
+      S.bun.stats.joy = U.clamp(S.bun.stats.joy + 6 * slot, 0, 100);
+      B.addBond(3); B.care();
+      if (h) {
+        h.done++; h.coins = (h.coins || 0) + coins; h.estMin = (h.estMin || 0) + (t.est || 0);
+        const item = (h.items || []).find((x) => x.t === t.title && !x.d);
+        if (item) item.d = 1;
+        if (h.pri?.[t.priority]) h.pri[t.priority][0]++;
+        if (Array.isArray(h[t.shift])) h[t.shift][0]++;
+      }
+      mendStreak();
+      B.store.save();
+      const out = { task: t, coins, notes: [], bonuses: [], allDone: false, time: null, needActual: false, late: true };
+      B.emit('taskDone', out); B.emit('tasks'); B.emit('change');
+      B.ach.check();
+      return out;
+    },
+    // Đưa việc dở của ngày trước vào hôm nay
+    takeToday(t) {
+      if (!t || t.done) return;
+      t.date = B.time.today(); t.carried = (t.carried || 0) + 1; t.planned = true; t.skipped = null;
+      B.store.save(); B.emit('tasks');
+    },
+
+    // Chuyển ngày: lưu lịch sử, giữ việc dang dở ở ngày của nó, đặt lại bộ đếm
     ensureDay() {
       const S = B.S, today = B.time.today();
       if (S.day.date === today) return false;
@@ -300,10 +370,12 @@
         t.skipped = null;
       if (t.date >= today) { if (t.date === today && t.planned) { plannedToday = true; } keep.push(t); return; }
         if (t.done) return;
-        t.date = today; t.carried = (t.carried || 0) + 1; t.planned = true;
+        // Việc dở không tự dời nữa: giữ nguyên ngày của nó để bạn tự tick (vẫn tính cho đúng ngày đó),
+        // hoặc chọn làm hôm nay, dời sang mai. Xem mục "Còn dở từ hôm trước".
         keep.push(t);
       });
       S.tasks = keep;
+      if (S.plan?.rollKeep && S.plan.rollKeep.until < today) delete S.plan.rollKeep;
       if (plannedToday) S.totals.plannedDays++;
       const st = S.streak;
       if (st.lastDate && st.lastDate < U.addDays(today, -1) && !gapAllRest(st.lastDate, today)) st.current = 0;

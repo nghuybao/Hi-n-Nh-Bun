@@ -28,7 +28,7 @@ function loadPlan() {
       learn: {},
     },
     now: () => Date.parse('2026-11-28T08:00:00'),
-    time: { today: () => '2026-11-28' },
+    time: { today: () => '2026-11-28', rollMin: () => 240, rollFor: () => 240 },
     tasks: { get: (id) => taskById.get(id) || null },
   };
   const taskById = new Map();
@@ -217,7 +217,7 @@ test('task priority cap and daily summary reflect saved work', () => {
   assert.equal(summary.pri.ui[1], 3);
 });
 
-test('task rollover preserves future work and carries unfinished work into the new day', () => {
+test('task rollover preserves future work and keeps unfinished work on its own day', () => {
   const B = loadTaskApp(), today = '2026-11-30', yesterday = '2026-11-29';
   B.time.today = () => today;
   const unfinished = task({ id: 'unfinished', date: yesterday, skipped: yesterday, carried: 1 });
@@ -235,10 +235,11 @@ test('task rollover preserves future work and carries unfinished work into the n
   assert.equal(B.tasks.ensureDay(), true);
   assert.equal(backups, 1);
   assert.deepEqual(Array.from(B.S.tasks, (item) => item.id), ['unfinished', 'planned', 'future']);
-  assert.equal(unfinished.date, today);
-  assert.equal(unfinished.carried, 2);
-  assert.equal(unfinished.planned, true);
+  // Việc dở không tự dời: nó ở lại ngày của nó, chờ bạn tick, làm hôm nay hoặc dời sang mai
+  assert.equal(unfinished.date, yesterday);
+  assert.equal(unfinished.carried, 1);
   assert.equal(unfinished.skipped, null);
+  assert.deepEqual(Array.from(B.tasks.leftovers(), (item) => item.id), ['unfinished']);
   assert.equal(planned.date, today);
   assert.equal(B.S.totals.plannedDays, 1);
   assert.equal(B.S.history[yesterday].total, 2);
@@ -521,9 +522,11 @@ function loadPlanUi({ tasks = [], blocks = [], overflow = [], elements = {} } = 
     PRI: { i: { short: 'Quan trọng', coins: 22 } },
     RULES: { planBonus: 1.2 },
     icon: (name) => `<i>${name}</i>`,
-    time: { today: () => today },
+    time: { today: () => today, rollMin: () => 240, rollFor: () => 240, dayKey: () => today },
     plan: {
       get: () => plan,
+      isBlock: (task) => task?.mode === 'block',
+      MAX_EST: 960,
       lateBy: () => 30,
       dayState: () => ({ order: ['task-1'] }),
       toMin: (time) => { const [hours, minutes] = time.split(':').map(Number); return hours * 60 + minutes; },
@@ -531,7 +534,7 @@ function loadPlanUi({ tasks = [], blocks = [], overflow = [], elements = {} } = 
       fmtMin: (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`,
       remainingOf: () => 30,
     },
-    tasks: { stats: () => ({ rate: 0, total: tasks.length, done: 0 }), fullSlotsLeft: () => 6, get: (id) => tasks.find((item) => item.id === id) || null, preview: () => ({ coins: 22 }) },
+    tasks: { stats: () => ({ rate: 0, total: tasks.length, done: 0 }), fullSlotsLeft: () => 6, leftovers: () => [], leftReward: () => ({ coins: 22, slot: 1 }), get: (id) => tasks.find((item) => item.id === id) || null, preview: () => ({ coins: 22 }) },
   };
   const context = vm.createContext({ window: { B } });
   run('js/planui.js', context);
@@ -2781,4 +2784,94 @@ test('Bun binds to the room, speaks, responds to petting and settles for the nig
   animationFrame(2200);
   assert.equal(B.S.day.habitSaid, true);
   assert.equal(B.bun.state.target.x, 700);
+});
+
+test('day boundary follows the chosen working day, also past midnight', () => {
+  const B = loadTaskApp();
+  B.now = () => Date.parse('2026-11-30T05:00:00');
+  assert.equal(B.time.rollFor('08:00', '22:00'), 240);
+  assert.equal(B.time.today(), '2026-11-30');
+
+  // Ngày 10:00 tới 02:00: ranh giới lùi tới 06:00, nên 5 giờ sáng vẫn là hôm trước
+  B.S.plan.dayStart = '10:00'; B.S.plan.dayEnd = '02:00';
+  assert.equal(B.time.rollMin(), 360);
+  assert.equal(B.time.today(), '2026-11-29');
+  assert.equal(B.plan.nowMin(), 29 * 60);
+  assert.equal(B.plan.endOf(B.S.plan), 26 * 60);
+  assert.equal(B.plan.dayMin('01:30'), 25 * 60 + 30);
+
+  // Vừa đổi giờ giữa ngày: ranh giới cũ giữ tới hết ngày đang dở
+  B.S.plan.rollKeep = { min: 240, until: '2026-11-30' };
+  assert.equal(B.time.today(), '2026-11-30');
+  B.now = () => Date.parse('2026-12-01T05:00:00');
+  assert.equal(B.time.today(), '2026-11-30');
+});
+
+test('unfinished work from an earlier day can be ticked late, taken today or kept', () => {
+  const B = loadTaskApp(), yesterday = '2026-11-29', today = '2026-11-30';
+  B.now = () => Date.parse('2026-11-30T09:00:00');
+  const late = task({ id: 'late', date: yesterday, title: 'Chạy Uber', priority: 'i' });
+  const other = task({ id: 'other', date: yesterday, title: 'Đọc sách' });
+  B.S.tasks = [late, other];
+  B.S.day.date = yesterday;
+  B.S.history['2026-11-28'] = { total: 2, done: 2, items: [] };
+  B.S.streak = { current: 3, best: 3, lastDate: '2026-11-28' };
+  B.store.backup = () => {}; B.store.saveNow = () => true;
+
+  assert.equal(B.tasks.ensureDay(), true);
+  assert.equal(B.S.streak.current, 0);
+  assert.deepEqual(Array.from(B.tasks.leftovers(), (item) => item.id), ['late', 'other']);
+  assert.equal(B.tasks.toggle('late'), null);
+
+  B.ach.check = () => {}; // xu thành tựu lần đầu không thuộc phép thử này
+  const coins = B.S.coins, todayCoins = B.S.day.coinsEarned, res = B.tasks.completeLeft(late);
+  assert.equal(res.late, true);
+  assert.equal(late.done, true);
+  assert.equal(late.date, yesterday);
+  assert.equal(B.S.coins, coins + res.coins);
+  assert.equal(B.S.day.coinsEarned, todayCoins);
+  assert.equal(B.S.history[yesterday].done, 1);
+  assert.equal(B.S.history[yesterday].coins, res.coins);
+  assert.equal(B.S.history[yesterday].items.find((item) => item.t === 'Chạy Uber').d, 1);
+  assert.equal(B.S.streak.current, 2);
+  assert.equal(B.S.streak.lastDate, yesterday);
+  assert.equal(B.tasks.completeLeft(late), null);
+
+  B.tasks.takeToday(other);
+  assert.equal(other.date, today);
+  assert.equal(other.carried, 1);
+  assert.equal(B.tasks.leftovers().length, 0);
+});
+
+test('a continuous block stays whole, skips inner breaks and absorbs meals', () => {
+  const { B, taskById } = loadPlan();
+  B.S.plan.lunchMin = 60;
+  B.S.tasks = [task({ id: 'drive', title: 'Chạy Uber', est: 360, mode: 'block', prefTime: '10:00' })];
+  B.tasks.get = (id) => taskById.get(id) || B.S.tasks.find((item) => item.id === id) || null;
+
+  const fixed = B.plan.build('2026-11-29').blocks;
+  const drive = fixed.find((block) => block.type === 'task');
+  assert.deepEqual([drive.s, drive.e, drive.inner], [10 * 60, 16 * 60, 0]);
+  assert.equal(fixed.some((block) => block.type === 'meal'), false);
+
+  B.S.tasks[0].prefTime = null;
+  const free = B.plan.build('2026-11-29').blocks.find((block) => block.type === 'task');
+  assert.deepEqual([free.s, free.e], [9 * 60, 15 * 60]);
+});
+
+test('tasks can switch between a continuous block and small steps', () => {
+  const B = loadTaskApp();
+  const { task: drive } = B.tasks.add({ title: 'Chạy Uber', est: 600, mode: 'block' });
+  assert.equal(drive.mode, 'block');
+  assert.equal(drive.est, 600);
+  assert.equal(drive.steps.length, 0);
+
+  B.tasks.update(drive.id, { mode: 'split' });
+  assert.equal(drive.mode, null);
+  assert.ok(drive.steps.length > 1);
+
+  B.tasks.update(drive.id, { mode: 'block', est: 900 });
+  assert.equal(drive.mode, 'block');
+  assert.equal(drive.steps.length, 0);
+  assert.equal(drive.est, 900);
 });

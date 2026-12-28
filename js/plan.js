@@ -8,8 +8,14 @@
   const fmtMin = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
   const ceil5 = (m) => Math.ceil(m / 5) * 5;
   const round5 = (m) => Math.max(5, Math.round(m / 5) * 5);
-  // Sau nửa đêm (trước 4 giờ sáng) vẫn thuộc ngày hôm trước, nên phút được tính tiếp sau 24:00
-  const nowMin = () => { const d = new Date(B.now()), h = d.getHours(); return (h < B.time.ROLL_H ? h + 24 : h) * 60 + d.getMinutes(); };
+  // Sau nửa đêm (trước ranh giới ngày, mặc định 4 giờ sáng) vẫn thuộc ngày hôm trước, nên phút được tính tiếp sau 24:00
+  const nowMin = () => { const d = new Date(B.now()), m = d.getHours() * 60 + d.getMinutes(); return m < B.time.rollMin() ? m + 1440 : m; };
+  // Giờ trong ngày làm việc: 01:30 của một ngày kéo qua nửa đêm thành 25:30
+  const dayMin = (s) => { const m = toMin(s); return m < B.time.rollMin() ? m + 1440 : m; };
+  const endOf = (p) => dayMin(p.dayEnd);
+  // Việc liền mạch (chạy xe, ca làm, đi học): một khối duy nhất, không chia bước, không chèn giờ nghỉ bên trong
+  const isBlock = (t) => t?.mode === 'block';
+  const MAX_EST = 960; // tối đa 16 giờ cho một việc
   const dayGap = (a, b) => Math.round((U.parseKey(b) - U.parseKey(a)) / 86400000);
 
   /* ---------- Đoán loại việc, lĩnh vực, phạm vi ---------- */
@@ -186,7 +192,7 @@
     if (options.from != null) from = options.from;
     else if (isToday) from = Math.max(toMin(plan.dayStart), ceil5(nowMin()));
     if (isToday && dp.endMin != null && dp.endMin < from + 30) dp.endMin = null;
-    let endMin = toMin(plan.dayEnd);
+    let endMin = endOf(plan);
     if (options.endMin != null) endMin = options.endMin;
     else if (isToday && dp.endMin != null) endMin = dp.endMin;
     return { energy, focusLen, breakLen: plan.breakLen, from, endMin, order: dp.order, manual: !!(dp.order?.length) && !options.auto };
@@ -194,19 +200,22 @@
 
   function initialObservations(plan, dp, options, remaining, cursor, endMin) {
     const obs = [];
-    if (plan.lunchMin > 0) obs.push({ type: 'meal', title: 'Ăn trưa và nghỉ', s: toMin(plan.lunchAt), e: toMin(plan.lunchAt) + plan.lunchMin });
-    if (plan.dinnerMin > 0) obs.push({ type: 'meal', title: 'Ăn tối', s: toMin(plan.dinnerAt), e: toMin(plan.dinnerAt) + plan.dinnerMin });
+    if (plan.lunchMin > 0) obs.push({ type: 'meal', title: 'Ăn trưa và nghỉ', s: dayMin(plan.lunchAt), e: dayMin(plan.lunchAt) + plan.lunchMin });
+    if (plan.dinnerMin > 0) obs.push({ type: 'meal', title: 'Ăn tối', s: dayMin(plan.dinnerAt), e: dayMin(plan.dinnerAt) + plan.dinnerMin });
     (dp.busy || []).concat(options.busy || []).forEach((busy) => obs.push({ type: 'busy', id: busy.id, title: busy.title || 'Việc riêng', s: busy.s, e: busy.e }));
     const scheduled = remaining.filter((unit) => {
       if (unit.step || !unit.task.prefTime) return true;
-      const preferred = toMin(unit.task.prefTime);
+      const preferred = dayMin(unit.task.prefTime);
       if (preferred < cursor - 5 || preferred + unit.est > endMin + 90) return true;
       const start = Math.max(preferred, cursor);
       obs.push({ type: 'task', u: unit, s: start, e: start + unit.est });
       return false;
     });
-    obs.sort((a, b) => a.s - b.s);
-    return { obs, remaining: scheduled };
+    // Khối liền mạch có giờ cố định (ví dụ chạy xe 19:00) giữ đúng giờ, bữa ăn trùng giờ được tính gọn bên trong
+    const fixedBlocks = obs.filter((o) => o.type === 'task' && isBlock(o.u.task));
+    const kept = obs.filter((o) => o.type !== 'meal' || !fixedBlocks.some((b) => o.s < b.e && o.e > b.s));
+    kept.sort((a, b) => a.s - b.s);
+    return { obs: kept, remaining: scheduled };
   }
 
   function planSummary(taskBlocks, stats, overflow, manual) {
@@ -252,13 +261,13 @@
 
     const blocks = [], overflow = [];
     let prev = null, deepStreak = 0, workRun = 0;
-    const withBreaks = (est) => (est > focusLen + 10 ? est + (Math.ceil(est / focusLen) - 1) * breakLen : est);
+    const withBreaks = (u) => (!isBlock(u.task) && u.est > focusLen + 10 ? u.est + (Math.ceil(u.est / focusLen) - 1) * breakLen : u.est);
     const nextObs = () => obs.find((x) => !x.used && x.e > cursor);
     const free = () => { let f = Math.max(0, endMin - cursor); obs.forEach((x) => { const s = Math.max(x.s, cursor), e = Math.min(x.e, endMin); if (e > s) f -= e - s; }); return Math.max(0, f); };
     const NOON = toMin(P.noonAt);
     // Việc chọn "Ca chiều tối" không bao giờ bắt đầu trước giờ trưa
     const shiftOk = (u) => u.task.shiftPref !== 'pm' || cursor >= NOON;
-    const cands = (maxLen) => { const seen = {}; return remaining.filter((u) => { if (!shiftOk(u)) { return false; } if (u.step) { if (seen[u.task.id]) { return false; } seen[u.task.id] = 1; } return !maxLen || withBreaks(u.est) <= maxLen; }); };
+    const cands = (maxLen) => { const seen = {}; return remaining.filter((u) => { if (!shiftOk(u)) { return false; } if (u.step) { if (seen[u.task.id]) { return false; } seen[u.task.id] = 1; } return !maxLen || withBreaks(u) <= maxLen; }); };
     function reasonFor(u) {
       const t = u.task, deep = t.load === 'deep';
       if (t.deadline && t.deadline < date) return 'Đã quá hạn, nên xử lý sớm';
@@ -278,7 +287,7 @@
       return chooseCandidate(cands(maxLen), context, maxLen);
     }
     function put(u, reason, fixedAt) {
-      const s = fixedAt != null ? fixedAt : cursor, dur = withBreaks(u.est), deep = u.task.load === 'deep';
+      const s = fixedAt != null ? fixedAt : cursor, dur = withBreaks(u), deep = u.task.load === 'deep';
       blocks.push({ type: 'task', key: u.key, taskId: u.task.id, stepId: u.step ? u.step.id : null, s, e: s + dur, est: u.est, inner: Math.round((dur - u.est) / Math.max(1, breakLen)), reason, fixed: fixedAt != null });
       cursor = s + dur;
       remaining = remaining.filter((x) => x !== u);
@@ -288,6 +297,7 @@
       if (deep) rest = u.est >= 45 ? breakLen : 5;
       else if (u.est >= 25) rest = 5;
       if (workRun >= 110) { rest = Math.max(rest, 15); workRun = 0; long = true; }
+      if (isBlock(u.task)) { workRun = 0; long = u.est >= 120; rest = long ? 15 : Math.min(rest, 5); }
       const ob = nextObs();
       if (ob && cursor + rest >= ob.s - 5) rest = 0; // sắp tới giờ ăn hoặc giờ hẹn thì không cần chèn nghỉ
       if (rest >= 10 && remaining.length) blocks.push({ type: 'break', s: cursor, e: cursor + rest, title: long ? 'Nghỉ dài, đứng dậy đi lại' : 'Nghỉ ngắn' });
@@ -297,6 +307,7 @@
     function useObs(ob) {
       ob.used = true;
       if (ob.type === 'task') { const at = Math.max(ob.s, cursor); put(ob.u, 'Giờ bạn đã chọn', at); return; }
+      if (cursor >= ob.e) return; // đã nằm trọn trong một khối liền mạch (ví dụ bữa trưa trong ca chạy xe)
       blocks.push({ type: ob.type, id: ob.id, s: Math.max(ob.s, Math.min(cursor, ob.e)), e: ob.e, title: ob.title });
       cursor = Math.max(cursor, ob.e);
       workRun = 0; deepStreak = 0;
@@ -321,7 +332,9 @@
       return true;
     }
     function fitBeforeObservation(candidate, gap, ob) {
-      if (withBreaks(candidate.u.est) <= gap) return candidate;
+      if (withBreaks(candidate.u) <= gap) return candidate;
+      // Khối liền mạch tự lo bữa ăn bên trong, chỉ việc đã hẹn mới chặn nó lại
+      if (isBlock(candidate.u.task) && ob.type === 'meal') return candidate;
       const filler = gap >= 15 ? pick(gap) : null;
       if (!filler) { cursor = ob.s; useObs(ob); return null; }
       if (manual) return filler;
@@ -329,7 +342,7 @@
       return { u: filler.u, reason: `Vừa khít khoảng trống trước ${context}` };
     }
     function fitBeforeEnd(candidate) {
-      if (cursor + withBreaks(candidate.u.est) <= endMin) return candidate;
+      if (cursor + withBreaks(candidate.u) <= endMin) return candidate;
       const remainingTime = endMin - cursor, smaller = pick(remainingTime);
       return smaller && remainingTime >= 10 ? smaller : null;
     }
@@ -342,7 +355,8 @@
     fillSchedule();
     remaining.forEach((u) => overflow.push({ key: u.key, taskId: u.task.id, stepId: u.step ? u.step.id : null, est: u.est }));
     const lastEnd = blocks.reduce((a, b) => (b.type === 'task' ? Math.max(a, b.e) : a), from);
-    obs.forEach((ob) => { if (!ob.used && ob.type !== 'task' && ob.e > from && ob.s < lastEnd) blocks.push({ type: ob.type, id: ob.id, s: Math.max(ob.s, from), e: ob.e, title: ob.title }); });
+    const inside = (ob) => blocks.some((b) => b.type === 'task' && b.s <= ob.s && b.e >= ob.e);
+    obs.forEach((ob) => { if (!ob.used && ob.type !== 'task' && ob.e > from && ob.s < lastEnd && !inside(ob)) blocks.push({ type: ob.type, id: ob.id, s: Math.max(ob.s, from), e: ob.e, title: ob.title }); });
     blocks.sort((a, b) => a.s - b.s || (a.type === 'task' ? 1 : -1));
 
     const { stats, summary } = planMetrics(blocks, overflow, manual, endMin, from);
@@ -350,7 +364,7 @@
   }
   function signature(date) {
     const dp = dayState(date);
-    return units(date).map((u) => u.key + '.' + u.est + '.' + u.task.priority + (u.task.prefTime || '') + u.task.load + (u.task.shiftPref || '')).join('|') + '#' + (dp.order || []).join(',') + '#' + (dp.busy || []).map((b) => b.s + '-' + b.e).join(',') + '#' + dp.energy + '#' + dp.endMin + '#' + JSON.stringify([B.S.plan.dayStart, B.S.plan.dayEnd, B.S.plan.focusLen, B.S.plan.breakLen, B.S.plan.lunchAt, B.S.plan.lunchMin, B.S.plan.dinnerAt, B.S.plan.dinnerMin]);
+    return units(date).map((u) => u.key + '.' + u.est + '.' + u.task.priority + (u.task.prefTime || '') + u.task.load + (u.task.shiftPref || '') + (u.task.mode || '')).join('|') + '#' + (dp.order || []).join(',') + '#' + (dp.busy || []).map((b) => b.s + '-' + b.e).join(',') + '#' + dp.energy + '#' + dp.endMin + '#' + JSON.stringify([B.S.plan.dayStart, B.S.plan.dayEnd, B.S.plan.focusLen, B.S.plan.breakLen, B.S.plan.lunchAt, B.S.plan.lunchMin, B.S.plan.dinnerAt, B.S.plan.dinnerMin]);
   }
   function rebuild(date) {
     date = date || B.time.today();
@@ -385,7 +399,7 @@
     const date = B.time.today(), dp = dayState(date), o = { shrink: {}, auto: true }, changes = [];
     o.energy = prm.energy || (kind === 'tired' ? 'low' : dp.energy);
     if (kind === 'busy') o.busy = [{ id: U.uid(), title: prm.title || 'Việc đột xuất', s: prm.s, e: prm.e }];
-    if (kind === 'less') o.endMin = Math.min(toMin(B.S.plan.dayEnd), nowMin() + prm.minutes);
+    if (kind === 'less') o.endMin = Math.min(endOf(B.S.plan), nowMin() + prm.minutes);
     if (prm.from != null) o.from = prm.from;
     if (o.energy === 'low') units(date).forEach((u) => { if (!u.step && u.task.load === 'deep' && u.est > 30 && !essential(u, date)) { o.shrink[u.task.id] = 30; changes.push({ taskId: u.task.id, action: 'shrink', to: 30, rest: u.est - 30 }); } });
     let plan = build(date, o);
@@ -459,7 +473,7 @@
   function setEst(id, est) {
     const t = B.tasks.get(id);
     if (!t) return;
-    est = U.clamp(round5(est), 5, 600);
+    est = U.clamp(round5(est), 5, MAX_EST);
     const undone = t.steps.filter((s) => !s.done);
     if (undone.length) { const k = est / Math.max(5, undone.reduce((a, s) => a + s.est, 0)); undone.forEach((s) => (s.est = round5(s.est * k))); t.est = round5(t.steps.reduce((a, s) => a + s.est, 0)); }
     else { t.est = Math.max(est, round5((t.spent || 0) + 5)); if (t.dodAuto) t.dod = scope(t.title, Math.min(90, t.est - (t.spent || 0))); }
@@ -468,6 +482,7 @@
   function toSteps(id) {
     const t = B.tasks.get(id);
     if (!t) return;
+    t.mode = null; // đã chia bước thì không còn là khối liền mạch
     t.steps = t.steps.filter((s) => s.done).concat(makeSteps(t.title, remainingOf(t)));
     B.store.save(); B.emit('tasks');
   }
@@ -554,5 +569,5 @@
     return best;
   }
 
-  B.plan = { toMin, fmtMin, round5, nowMin, typeOf, guess, scope, makeSteps, norm, dayState, units, build, get, rebuild, lateBy, propose, apply, remainingOf, splitTask, moveTomorrow, skipToday, setEst, toSteps, stepToggle, reorder, autoOrder, addBusy, removeBusy, learn, suggestEst, accuracy, noonData, mit, essential };
+  B.plan = { toMin, fmtMin, round5, nowMin, dayMin, endOf, isBlock, MAX_EST, typeOf, guess, scope, makeSteps, norm, dayState, units, build, get, rebuild, lateBy, propose, apply, remainingOf, splitTask, moveTomorrow, skipToday, setEst, toSteps, stepToggle, reorder, autoOrder, addBusy, removeBusy, learn, suggestEst, accuracy, noonData, mit, essential };
 })();
