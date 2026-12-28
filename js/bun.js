@@ -35,7 +35,7 @@
     if (st.target) { st.target.x = U.clamp(st.target.x, f.x1, f.x2); st.target.y = U.clamp(st.target.y, f.y1, f.y2); }
     st.placedY = -1;
     el.dataset.pose = st.pose;
-    el.style.display = B.S.bun.away ? 'none' : '';
+    el.style.display = B.S.bun.away || B.floors?.viewingOther() ? 'none' : '';
     applyTransform(); applyFace();
   }
   function scaleAt(y) {
@@ -48,7 +48,8 @@
     // Mỗi loài một cỡ người: thỏ và nhím nhỏ hơn cún
     const sh = B.nutri ? B.nutri.shape() : { size: 1, wide: 1 }, kind = B.S.bun.species, sc = scaleAt(st.y) * sh.size * ((kind && B.CREATURES?.[kind]?.scale) || 1);
     // Khi ngủ trên chạc cây hay võng (koala), Bun được nâng lên khỏi mặt đất; thứ tự trước sau vẫn theo chỗ đứng
-    el.setAttribute('transform', `translate(${st.x.toFixed(1)},${(st.y - (st.pose === 'sleep' ? st.lift || 0 : 0)).toFixed(1)}) scale(${(sc * sh.wide).toFixed(3)},${sc.toFixed(3)})`);
+    const up = st.pose === 'sleep' || st.perch || st.lifting ? st.lift || 0 : 0;
+    el.setAttribute('transform', `translate(${st.x.toFixed(1)},${(st.y - up).toFixed(1)}) scale(${(sc * sh.wide).toFixed(3)},${sc.toFixed(3)})`);
     flipEl.style.transform = `scaleX(${st.dir})`;
     const z = fxG.firstElementChild;
     if (z) z.setAttribute('transform', `translate(${st.dir * 78},-74)`);
@@ -80,12 +81,101 @@
     el.classList.toggle('slow', low);
   }
 
+  /* ---------- Chỗ đậu: nhảy lên sofa, bậc tháp mèo, leo thân cây, chui hang, chạy bánh xe ---------- */
+  // Nâng hoặc hạ Bun (và dời ngang nếu có toX) theo thời gian; arc là độ nảy thêm ở giữa cú nhảy
+  function liftTo(to, ms, arc, done, toX) {
+    const from = st.lift || 0, x0 = st.x, t0 = pnow(), id = (st.liftId = (st.liftId || 0) + 1);
+    st.lifting = true;
+    const finish = () => { st.lift = to; if (toX != null) st.x = toX; st.lifting = false; applyTransform(); if (done) done(); };
+    if (reduce() || ms <= 0) { finish(); return; }
+    const step = () => {
+      if (id !== st.liftId) return;
+      const k = Math.min(1, (pnow() - t0) / ms), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      st.lift = from + (to - from) * e + (arc || 0) * Math.sin(Math.PI * k);
+      if (toX != null) st.x = x0 + (toX - x0) * e;
+      applyTransform();
+      if (k < 1) requestAnimationFrame(step); else finish();
+    };
+    requestAnimationFrame(step);
+  }
+  // Rời chỗ đậu: hiện lại nếu đang trốn, bánh xe thôi quay, nhảy xuống nếu đang ở trên cao
+  function leavePerch() {
+    if (el) el.classList.remove('hiding');
+    document.querySelectorAll('#svgActors .toy.wheel-on').forEach((t) => t.classList.remove('wheel-on'));
+    const was = st.perch;
+    st.perch = null; st.liftId = (st.liftId || 0) + 1; st.lifting = false;
+    if ((st.lift || 0) > 4 && was && el) {
+      // Nhảy xuống: nhanh hơn lúc lên, nảy nhẹ một chút
+      const h = st.lift; st.lift = 0; applyTransform();
+      innerEl?.animate?.([{ transform: `translateY(${-h}px)` }, { transform: 'translateY(0)' }], { duration: reduce() ? 1 : 240 + h * 0.9, easing: 'cubic-bezier(.5,0,.9,.6)' });
+    } else st.lift = 0;
+  }
+  function usePerch(d, wait, forced) {
+    const sp = B.S.bun.species, list = (d.L.perches || []).filter((p) => !p.who || p.who.includes(sp));
+    if (!forced && !list.length) { wait(1500, 3000); return; }
+    const p = forced || U.pick(list), hops = (p.via || []).concat([{ x: p.x, lift: p.lift }]);
+    const start = hops[0];
+    goTo(start.x, p.y, { exact: true, onArrival() {
+      st.perch = p;
+      if (p.dir) st.dir = p.dir;
+      applyTransform();
+      const settle = () => {
+        setPose(p.pose || 'sit');
+        if (p.dir) { st.dir = p.dir; applyTransform(); }
+        if (p.say && cool('perchSay', 120000) && Math.random() < 0.6) say(p.say, 3600);
+        wait(p.min || 10000, p.max || 20000);
+      };
+      // Chui vào ống, hộp trốn: biến mất một lúc rồi ló ra
+      if (p.kind === 'hide') { el.classList.add('hiding'); setPose('sit'); wait(7000, 13000); return; }
+      // Nằm trong nhà gỗ, hang của mình giữa ban ngày
+      if (p.kind === 'den') { st.dir = 1; applyTransform(); settle(); return; }
+      if (p.kind === 'wheel') {
+        liftTo(p.lift || 0, 360, 24, () => {
+          setPose('stand'); el.classList.add('walking');
+          document.querySelector(`#svgActors .toy[data-toy="${p.toy}"]`)?.classList.add('wheel-on');
+          if (p.say && cool('perchSay', 120000) && Math.random() < 0.5) say(p.say, 3200);
+          wait(8000, 14000);
+        });
+        return;
+      }
+      // Leo thân cây (koala): quay lưng ôm thân, leo chầm chậm lên chạc
+      if (p.kind === 'climb') {
+        setPose(p.climbPose || 'back');
+        liftTo(p.lift, 900 + p.lift * 10, 0, settle);
+        return;
+      }
+      // Nhảy: lần lượt qua từng bậc, mỗi bậc một cú nảy
+      setPose('stand');
+      let i = 0;
+      const next = () => {
+        if (st.perch !== p) return;
+        if (i >= hops.length) { settle(); return; }
+        const h = hops[i++];
+        if (h.x !== st.x) st.dir = h.x > st.x ? 1 : -1;
+        applyTransform();
+        liftTo(h.lift, 440 + Math.abs(h.lift - (st.lift || 0)) * 0.6, 30, () => setTimeout(next, i < hops.length ? 240 : 0), h.x);
+      };
+      next();
+    } });
+  }
+
+  // Gọi Bun tới một chỗ đậu cụ thể (ví dụ khi bấm vào tháp mèo hay sofa)
+  function perchNow(id) {
+    if (!el || B.S.bun.away || st.pose === 'sleep') return false;
+    const L = Lay(), p = (L.perches || []).find((q) => q.id === id && (!q.who || q.who.includes(B.S.bun.species)));
+    if (!p) return false;
+    const tok = script();
+    usePerch({ L }, (a, b) => free(tok, U.rand(a, b)), p);
+    return true;
+  }
+
   /* ---------- Di chuyển ---------- */
   function goTo(x, y, opts) {
     opts = opts || {};
     const f = Lay().floor;
-    st.target = { x: U.clamp(x, f.x1, f.x2), y: U.clamp(y, f.y1, f.y2) };
-    st.lift = 0;
+    // exact: tới đúng chỗ đậu (có thể nằm ngoài mặt sàn, ví dụ trước sofa) mà không bị dời đi
+    st.target = opts.exact ? { x, y } : B.scene.free(U.clamp(x, f.x1, f.x2), U.clamp(y, f.y1, f.y2));
+    leavePerch();
     st.run = !!opts.run; st.onArrival = opts.onArrival || null;
     if (st.pose !== 'stand') setPose('stand');
     el.classList.toggle('running', st.run); el.classList.toggle('walking', !st.run);
@@ -99,7 +189,7 @@
     last = t;
     if (el?.isConnected && !B.S.bun.away) {
       if (st.target) moveFrame(dt);
-      else if (!st.busy && t > st.until) decide();
+      else if (!st.busy && t > st.until) { if (B.floors?.viewingOther()) st.until = t + 3000; else decide(); }
       updateBubble(t);
     }
     requestAnimationFrame(frame);
@@ -127,6 +217,8 @@
   /* ---------- Kịch bản có thể ngắt ---------- */
   function script() {
     st.seq++; st.busy = true;
+    if (el) el.classList.remove('hiding');
+    document.querySelectorAll('#svgActors .toy.wheel-on').forEach((t) => t.classList.remove('wheel-on'));
     stopMoving();
     if (innerEl) innerEl.classList.remove('jump');
     return st.seq;
@@ -170,12 +262,13 @@
   function placeBubble() {
     const s = scaleAt(st.y), topBy = { stand: 222, sit: 232, back: 226, lie: 176, sleep: 112, eat: 140 }[st.pose] || 220;
     const headX = { stand: 70, sit: 26, lie: 70, sleep: 84, eat: 90, back: 0 }[st.pose] || 0;
-    const p = B.scene.toScreen(st.x + headX * st.dir * s, st.y - topBy * s), sw = bubble.parentElement.clientWidth, bw = bubble.offsetWidth;
+    const up = st.pose === 'sleep' || st.perch || st.lifting ? st.lift || 0 : 0;
+    const p = B.scene.toScreen(st.x + headX * st.dir * s, st.y - up - topBy * s), sw = bubble.parentElement.clientWidth, bw = bubble.offsetWidth;
     bubble.style.left = U.clamp(p.x, bw / 2 + 8, sw - bw / 2 - 8) + 'px';
     bubble.style.top = Math.max(bubble.offsetHeight + 8, p.y) + 'px';
   }
   function say(text, ms) {
-    if (!bubble || !el || B.S.bun.away) return;
+    if (!bubble || !el || B.S.bun.away || B.floors?.viewingOther()) return;
     bubble.textContent = B.voice ? B.voice(text) : text;
     bubble.classList.add('on');
     st.bubbleUntil = pnow() + (ms || 3800);
@@ -230,6 +323,8 @@
     if (pal) options.push(['friend', 16]);
     if (layout.lvl >= 4 && B.scene.light().fireOn) options.push(['fire', 16]);
     if (stats.joy < 30) options.push(['mope', 26]);
+    // Có chỗ đậu hợp với loài này (sofa, tháp mèo, thân cây, bánh xe, hang) thì thỉnh thoảng nhảy lên, leo lên hay chui vào
+    if (!low && (layout.perches || []).some((p) => !p.who || p.who.includes(state.bun.species))) options.push(['perch', 14]);
   }
   function handlePriority(S, stats, hour, now, spots) {
     if (S.focus) { companion(); return true; }
@@ -268,6 +363,7 @@
       toy: () => playWithToy(d, wait),
       trick: () => spin(),
       friend: () => greetFriend(d, wait),
+      perch: () => usePerch(d, wait),
     };
     if (actions[action]) { actions[action](); }
   }
@@ -497,15 +593,16 @@
   /* ---------- Khởi động ---------- */
   function onSceneClick(e) {
     if (!el || (B.room?.state.on)) return; // đang sắp xếp phòng thì bấm không làm Bun đi lại
-    const fr = e.target.closest?.('.friend');
+    const fr = e.target.closest?.('.friend, [data-friend-tap]');
     if (fr && B.friends) return openFriend(fr.dataset.id);
+    if (B.floors?.viewingOther()) return; // tầng của bạn khác: chỉ bấm vào các bạn
     if (e.target.closest?.('#bun')) return pet();
     const p = B.scene.fromScreen(e.clientX, e.clientY), L = Lay(), w = L.win, d = L.door;
     if (p.x > w.x1 - 30 && p.x < w.x2 + 30 && p.y > w.top - 30 && p.y < w.bot + 30) {
       tapWindow();
     } else if (p.x > d.x && p.x < d.x + d.w && p.y > d.top && p.y < 545) {
       tapDoor();
-    } else if (p.y >= 560 && !st.busy && st.pose !== 'sleep') {
+    } else if (p.y >= 560 && !st.busy && st.pose !== 'sleep' && !B.floors?.viewingOther()) {
       goTo(p.x, Math.max(p.y, L.floor.y1), { onArrival() { st.until = pnow() + 2600; } });
     }
   }
@@ -535,5 +632,5 @@
     if (!started) { started = true; last = pnow(); requestAnimationFrame(frame); }
   }
 
-  B.bun = { init, pet, call, feedAnim, playAnim, celebrate, welcome, say, sayCat, focusStart, focusEnd, goodnight, morning, gift, cheer, nudge, friendHello, walk, state: st, refresh() { applyFace(); applyTransform(); } };
+  B.bun = { init, pet, call, feedAnim, playAnim, celebrate, welcome, say, sayCat, focusStart, focusEnd, goodnight, morning, gift, cheer, nudge, friendHello, walk, perch: perchNow, state: st, refresh() { applyFace(); applyTransform(); } };
 })();

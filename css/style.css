@@ -46,6 +46,13 @@ p { margin: 0 0 10px; }
 .fire-on #fire { display: block; }
 .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flicker .9s ease-in-out infinite alternate; }
 .flame.f2 { animation-duration: .6s; }
+/* Bun chui vào ống gỗ hay hộp trốn: mờ dần rồi ló ra lại */
+#bun { transition: opacity .35s ease; }
+#bun.hiding { opacity: 0; }
+/* Bánh xe của nhím quay khi Bun chạy bên trong */
+.wheel-spin { transform-box: fill-box; transform-origin: center; }
+.toy.wheel-on .wheel-spin { animation: wheelSpin 1.1s linear infinite; }
+@keyframes wheelSpin { to { transform: rotate(360deg); } }
 .flick { animation: glowFlick 1.3s ease-in-out infinite alternate; }
 .desk-shade, .desk-bulb, .bulb, .shade { transition: fill .8s; }
 .lamp-on .desk-shade { fill: #F4C766; }
@@ -242,6 +249,8 @@ p { margin: 0 0 10px; }
 .focus-bar button:hover { background: #24170F; }
 
 .popover { position: absolute; z-index: 8; bottom: 96px; left: 50%; transform: translateX(-50%); width: min(300px, calc(100% - 28px)); padding: 8px; border-radius: 20px; background: var(--ivory); box-shadow: 0 14px 40px rgba(60, 36, 20, .28); animation: popIn .22s var(--ease-pop); }
+/* Khung cảnh thấp (điện thoại nằm ngang, cửa sổ nhỏ): menu không tràn ra ngoài mép trên, cuộn bên trong */
+.popover { max-height: calc(100% - 96px - 10px); overflow-y: auto; overscroll-behavior: contain; }
 .popover h4 { padding: 6px 10px 4px; font-size: 13px; color: var(--muted); }
 .pop-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; border: 0; border-radius: 14px; background: transparent; text-align: left; }
 .pop-item:hover { background: var(--cream); }
@@ -522,10 +531,12 @@ label.check input { width: 18px; height: 18px; accent-color: var(--corgi); }
   .stat { width: 32px; height: 32px; }
   .stat .ic { width: 14px; height: 14px; }
   .sky-chip { display: none; }
+  .floor-chip:not([hidden]) { display: flex; padding: 5px 10px 5px 8px; }
+  .floor-chip small { display: none; }
   .hud-bottom { bottom: 8px; gap: 5px; padding: 5px; }
   .act { min-width: 52px; padding: 6px 4px 4px; font-size: 10.5px; }
   .act .ic { width: 19px; height: 19px; }
-  .popover { bottom: 74px; }
+  .popover { bottom: 74px; max-height: calc(100% - 74px - 8px); }
   .notice { top: 96px; }
   .focus-bar { top: auto; bottom: 74px; }
   .profile { grid-template-columns: 1fr; }
@@ -649,17 +660,12 @@ label.check input { width: 18px; height: 18px; accent-color: var(--corgi); }
 .ph img { display: block; width: 100%; object-fit: cover; background: #FFFBF2; border: 2px solid #FFFBF2; pointer-events: none; }
 .ph.sel { outline: 3px solid var(--corgi); outline-offset: 2px; z-index: 2; }
 .ph:active { cursor: grabbing; }
-.friend .f-sleep { display: none; }
-.friend[data-pose=sleep] .f-up { display: none; }
-.friend[data-pose=sleep] .f-sleep { display: block; }
-.friend { cursor: pointer; }
-.friend .f-flip { transition: transform .18s ease-out; }
-.friend .f-in { transform-box: fill-box; transform-origin: 50% 100%; animation: breathe 3.6s ease-in-out infinite; }
-.friend.moving .f-in { animation: hop .32s ease-in-out infinite; }
-.friend.rabbit.moving .f-in { animation: hop .42s cubic-bezier(.3, .6, .4, 1) infinite; }
-.friend.cat .f-tail, .friend.dog .f-tail { transform-box: fill-box; transform-origin: 100% 100%; animation: wag 1.8s ease-in-out infinite alternate; }
-.friend.rabbit .f-ears { transform-box: fill-box; transform-origin: 50% 100%; animation: twitch 4s ease-in-out infinite; }
-.friend.static .f-in { animation: none; }
+/* Các bạn vẽ cùng bộ hình với Bun (.bun bên trong .friend); chui vào ống, hang thì mờ dần */
+.friend { cursor: pointer; transition: opacity .35s ease; }
+.friend.hiding { opacity: 0; }
+.friend.same .bun-inner { filter: saturate(.5) brightness(.8) sepia(.25); }
+.friend.hop .bun-inner { transform-box: fill-box; transform-origin: 50% 100%; animation: jump .38s cubic-bezier(.3, .6, .4, 1); }
+.friend.eating .bun-head { animation: munch .36s ease-in-out infinite alternate; }
 .fx-say { font: 700 15px var(--font-h); fill: var(--brown-d); paint-order: stroke; stroke: #fff; stroke-width: 5px; animation: floatUp 1.6s ease-out forwards; }
 @keyframes hop { 50% { transform: translateY(-7px); } }
 .thumb svg .friend { animation: none; }
@@ -815,11 +821,16 @@ body.is-walking .hud-bottom, body.is-walking #actions { visibility: hidden; }
 /* Trăn: ngẩng đầu khi "đứng", cuộn tròn khi ngồi và khi ngủ (đầu gác lên vòng cuộn), duỗi dài khi nằm */
 .bun[data-species=snake] .head-anchor { transform: translate(62px, -96px) scale(.92); }
 .bun[data-species=snake][data-pose=eat] .head-anchor { transform: translate(80px, -36px) rotate(18deg) scale(.92); }
-.bun[data-species=snake][data-pose=sit] .head-anchor { transform: translate(22px, -102px) scale(.92); }
+.bun[data-species=snake][data-pose=sit] .head-anchor { transform: translate(22px, -110px) scale(.92); }
 .bun[data-species=snake][data-pose=lie] .head-anchor { transform: translate(98px, -26px) rotate(6deg) scale(.86); }
 .bun[data-species=snake][data-pose=sleep] .pose-lie { display: none; }
 .bun[data-species=snake][data-pose=sleep] .pose-sit { display: block; }
-.bun[data-species=snake][data-pose=sleep] .head-anchor { transform: translate(12px, -70px) rotate(8deg) scale(.86); }
+.bun[data-species=snake] .sn-rest, .bun[data-species=snake][data-pose=sleep] .sn-up { display: none; }
+.bun[data-species=snake][data-pose=sleep] .sn-rest { display: inline; }
+/* Trăn cúi ăn: cổ ngả về phía trước thay vì dựng lên */
+.bun[data-species=snake] .sn-head-down, .bun[data-species=snake][data-pose=eat] .sn-head-up { display: none; }
+.bun[data-species=snake][data-pose=eat] .sn-head-down { display: inline; }
+.bun[data-species=snake][data-pose=sleep] .head-anchor { transform: translate(-30px, -54px) rotate(-6deg) scale(.86); }
 .bun[data-species=snake][data-pose=back] .head-anchor { transform: translate(0, -104px) scale(.92); }
 .bun[data-species=snake] .bun-shadow { transform: scaleX(1.2); }
 .bun.slow[data-species=snake][data-pose=stand] .head-anchor { transform: translate(60px, -84px) rotate(8deg) scale(.92); }
@@ -859,8 +870,6 @@ body.is-walking .hud-bottom, body.is-walking #actions { visibility: hidden; }
 .mini[disabled] { opacity: .4; cursor: not-allowed; }
 .re-note { margin: 6px 4px 0; font-size: 11.5px; color: var(--muted); }
 /* Đồ của các bạn và bảng chăm sóc */
-.friend.eating .f-in { animation: munch .36s ease-in-out infinite alternate; }
-.friend.hop .f-in { animation: jump .38s cubic-bezier(.3, .6, .4, 1); }
 .pet-bars { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; align-items: center; padding: 0 10px 8px; font: 600 11.5px var(--font-h); color: var(--muted); }
 .pet-bars .meter { margin: 0; }
 .pet-shop { padding: 12px; border-radius: 18px; background: var(--cream); margin-bottom: 12px; }
@@ -976,7 +985,7 @@ body.is-walking .hud-bottom, body.is-walking #actions { visibility: hidden; }
   .bun.walking .leg-nb, .bun.walking .leg-ff, .bun.walking .leg-nf, .bun.walking .leg-fb,
   .bun.running .leg-nb, .bun.running .leg-ff, .bun.running .leg-nf, .bun.running .leg-fb,
   .fx-heart, .fx-spark, .fx-zzz .z, .task-form input.shake, .pill,
-  .friend.cat .f-tail, .friend.dog .f-tail, .friend.rabbit .f-ears, .fx-say, .friend.hop .f-in, .wk-bfly {
+  .fx-say, .friend.hop .bun-inner, .friend.eating .bun-head, .wk-bfly {
     animation: none;
     transition: none;
   }
@@ -1005,3 +1014,39 @@ body.is-walking .hud-bottom, body.is-walking #actions { visibility: hidden; }
 .pick[data-species=snake] .pick-hab { color: #8A5A3A; background: #F3E3D3; }
 .pick[data-species=snake] .bun-portrait { background: radial-gradient(circle at 50% 62%, #E9D2BC, #B98A6A); }
 .pick[data-species=koala] .bun-portrait { background: radial-gradient(circle at 50% 62%, #E3EFD8, #9DC08A); }
+
+/* ---------- Nhà nhiều tầng: nút "Cả nhà" và màn nhà trên cây ---------- */
+.floor-chip { margin-top: 2px; border: 0; background: rgba(255, 251, 242, .9); box-shadow: var(--shadow-s); cursor: pointer; font: inherit; color: var(--brown); text-align: left; max-width: 260px; }
+.floor-chip .ic { color: var(--corgi); flex: none; }
+.floor-chip span { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.floor-chip b { font: 700 12.5px var(--font-h); }
+.floor-chip small { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.floor-chip:hover { background: #fff; }
+.home-tree { position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column; overflow: hidden; opacity: 0; transform: scale(1.04); transition: opacity .3s var(--ease-out), transform .45s var(--ease-out); }
+.home-tree.on { opacity: 1; transform: none; }
+.home-tree[hidden], .floor-chip[hidden] { display: none; }
+.home-tree.zoom { opacity: 0; transform: scale(2.6); transition: opacity .42s ease-in, transform .45s cubic-bezier(.5, 0, .7, .4); pointer-events: none; }
+.home-tree .tree-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tree-scroll { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; }
+.tree-head { position: relative; z-index: 1; flex: none; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 18px 0; }
+.tree-head strong { display: block; font: 700 22px var(--font-h); color: #3F5A2E; text-shadow: 0 1px 0 rgba(255, 255, 255, .7); }
+.tree-head span { font-size: 13px; color: #4D6B3A; }
+.tree-head > div { padding: 8px 14px; border-radius: 16px; background: rgba(255, 251, 242, .78); box-shadow: var(--shadow-s); }
+.tree-x { flex: none; }
+.tree-rooms { position: relative; flex: none; display: grid; grid-auto-rows: var(--rh, 150px); gap: 14px; width: min(560px, 86%); margin: 44px auto 28px; padding: 14px 14px 18px; border-radius: 26px 26px 14px 14px; background: #8E5A36; box-shadow: 0 10px 0 #6E4428, 0 18px 30px rgba(40, 24, 12, .3); }
+.tree-rooms::before { content: ''; position: absolute; left: -24px; right: -24px; top: -30px; height: 44px; border-radius: 50% 50% 10px 10px / 100% 100% 10px 10px; background: #B5683E; box-shadow: inset 0 -8px 0 rgba(0, 0, 0, .12); }
+.tree-rooms.two { width: min(940px, 92%); grid-template-columns: 1fr 1fr; }
+.tree-rooms.two .tree-room:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 7px); }
+.tree-room { position: relative; display: block; min-height: 0; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: #F6EBD6; box-shadow: inset 0 0 0 4px #6E4428, 0 4px 0 #5E3A22; cursor: pointer; transition: transform .2s var(--ease-pop), box-shadow .2s; }
+.tree-room:hover, .tree-room:focus-visible { transform: translateY(-3px) scale(1.015); box-shadow: inset 0 0 0 4px #F2B93B, 0 6px 0 #5E3A22; outline: none; }
+.tree-room.here { box-shadow: inset 0 0 0 4px var(--corgi), 0 4px 0 #5E3A22; }
+.tree-room.new { animation: softPulse 1.6s ease-in-out 3; }
+.tree-scene, .tree-scene svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tree-label { position: absolute; left: 10px; top: 8px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; padding: 5px 11px 6px; border-radius: 12px; background: rgba(255, 251, 242, .92); box-shadow: 0 2px 6px rgba(60, 36, 20, .14); font: 700 12.5px var(--font-h); color: var(--brown); text-align: left; max-width: min(60%, 300px); }
+.tree-label small { flex-basis: 100%; font: 500 11px var(--font); color: var(--muted); line-height: 1.3; }
+.tree-label b { color: var(--corgi-d); }
+@media (max-width: 860px) {
+  .tree-rooms { width: 92%; margin-top: 38px; gap: 10px; }
+  .tree-head strong { font-size: 18px; }
+}
+.reduce-motion .home-tree, .reduce-motion .home-tree.zoom { transition: none; }

@@ -34,10 +34,18 @@
     { id: 'dog_water', kind: 'dog', role: 'water', name: 'Bát nước cún', price: 25, desc: 'Bát nước to, uống bao nhiêu cũng đủ.' },
     { id: 'dog_ball', kind: 'dog', role: 'toy', name: 'Bóng tennis', price: 20, desc: 'Ném đi là chạy theo ngay.' },
     { id: 'dog_rope', kind: 'dog', role: 'toy', name: 'Dây thừng kéo co', price: 30, desc: 'Thắt nút hai đầu để kéo qua kéo lại.' },
+    { id: 'sn_hide', kind: 'snake', role: 'bed', name: 'Hang gỗ nhỏ', price: 70, desc: 'Nửa khúc gỗ rỗng để trăn chui vào trốn.' },
+    { id: 'sn_food', kind: 'snake', role: 'food', name: 'Khay mồi', price: 25, desc: 'Khay đá nông đặt bữa mồi rã đông.' },
+    { id: 'sn_water', kind: 'snake', role: 'water', name: 'Đĩa nước đá', price: 25, desc: 'Đĩa đá nặng, đủ rộng để trăn ngâm mình.' },
+    { id: 'sn_branch', kind: 'snake', role: 'toy', name: 'Cành leo nhỏ', price: 40, desc: 'Cành lũa thấp để trăn trườn qua.' },
+    { id: 'ko_nest', kind: 'koala', role: 'bed', name: 'Ổ cỏ dưới gốc', price: 70, desc: 'Ổ cỏ khô êm cho những giấc ngủ dài.' },
+    { id: 'ko_leaf', kind: 'koala', role: 'food', name: 'Bình lá bạch đàn', price: 25, desc: 'Bình gốm cắm lá bạch đàn tươi.' },
+    { id: 'ko_water', kind: 'koala', role: 'water', name: 'Bát nước gốm', price: 25, desc: 'Koala ít uống nước, nhưng vẫn cần một bát sạch.' },
+    { id: 'ko_log', kind: 'koala', role: 'toy', name: 'Khúc gỗ để ôm', price: 40, desc: 'Khúc gỗ tròn mát lạnh, ôm ngủ trưa rất thích.' },
   ];
-  const START = { dog: ['dog_bed', 'dog_food', 'dog_water', 'dog_ball'], cat: ['cat_bed', 'cat_food', 'cat_water', 'cat_yarn'], rabbit: ['rab_hutch', 'rab_food', 'rab_water', 'rab_carrot'], hedgehog: ['hh_igloo', 'hh_food', 'hh_water', 'hh_ball'] };
-  const FOOD = { dog: { name: 'Hạt cho cún', price: 10 }, cat: { name: 'Pate cá', price: 12 }, rabbit: { name: 'Cỏ khô và rau xanh', price: 8 }, hedgehog: { name: 'Hạt côn trùng', price: 10 } };
-  const TAG = { dog: '#D99A4E', cat: '#8FA6B8', rabbit: '#9DB08A', hedgehog: '#E58E84' }; // màu thẻ tên trên bát của từng loài
+  const START = { dog: ['dog_bed', 'dog_food', 'dog_water', 'dog_ball'], cat: ['cat_bed', 'cat_food', 'cat_water', 'cat_yarn'], rabbit: ['rab_hutch', 'rab_food', 'rab_water', 'rab_carrot'], hedgehog: ['hh_igloo', 'hh_food', 'hh_water', 'hh_ball'], snake: ['sn_hide', 'sn_food', 'sn_water', 'sn_branch'], koala: ['ko_nest', 'ko_leaf', 'ko_water', 'ko_log'] };
+  const FOOD = { dog: { name: 'Hạt cho cún', price: 10 }, cat: { name: 'Pate cá', price: 12 }, rabbit: { name: 'Cỏ khô và rau xanh', price: 8 }, hedgehog: { name: 'Hạt côn trùng', price: 10 }, snake: { name: 'Bữa mồi rã đông', price: 14 }, koala: { name: 'Lá bạch đàn tươi', price: 12 } };
+  const TAG = { dog: '#D99A4E', cat: '#8FA6B8', rabbit: '#9DB08A', hedgehog: '#E58E84', snake: '#C9A57A', koala: '#9AA3A8' }; // màu thẻ tên trên bát của từng loài
   const ROLE = { bed: 'Chỗ ngủ', food: 'Bát ăn', water: 'Bát nước', toy: 'Đồ chơi' };
   const item = (id) => ITEMS.find((x) => x.id === id);
 
@@ -84,6 +92,14 @@
       case 'dog_ball': return `${sh(16)}<circle cx="0" cy="-14" r="14" fill="#D7E25A"/><path d="M-12,-22 q12,8 0,16 M12,-22 q-12,8 0,16" stroke="#FFFFFF" stroke-width="2.4" fill="none"/>`;
       case 'dog_rope': return `${sh(26)}<path d="M-20,-10 C-8,-18 8,-4 20,-12" stroke="#D5503F" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M-20,-10 C-8,-18 8,-4 20,-12" stroke="#4E86C7" stroke-width="7" fill="none" stroke-dasharray="6 6" stroke-linecap="round"/><circle cx="-24" cy="-9" r="7" fill="#F2E4C8"/><circle cx="24" cy="-12" r="7" fill="#F2E4C8"/>`;
       case 'hh_tunnel': return `${sh(50)}<path d="M-44,-32 L36,-28 L36,0 L-44,-2Z" fill="#7FA36B"/><path d="M-30,-31 L-30,-2 M-12,-30 L-12,-1 M6,-29 L6,-1 M22,-29 L22,0" stroke="#6A8F58" stroke-width="2"/><ellipse cx="36" cy="-14" rx="10" ry="14" fill="#6A8F58"/><ellipse cx="36" cy="-14" rx="6" ry="10" fill="#3E5A35"/>`;
+      case 'sn_hide': return `${sh(56)}<path d="M-54,0 C-54,-66 54,-66 54,0Z" fill="#3A281C"/><path fill-rule="evenodd" d="M-58,2 C-58,-72 58,-72 58,2Z M-30,2 C-30,-40 30,-40 30,2Z" fill="#C49058"/><path d="M-50,0 C-50,-60 50,-60 50,0" stroke="#A87545" stroke-width="2.4" fill="none"/><ellipse cx="-20" cy="-58" rx="16" ry="5" fill="#7FA05A"/>`;
+      case 'sn_food': return `${sh(34)}<ellipse cx="0" cy="-6" rx="34" ry="9" fill="#5E5A58"/><ellipse cx="0" cy="-8" rx="30" ry="7" fill="#77726E"/>${lv ? `<ellipse cx="-2" cy="-12" rx="${lv > 1 ? 15 : 10}" ry="${lv > 1 ? 6 : 4.5}" fill="#B9B2AC"/><circle cx="${lv > 1 ? 11 : 7}" cy="-14" r="${lv > 1 ? 5 : 4}" fill="#C9C2BC"/>` : ''}`;
+      case 'sn_water': return `${sh(40)}<path d="M-40,-12 C-40,6 40,6 40,-12 L36,-2 C26,6 -26,6 -36,-2Z" fill="#B8AA8E"/><ellipse cx="0" cy="-12" rx="40" ry="11" fill="#D6CAB0"/>${lv ? `<ellipse cx="0" cy="-12" rx="${lv > 1 ? 30 : 22}" ry="${lv > 1 ? 7 : 5}" fill="#B5D7DF"/>` : '<ellipse cx="0" cy="-12" rx="30" ry="7" fill="#BFB094"/>'}`;
+      case 'sn_branch': return `${sh(50)}<path d="M-50,-4 C-30,-22 -6,-30 18,-34 C30,-36 42,-44 50,-56 M4,-30 C10,-44 6,-56 -2,-64" stroke="#A48C70" stroke-width="12" fill="none" stroke-linecap="round"/><path d="M-50,-4 C-30,-22 -6,-30 18,-34 C30,-36 42,-44 50,-56" stroke="#CDB89E" stroke-width="7" fill="none" stroke-linecap="round"/>`;
+      case 'ko_nest': return `${sh(58)}<ellipse cx="0" cy="-12" rx="56" ry="18" fill="#C9A45E"/><ellipse cx="0" cy="-14" rx="42" ry="11" fill="#B48E4C"/><path d="M-56,-12 C-56,6 56,6 56,-12 C46,-2 -46,-2 -56,-12Z" fill="#DDBA70"/>${[-44, -26, -8, 10, 28, 44].map((x, i) => `<path d="M${x},-6 l${i % 2 ? 6 : -6},-14" stroke="#E2C27A" stroke-width="3" stroke-linecap="round"/>`).join('')}`;
+      case 'ko_leaf': { const n = lv > 1 ? 9 : lv > 0 ? 5 : 0; let g = ''; for (let i = 0; i < n; i++) g += `<path d="M0,0 C-6,-6 -7,-18 0,-26 C7,-18 6,-6 0,0Z" fill="${['#7FA08A', '#93B29A', '#6C8E78'][i % 3]}" transform="translate(${(-12 + (i * 7) % 24)},${-34 - (i % 3) * 10}) rotate(${-50 + i * 13})"/>`; return `${sh(26)}<path d="M-4,-30 L-8,-58 M4,-30 L8,-60" stroke="#8A6A4A" stroke-width="2.2" stroke-linecap="round"/>${g}<path d="M-18,-32 L18,-32 L14,0 C8,3 -8,3 -14,0Z" fill="#8E877F"/><ellipse cx="0" cy="-32" rx="18" ry="5" fill="#A39C94"/>`; }
+      case 'ko_water': return bowl('#A9B4B8', '#C3CCD0', lv ? wat : empty, `<path d="M0,-12 c3,4 4,5 4,7 a4,4 0 0 1 -8,0 c0,-2 1,-3 4,-7z" fill="${TAG.koala}"/>`);
+      case 'ko_log': return `${sh(54)}<rect x="-52" y="-42" width="98" height="40" rx="20" fill="#8E5A36"/><path d="M-30,-40 q6,18 0,36 M-6,-40 q6,18 0,36 M18,-40 q6,18 0,36" stroke="#6E4428" stroke-width="2.4" fill="none"/><ellipse cx="46" cy="-22" rx="12" ry="20" fill="#D9A877"/><ellipse cx="46" cy="-22" rx="6" ry="11" fill="none" stroke="#B88456" stroke-width="2"/>`;
     }
     return '';
   }
@@ -105,26 +121,45 @@
   const mine = (pet, id) => pet.items.some((x) => x.id === id);
 
   /* ---------- Đồ của các bạn trong phòng ---------- */
-  // Mỗi bạn có một góc riêng; vị trí người dùng kéo thả được lưu trong house.pos
+  // Mỗi bạn có một góc riêng trên tầng của mình. Ở tầng của Bun, vị trí người dùng kéo thả được lưu trong house.pos.
+  const ZONES = {
+    room: (W) => [{ x: W * 0.22, y: 624 }, { x: W * 0.52, y: 640 }, { x: W * 0.115, y: 700 }],
+    catio: (W) => [{ x: W * 0.5, y: 716 }, { x: W * 0.16, y: 700 }, { x: W * 0.72, y: 640 }],
+    run: (W) => [{ x: W * 0.2, y: 640 }, { x: W * 0.5, y: 704 }, { x: W * 0.8, y: 690 }],
+    hogpen: (W) => [{ x: W * 0.48, y: 640 }, { x: W * 0.2, y: 700 }, { x: W * 0.78, y: 700 }],
+    terrarium: (W) => [{ x: W * 0.46, y: 700 }, { x: W * 0.2, y: 660 }, { x: W * 0.74, y: 690 }],
+    forest: (W) => [{ x: W * 0.3, y: 690 }, { x: W * 0.72, y: 700 }, { x: W * 0.12, y: 650 }],
+  };
   function zone(i, L) {
-    const W = L.W, z = [{ x: Math.round(W * 0.25), y: 616 }, { x: Math.round(W * 0.86), y: 742 }, { x: Math.round(W * 0.115), y: 640 }][i % 3];
-    return z;
+    const z = (ZONES[L.hab] || ZONES.room)(L.W)[i % 3];
+    return { x: Math.round(z.x), y: z.y };
   }
   const OFF = { bed: [0, 0], food: [92, 34], water: [150, 46], toy: [-86, 52] };
+  // Trong bể kính (trăn ở nhờ phòng cún): đồ thu nhỏ đặt trên đáy bể
+  const TANK = { bed: [0.78, 0], food: [0.38, 0], water: [0.18, 0], toy: [0.56, 0] };
   function objects(L) {
-    const out = [];
-    pets().forEach((p, i) => {
-      const z = zone(i, L), toyN = { n: 0 };
+    const out = [], fl = B.floors, other = fl?.viewingOther(), mine = pets().filter((p) => !fl || fl.here(p));
+    let free = 0;
+    mine.forEach((p) => {
+      const enc = fl ? fl.enclosure(p) : null, tank = enc === 'tank' && L.tank;
+      const z = tank ? null : zone(free++, L), toyN = { n: 0 };
       p.items.filter((x) => x.placed).forEach((x) => {
         const it = item(x.id);
         if (!it) return;
-        let o = OFF[it.role];
-        if (it.role === 'toy') { o = [o[0] + toyN.n * 52, o[1] + (toyN.n % 2) * 18]; toyN.n++; }
-        const key = 'pi:' + x.uid, pos = B.S.house.pos?.[key];
         let lv = null;
         if (it.role === 'food') lv = p.bowlFood;
         else if (it.role === 'water') lv = p.bowlWater;
-        out.push({ key, pet: p, it, x: pos ? pos.x : z.x + o[0], y: pos ? pos.y : z.y + o[1], html: art(x.id, lv) });
+        const key = 'pi:' + x.uid, html = art(x.id, lv);
+        if (tank) {
+          if (it.role === 'toy' && toyN.n++) return;
+          const f = TANK[it.role];
+          out.push({ key, pet: p, it, x: Math.round(tank.x1 + (tank.x2 - tank.x1) * f[0]), y: tank.y1 + 4, lift: tank.lift, html, s: 0.46, fixed: true });
+          return;
+        }
+        let o = OFF[it.role];
+        if (it.role === 'toy') { o = [o[0] + toyN.n * 52, o[1] + (toyN.n % 2) * 18]; toyN.n++; }
+        const pos = other ? null : B.S.house.pos?.[key];
+        out.push({ key, pet: p, it, x: pos ? pos.x : z.x + o[0], y: pos ? pos.y : z.y + o[1], html, fixed: !!other });
       });
     });
     return out;
@@ -137,8 +172,7 @@
   /* ---------- Chăm sóc ---------- */
   function sim(h, rest) {
     pets().forEach((p) => {
-      // Khi Bun là trăn, các bạn được ông bà chăm hộ nên chỉ số giữ ổn định như lúc nghỉ
-      if (rest || (B.habitat && B.habitat() === 'terrarium')) { ['hunger', 'thirst', 'joy'].forEach((k) => (p[k] += (75 - p[k]) * Math.min(1, h * 0.5))); return; }
+      if (rest) { ['hunger', 'thirst', 'joy'].forEach((k) => (p[k] += (75 - p[k]) * Math.min(1, h * 0.5))); return; }
       p.hunger = U.clamp(p.hunger - 2.2 * h, 0, 100);
       p.thirst = U.clamp(p.thirst - 2.8 * h, 0, 100);
       p.joy = U.clamp(p.joy - (p.hunger < 40 ? 2.4 : 1.4) * h, 0, 100);
@@ -237,8 +271,6 @@
 
   /* ---------- Thẻ "Bạn của Bun" trong cửa tiệm ---------- */
   function shopHTML() {
-    // Trăn sống một mình trong bể kính: không đón bạn mới, những bạn đã có vẫn được ông bà chăm hộ
-    if (B.species && B.species().id === 'snake') return `<div class="note-box"><strong>Trăn thích ở một mình</strong><p>Trăn hoàng gia sống đơn độc và dễ căng thẳng khi có thú khác ở gần, nên bể kính của Bun không đón thêm bạn. ${pets().length ? 'Các bạn cũ đang được ông bà chăm hộ, khi Bun đời sau là loài khác thì các bạn sẽ về lại.' : ''}</p></div>`;
     const sel = B.ui.state.shopPet;
     let h = '';
     B.FRIENDS.forEach((d) => {

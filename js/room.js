@@ -10,6 +10,7 @@
     const S = B.S, p = S.house.placed;
     if (SLOTS.has(key)) { const it = B.item(p[key]); return it ? { key, name: it.name, owner: 'Bun', type: 'slot', slot: key, id: it.id, store: true, del: true } : null; }
     if (key === 'bowlFood' || key === 'bowlWater') return { key, name: key === 'bowlFood' ? 'Bát ăn của Bun' : 'Bát nước của Bun', owner: 'Bun', type: 'bowl', store: false, del: false };
+    if (key === 'sofa') return { key, name: 'Góc sofa', owner: 'cả nhà', type: 'fixed', store: false, del: false };
     if (key.startsWith('toy_')) { const it = B.item(key); return it ? { key, name: it.name, owner: 'Bun', type: 'toy', id: key, store: true, del: true } : null; }
     if (key.startsWith('pi:')) {
       const uid = key.slice(3);
@@ -70,10 +71,10 @@
     const i = key && info(key), sel = $('#reSel'), tools = $('#reTools');
     if (!i) { sel.hidden = true; tools.hidden = true; return; }
     const o = cur(key);
-    const swapButton = i.type !== 'bowl' ? '<button class="mini" data-re="swap">Đổi món</button>' : '';
+    const swapButton = i.type !== 'bowl' && i.type !== 'fixed' ? '<button class="mini" data-re="swap">Đổi món</button>' : '';
     const storeButton = i.store ? `<button class="mini" data-re="store">${ic('shop')}Cất vào kho</button>` : '';
     const deleteButton = i.del ? `<button class="mini danger" data-re="del">${ic('trash')}Xóa hẳn</button>` : '';
-    const note = i.type === 'bowl' || i.role === 'food' || i.role === 'water' ? 'Bát ăn và bát nước là đồ thiết yếu nên chỉ đổi chỗ được, không cất hay xóa.' : '';
+    const note = i.type === 'bowl' || i.role === 'food' || i.role === 'water' ? 'Bát ăn và bát nước là đồ thiết yếu nên chỉ đổi chỗ được, không cất hay xóa.' : (i.type === 'fixed' ? 'Góc sofa thuộc về căn phòng nên chỉ đổi chỗ, lật hoặc đổi cỡ được.' : '');
     const noteHtml = i.store ? '' : `<p class="re-note">${note}</p>`;
     tools.innerHTML = `<div class="re-name"><strong>${esc(i.name)}</strong><small>của ${esc(i.owner)}</small></div>
       <div class="re-btns"><button class="mini" data-re="flip" title="Lật ngang">${ic('arrow')}Lật</button><button class="mini" data-re="smaller" ${o.s <= 0.71 ? 'disabled' : ''} aria-label="Nhỏ hơn">−</button><span class="re-scale">${Math.round(o.s * 100)}%</span><button class="mini" data-re="bigger" ${o.s >= 1.29 ? 'disabled' : ''} aria-label="To hơn">+</button>

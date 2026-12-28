@@ -228,12 +228,13 @@
     const draw = () => {
       const S = B.S, sel = S.photos.find((p) => p.id === st.sel);
       // Nhãn theo chỗ ở: bể kính có đèn sưởi và hang, khu rừng có khoảng trời và lối mòn
-      const lb = { terrarium: ['Đèn sưởi', 'Hang', 'Gờ vỏ bần', 'Gờ đá'], forest: ['Khoảng trời', 'Lối mòn', 'Cành cây', 'Gốc cây'] }[L.hab] || ['Cửa sổ', 'Cửa', 'Kệ', 'Đèn bàn'];
+      const lb = { terrarium: ['Đèn sưởi', 'Hang', 'Gờ vỏ bần', 'Gờ đá'], forest: ['Khoảng trời', 'Lối mòn', 'Cành cây', 'Gốc cây'] }[L.hab] || B.habitats?.info(L.hab)?.labels || ['Cửa sổ', 'Cửa', 'Kệ', 'Tranh treo'];
       const guides = [
-        guide(L.win.x1 - 20, L.win.w + 40, L.win.top - 20, 260, lb[0]),
+        guide(L.win.x1 - 20, L.win.w + 40, L.win.top - 20, L.win.bot ? L.win.bot - L.win.top + 40 : 260, lb[0]),
         guide(L.door.x - 10, L.door.w + 20, L.door.top, 240, lb[1]),
         guide(L.shelf.cx - 95, 190, L.shelf.y - 40, 60, lb[2]),
-        guide(L.desk.x, 150, 300, 90, lb[3]),
+        // Phòng của cún: khung tranh phía trên kệ gỗ; chỗ ở khác: góc bàn, gờ đá...
+        L.hab === 'room' ? guide(L.shelf.cx - 80, 160, L.upper ? L.upper.y - 46 : 130, L.upper ? 100 : 60, lb[3]) : guide(L.desk.x, 150, 300, 90, lb[3]),
       ].join('');
       const photos = S.photos.map((photo) => photoHTML(photo, sel, W)).join('');
       const emptyWall = S.photos.length ? '' : '<p class="empty" style="position:absolute;inset:0;display:grid;place-items:center;margin:0">Bức tường còn trống. Thêm vài tấm ảnh của Bun nhé.</p>';

@@ -572,7 +572,7 @@
       // Đời mới khác chỗ ở (trăn ở bể kính, koala ở khu rừng): nói về chỗ ở mới thay vì căn nhà cũ
       const moved = B.habitat && B.habitat(old.species) !== B.habitat(fresh.species);
       const homeText = { terrarium: 'Một bể kính ấm áp đã sẵn sàng, có hang trốn và đèn sưởi. Một hành trình mới bắt đầu.', forest: 'Một khoảnh rừng bạch đàn nhỏ đã sẵn sàng, có chạc cây để ngủ. Một hành trình mới bắt đầu.', room: 'Căn phòng cũ vẫn ở đó, chiếc giường vẫn ở chỗ cũ. Một hành trình mới bắt đầu.' };
-      B.mem.add({ key: 'gen_start', icon: 'paw', title: `${fresh.name} đời thứ ${fresh.gen} về nhà`, text: moved ? homeText[B.habitat(fresh.species)] : 'Căn nhà vẫn vậy, chiếc giường vẫn ở chỗ cũ. Một hành trình mới bắt đầu.' });
+      B.mem.add({ key: 'gen_start', icon: 'paw', title: `${fresh.name} đời thứ ${fresh.gen} về nhà`, text: moved ? (B.habitats?.info(B.habitat(fresh.species))?.born || homeText[B.habitat(fresh.species)] || homeText.room) : 'Căn nhà vẫn vậy, chiếc giường vẫn ở chỗ cũ. Một hành trình mới bắt đầu.' });
       B.store.saveNow(); B.emit('change');
       return fresh;
     },
