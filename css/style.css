@@ -20,6 +20,8 @@ p { margin: 0 0 10px; }
 .grow { flex: 1; }
 
 #app { display: grid; grid-template-columns: minmax(0, 1fr) clamp(330px, 30vw, 440px); height: 100vh; height: 100dvh; }
+/* Mở như ứng dụng trên iPhone: chừa chỗ cho tai thỏ và thanh vuốt ở đáy màn hình */
+@media (display-mode: standalone) { #app { box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); } }
 
 /* ================= Thế giới của Bun ================= */
 #world { position: relative; overflow: hidden; background: #EFE3CC; min-height: 0; user-select: none; }

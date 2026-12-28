@@ -12,7 +12,7 @@ try { $listener.Start() } catch {
 }
 Write-Host "Hien Nha Bun dang chay tai $url  (dong cua so nay de tat)"
 if ($Open) { Start-Process $url }
-$mime = @{ '.html' = 'text/html; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.js' = 'application/javascript; charset=utf-8'; '.json' = 'application/json'; '.svg' = 'image/svg+xml'; '.png' = 'image/png'; '.jpg' = 'image/jpeg'; '.webp' = 'image/webp'; '.ico' = 'image/x-icon'; '.mp3' = 'audio/mpeg' }
+$mime = @{ '.html' = 'text/html; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.js' = 'application/javascript; charset=utf-8'; '.json' = 'application/json'; '.svg' = 'image/svg+xml'; '.png' = 'image/png'; '.jpg' = 'image/jpeg'; '.webp' = 'image/webp'; '.ico' = 'image/x-icon'; '.mp3' = 'audio/mpeg'; '.webmanifest' = 'application/manifest+json' }
 $rootFull = [System.IO.Path]::GetFullPath($Root).TrimEnd('\') + '\'
 $localCfg = Join-Path $rootFull 'config.local.json'
 # Kho dữ liệu của backend giả lập (chỉ dùng khi config.local.json có "mock": true, để kiểm thử trên máy)

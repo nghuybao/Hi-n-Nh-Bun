@@ -50,3 +50,13 @@
 </table>
 
 <p align="center"><em>Tiến trình và ảnh của bạn được giữ ngay trên thiết bị. Mỗi lần ghé thăm, Bun vẫn ở đó chờ bạn.</em></p>
+
+## 📲 Cài như một ứng dụng
+
+Không cần App Store hay CH Play. Mở <a href="https://nghuybao.github.io/Hi-n-Nh-Bun/">Hiên Nhà Bun</a> rồi:
+
+- **iPhone, iPad:** mở bằng Safari, bấm nút Chia sẻ, chọn **"Thêm vào MH chính"**.
+- **Android:** mở bằng Chrome, bấm menu **⋮**, chọn **"Cài đặt ứng dụng"**.
+- **Máy tính:** với Chrome hoặc Edge, bấm biểu tượng cài đặt ở cuối thanh địa chỉ. Với Safari trên Mac: **Tệp → Thêm vào Dock**.
+
+Bun có biểu tượng riêng, mở toàn màn hình và vẫn vào được khi mạng chập chờn. Trên iPhone, ứng dụng ở màn hình chính giữ dữ liệu riêng với Safari, nên hãy đăng nhập tài khoản để mang Bun sang.

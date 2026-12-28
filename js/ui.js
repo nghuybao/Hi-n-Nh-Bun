@@ -377,6 +377,7 @@
         ${restRow}</div>
       ${B.account ? `<div class="set-sec"><h3>Tài khoản và đồng bộ</h3><p>${esc(B.account.mode === 'account' ? `Đã đăng nhập${B.account.email ? ': ' + B.account.email : ''}. ${B.account.statusText()}` : B.account.statusText())}</p>
         <div class="row"><button class="btn soft sm" data-account>${ic('cloud')}${B.account.mode === 'account' ? 'Quản lý tài khoản' : 'Đồng bộ và lưu tài khoản'}</button></div></div>` : ''}
+      ${B.install ? B.install.html(ic) : ''}
       <div class="set-sec"><h3>Sao lưu dữ liệu</h3><p>${B.account && B.account.mode === 'account' ? 'Dữ liệu được lưu trên tài khoản và giữ một bản trên máy này.' : 'Dữ liệu được lưu ngay trong trình duyệt của máy này.'} Hãy xuất một tệp sao lưu thỉnh thoảng, nhất là trước khi xóa dữ liệu trình duyệt hoặc đổi máy.</p>
         <div class="row"><button class="btn soft sm" data-export>${ic('download')}Xuất tệp sao lưu</button><button class="btn soft sm" data-import>${ic('upload')}Nhập từ tệp</button></div></div>
       <div class="set-sec"><h3>Hiển thị</h3>
@@ -430,6 +431,7 @@
       if (t.closest('[data-import]')) return $('#importFile').click();
       if (t.closest('[data-realtime]')) { B.time.preview = null; B.time.weatherPreview = null; B.scene.updateLight(); renderHud(); return draw(); }
       if (t.closest('[data-account]')) { m.close(); return B.account.open(); }
+      if (t.closest('[data-install]')) { await B.install?.prompt(); return draw(); }
       if (t.closest('[data-reset]')) {
         if (acctMode()) {
           const ok = await confirmBox('Bắt đầu lại trên tài khoản?', 'Mọi thứ trên tài khoản sẽ trở về ngày đầu tiên trên mọi thiết bị, số xu về 60. Không thể khôi phục, trừ khi bạn đã xuất tệp sao lưu.', 'Xóa hết', true);
