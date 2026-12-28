@@ -67,9 +67,25 @@
     visualHour() {
       return this.preview != null ? this.preview : this.hour();
     },
-    // Ngày làm việc kéo dài tới 4 giờ sáng: soát lại lúc nửa đêm vẫn tính cho hôm đó
-    ROLL_H: 4,
-    dayKey: (ms) => U.dateKey(new Date((ms == null ? B.now() : ms) - 4 * 3600000)),
+    // Ranh giới giữa hai ngày, tính bằng phút sau nửa đêm. Ngày làm việc có thể kéo qua nửa đêm
+    // (ví dụ 10:00 tới 02:00): trước ranh giới này vẫn tính cho hôm trước.
+    // Ranh giới nằm 4 tiếng trước giờ bắt đầu ngày và luôn sau giờ kết thúc ngày ít nhất 1 tiếng.
+    // Mặc định 08:00 tới 22:00 cho ranh giới 04:00 như trước đây.
+    rollFor(dayStart, dayEnd) {
+      const m = (s) => { const p = String(s || '0:0').split(':'); return (+p[0] || 0) * 60 + (+p[1] || 0); };
+      const s = m(dayStart || '08:00'), e0 = m(dayEnd || '22:00'), e = e0 <= s ? e0 + 1440 : e0;
+      return U.clamp(Math.max(s - 240, e - 1440 + 60), 0, s);
+    },
+    rollMin() {
+      const p = B.S?.plan;
+      if (!p) return 240;
+      // Vừa đổi giờ trong ngày: ranh giới cũ giữ tới hết ngày đang dở, để ngày không nhảy lùi hay nhảy tới
+      const keep = p.rollKeep;
+      if (keep && U.dateKey(new Date(B.now() - keep.min * 60000)) <= keep.until) return keep.min;
+      return B.time.rollFor(p.dayStart, p.dayEnd);
+    },
+    get ROLL_H() { return Math.floor(B.time.rollMin() / 60); },
+    dayKey: (ms) => U.dateKey(new Date((ms == null ? B.now() : ms) - B.time.rollMin() * 60000)),
     today: () => B.time.dayKey(),
   };
 
