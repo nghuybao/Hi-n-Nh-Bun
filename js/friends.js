@@ -1,4 +1,5 @@
-/* Hiên Nhà Bun — bạn của Bun: mỗi bạn có hình dáng, tính cách và thói quen riêng, cùng sống trong căn phòng */
+/* Hiên Nhà Bun — bạn của Bun: mỗi bạn có hình dáng, tính cách và thói quen riêng. Bạn sống ở tầng hợp với loài mình (floors.js),
+   bạn ở chuồng quây hay bể kính chỉ đi lại trong đó, và các bạn biết dùng đồ trên tiểu cảnh (lên sofa, leo tháp mèo, chạy bánh xe...). */
 (function () {
   'use strict';
   const B = window.B, U = B.util;
@@ -6,118 +7,174 @@
   let started = false, last = 0;
   const pnow = () => performance.now();
   const reduce = () => document.documentElement.classList.contains('reduce-motion');
-  const SPEED = { cat: 84, rabbit: 116, hedgehog: 36, dog: 100 };
+  const SPEED = { cat: 84, rabbit: 116, hedgehog: 36, dog: 100, snake: 30, koala: 34 };
 
-  /* ---------- Hình vẽ (mặt hướng sang phải, gốc toạ độ ở chân) ---------- */
-  const ART = {
-    cat: `<g class="f-up">
-        <g class="f-tail"><path d="M-32,-22 C-58,-20 -62,-50 -46,-62" stroke="#8F877E" stroke-width="9" fill="none" stroke-linecap="round"/></g>
-        <rect x="-26" y="-14" width="10" height="15" rx="5" fill="#8F877E"/><rect x="10" y="-14" width="10" height="15" rx="5" fill="#8F877E"/>
-        <ellipse cx="-4" cy="-25" rx="34" ry="20" fill="#A9A29A"/><path d="M-22,-42 l4,11 M-8,-45 l3,12 M6,-43 l2,11" stroke="#7D766F" stroke-width="4" stroke-linecap="round"/>
-        <rect x="-18" y="-13" width="10" height="14" rx="5" fill="#A9A29A"/><rect x="16" y="-13" width="10" height="14" rx="5" fill="#EDE8E0"/>
-        <g transform="translate(28,-46)"><path d="M-16,-8 L-13,-27 L-3,-13Z M16,-8 L13,-27 L3,-13Z" fill="#A9A29A"/><path d="M-13,-11 L-12,-21 L-6,-13Z M13,-11 L12,-21 L6,-13Z" fill="#EBB0A6"/>
-          <ellipse cx="0" cy="0" rx="19" ry="16" fill="#A9A29A"/><ellipse cx="0" cy="6" rx="10" ry="7" fill="#EDE8E0"/><path d="M-4,-15 v6 M0,-16 v7 M4,-15 v6" stroke="#7D766F" stroke-width="2.4" stroke-linecap="round"/>
-          <ellipse cx="-8" cy="-1" rx="2.6" ry="3.4" fill="#3B2A22"/><ellipse cx="8" cy="-1" rx="2.6" ry="3.4" fill="#3B2A22"/><path d="M-2,4 h4 l-2,2.6Z" fill="#E58E84"/><path d="M0,6.6 q-3,3 -5,1 M0,6.6 q3,3 5,1" stroke="#3B2A22" stroke-width="1.2" fill="none"/></g></g>
-      <g class="f-sleep"><path d="M-30,-8 C-48,-6 -50,10 -20,6" stroke="#8F877E" stroke-width="9" fill="none" stroke-linecap="round" transform="translate(0,-8)"/>
-        <ellipse cx="-2" cy="-15" rx="36" ry="16" fill="#A9A29A"/><path d="M-18,-29 l3,9 M-4,-31 l2,10 M10,-29 l1,9" stroke="#7D766F" stroke-width="4" stroke-linecap="round"/>
-        <g transform="translate(24,-13)"><path d="M-14,-6 L-12,-22 L-3,-11Z M14,-6 L12,-22 L3,-11Z" fill="#A9A29A"/><ellipse cx="0" cy="0" rx="17" ry="13" fill="#A9A29A"/><ellipse cx="0" cy="5" rx="9" ry="6" fill="#EDE8E0"/>
-          <path d="M-11,0 q3,3 6,0 M5,0 q3,3 6,0" stroke="#3B2A22" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M-2,4 h4 l-2,2.4Z" fill="#E58E84"/></g></g>`,
-    rabbit: `<g class="f-up">
-        <circle cx="-30" cy="-22" r="9" fill="#FFFFFF"/><rect x="-18" y="-10" width="16" height="11" rx="5.5" fill="#EFE8DC"/><rect x="12" y="-12" width="9" height="13" rx="4.5" fill="#EFE8DC"/>
-        <ellipse cx="-4" cy="-24" rx="30" ry="21" fill="#FBF7EF"/><rect x="18" y="-12" width="9" height="13" rx="4.5" fill="#FBF7EF"/>
-        <g transform="translate(24,-48)"><g class="f-ears"><ellipse cx="-7" cy="-26" rx="6.5" ry="20" fill="#FBF7EF" transform="rotate(-10 -7 -26)"/><ellipse cx="-7" cy="-26" rx="3" ry="14" fill="#F3C1C4" transform="rotate(-10 -7 -26)"/>
-            <ellipse cx="8" cy="-26" rx="6.5" ry="20" fill="#FBF7EF" transform="rotate(12 8 -26)"/><ellipse cx="8" cy="-26" rx="3" ry="14" fill="#F3C1C4" transform="rotate(12 8 -26)"/></g>
-          <ellipse cx="0" cy="0" rx="18" ry="16" fill="#FBF7EF"/><circle cx="-7" cy="-2" r="2.8" fill="#3B2A22"/><circle cx="8" cy="-2" r="2.8" fill="#3B2A22"/><ellipse cx="1" cy="5" rx="2.6" ry="2" fill="#E58E84"/>
-          <path d="M1,7 q-3,3 -5,1 M1,7 q3,3 5,1" stroke="#B9A79A" stroke-width="1.2" fill="none"/><ellipse cx="-11" cy="5" rx="4" ry="2.4" fill="#F3C1C4" opacity=".6"/><ellipse cx="13" cy="5" rx="4" ry="2.4" fill="#F3C1C4" opacity=".6"/></g></g>
-      <g class="f-sleep"><circle cx="-28" cy="-14" r="8" fill="#FFFFFF"/><ellipse cx="0" cy="-14" rx="32" ry="15" fill="#FBF7EF"/>
-        <g transform="translate(22,-14)"><ellipse cx="-18" cy="-7" rx="17" ry="5.5" fill="#FBF7EF" transform="rotate(8 -18 -7)"/><ellipse cx="-18" cy="-7" rx="11" ry="2.4" fill="#F3C1C4" transform="rotate(8 -18 -7)"/>
-          <ellipse cx="0" cy="0" rx="16" ry="13" fill="#FBF7EF"/><path d="M-10,0 q3,3 6,0 M4,0 q3,3 6,0" stroke="#3B2A22" stroke-width="1.6" fill="none" stroke-linecap="round"/><ellipse cx="0" cy="5" rx="2.4" ry="1.8" fill="#E58E84"/></g></g>`,
-    hedgehog: `<g class="f-up">
-        <rect x="-16" y="-6" width="9" height="7" rx="3.5" fill="#D9B88E"/><rect x="8" y="-6" width="9" height="7" rx="3.5" fill="#D9B88E"/>
-        <path d="M-34,-6 L-38,-18 L-31,-18 L-33,-30 L-25,-27 L-24,-39 L-16,-34 L-11,-45 L-5,-37 L2,-46 L6,-37 L14,-42 L15,-32 L22,-34 L21,-6Z" fill="#7A5535"/>
-        <path d="M-26,-16 l-3,-8 M-16,-22 l-2,-9 M-6,-25 l0,-10 M4,-25 l2,-9 M12,-21 l3,-8" stroke="#A8804F" stroke-width="2.4" stroke-linecap="round"/>
-        <path d="M14,-30 C30,-30 38,-18 40,-10 C36,-4 22,-4 12,-6Z" fill="#F3E1C6"/><circle cx="40" cy="-10" r="3.4" fill="#2C2422"/><circle cx="24" cy="-18" r="2.6" fill="#3B2A22"/><ellipse cx="17" cy="-27" rx="4" ry="5" fill="#D9B88E"/></g>
-      <g class="f-sleep"><path d="M-26,-2 L-32,-14 L-25,-15 L-27,-27 L-19,-24 L-17,-36 L-9,-30 L-4,-40 L2,-31 L9,-38 L12,-28 L20,-30 L20,-19 L27,-17 L22,-2Z" fill="#7A5535"/>
-        <path d="M-18,-12 l-3,-8 M-8,-17 l-2,-9 M2,-18 l1,-9 M11,-14 l3,-8" stroke="#A8804F" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="18" cy="-6" rx="9" ry="6" fill="#F3E1C6"/><circle cx="26" cy="-5" r="2.6" fill="#2C2422"/><path d="M13,-8 q3,2.5 6,0" stroke="#3B2A22" stroke-width="1.4" fill="none" stroke-linecap="round"/></g>`,
-    dog: `<g class="f-up">
-        <g class="f-tail"><path d="M-30,-32 C-42,-38 -46,-50 -40,-58" stroke="#2F2A29" stroke-width="7" fill="none" stroke-linecap="round"/></g>
-        <rect x="-26" y="-16" width="10" height="16" rx="5" fill="#2A2525"/><rect x="10" y="-16" width="10" height="16" rx="5" fill="#2A2525"/>
-        <ellipse cx="-4" cy="-27" rx="32" ry="17" fill="#3A3534"/><path d="M14,-18 C24,-18 30,-24 30,-30" stroke="#C9A06A" stroke-width="6" fill="none" stroke-linecap="round"/>
-        <rect x="-18" y="-15" width="10" height="15" rx="5" fill="#3A3534"/><rect x="16" y="-15" width="10" height="15" rx="5" fill="#3A3534"/><rect x="16" y="-5" width="10" height="5" rx="2.5" fill="#C9A06A"/>
-        <g transform="translate(28,-46)"><path d="M-17,-4 C-24,-14 -22,-26 -12,-28 C-8,-20 -7,-12 -9,-4Z" fill="#262121"/><path d="M17,-4 C24,-14 22,-26 12,-28 C8,-20 7,-12 9,-4Z" fill="#262121"/>
-          <ellipse cx="0" cy="0" rx="18" ry="16" fill="#3A3534"/><ellipse cx="0" cy="8" rx="11" ry="7.5" fill="#C9A06A"/><circle cx="-8" cy="-8" r="2" fill="#C9A06A"/><circle cx="8" cy="-8" r="2" fill="#C9A06A"/>
-          <circle cx="-7" cy="-2" r="2.8" fill="#120E0E"/><circle cx="-6" cy="-3" r=".9" fill="#fff"/><circle cx="7" cy="-2" r="2.8" fill="#120E0E"/><circle cx="8" cy="-3" r=".9" fill="#fff"/>
-          <ellipse cx="0" cy="5" rx="3.6" ry="2.6" fill="#120E0E"/><path d="M0,7.6 q-3,3 -6,1 M0,7.6 q3,3 6,1" stroke="#5A3E2A" stroke-width="1.2" fill="none"/></g></g>
-      <g class="f-sleep"><path d="M-30,-10 C-46,-8 -48,6 -24,4" stroke="#2F2A29" stroke-width="7" fill="none" stroke-linecap="round"/>
-        <ellipse cx="-2" cy="-15" rx="36" ry="15" fill="#3A3534"/>
-        <g transform="translate(24,-13)"><path d="M-15,-2 C-22,-8 -22,-18 -14,-20 C-10,-14 -9,-8 -10,-2Z" fill="#262121"/><ellipse cx="0" cy="0" rx="17" ry="13" fill="#3A3534"/><ellipse cx="2" cy="6" rx="10" ry="6" fill="#C9A06A"/>
-          <path d="M-11,-1 q3,3 6,0 M4,-1 q3,3 6,0" stroke="#C9A06A" stroke-width="1.6" fill="none" stroke-linecap="round"/><ellipse cx="2" cy="3" rx="3" ry="2.2" fill="#120E0E"/></g></g>`,
-  };
+  /* ---------- Hình vẽ: các bạn vẽ cùng bộ hình với Bun (creatures.js), nhỏ hơn Bun một chút ---------- */
+  // Cỡ người so với Bun là cún: nhím nhỏ nhất, thỏ nhỏ hơn mèo, trăn cuộn tròn và koala cỡ vừa
+  const SIZE = { dog: 0.86, minpin: 0.78, cat: 0.74, rabbit: 0.66, hedgehog: 0.5, snake: 0.8, koala: 0.8 };
+  const POSE = { up: 'stand', sit: 'sit', lie: 'lie', sleep: 'sleep', eat: 'eat', back: 'back' };
+  const size = (kind) => SIZE[kind] || 0.8;
+  const body = (kind, cls) => B.art.bun({ cls: 'fbun ' + (cls || ''), species: kind, pose: 'stand', mood: 'happy', outfit: {} });
   function one(p) {
-    return `<g class="friend ${p.kind}" id="fr-${p.id}" data-id="${p.id}" data-y="700" data-pose="up"><ellipse class="bun-shadow" cx="0" cy="0" rx="${p.kind === 'hedgehog' ? 30 : 36}" ry="6"/><g class="f-flip"><g class="f-in">${ART[p.kind] || ''}</g></g><g class="f-fx"></g></g>`;
+    // Bạn cùng loài với Bun (khi Bun sang đời mới đổi loài) được tô màu lông khác cho dễ phân biệt
+    const same = p.kind === B.S.bun.species ? ' same' : '';
+    return `<g class="friend ${p.kind}${same}" id="fr-${p.id}" data-id="${p.id}" data-y="700" data-pose="up">${body(p.kind)}<g class="f-fx"></g></g>`;
   }
-  const thumb = (kind) => `<svg viewBox="-70 -100 140 110" aria-hidden="true"><g class="friend ${kind} static" data-pose="up">${ART[kind]}</g></svg>`;
+  const thumb = (kind) => B.art.portrait({}, 'sit', 'happy', kind);
 
   /* ---------- Diễn viên ---------- */
   const Lay = () => B.scene.layout();
-  function scaleAt(y) { const f = Lay().floor; return (0.74 + ((U.clamp(y, f.y1, f.y2) - f.y1) / (f.y2 - f.y1)) * 0.22) * 0.94; }
+  function baseScale(y) { const f = Lay().floor; return 0.74 + ((U.clamp(y, f.y1, f.y2) - f.y1) / (f.y2 - f.y1)) * 0.22; }
   function apply(a) {
     if (!a.el) return;
-    const s = a.sill ? 0.62 : scaleAt(a.y);
-    a.el.setAttribute('transform', `translate(${a.x.toFixed(1)},${a.y.toFixed(1)}) scale(${s.toFixed(3)})`);
+    const s = (a.box?.tank ? 0.52 : baseScale(a.y)) * size(a.kind), up = (a.box?.lift || 0) + (a.lift || 0);
+    a.el.setAttribute('transform', `translate(${a.x.toFixed(1)},${(a.y - up).toFixed(1)}) scale(${s.toFixed(3)})`);
     a.flip.style.transform = `scaleX(${a.dir})`;
     if (Math.abs(a.y - a.placedY) > 2) { a.placedY = a.y; a.el.dataset.y = Math.round(a.y); B.scene.sortAll(); }
   }
-  function setPose(a, p) { a.pose = p; if (a.el) a.el.dataset.pose = p; }
-  function goTo(a, x, y, onArrival, fast) {
-    const f = Lay().floor;
-    a.sill = false;
-    a.target = { x: U.clamp(x, f.x1 - 20, f.x2 + 20), y: U.clamp(y, f.y1, f.y2) };
+  function setPose(a, p) {
+    a.pose = p;
+    if (!a.el) return;
+    a.el.dataset.pose = p;
+    a.inner.dataset.pose = POSE[p] || 'stand';
+    a.inner.dataset.eyes = p === 'sleep' ? 'closed' : 'open';
+    a.inner.dataset.mouth = p === 'sleep' ? 'calm' : 'open';
+  }
+  const stopFeet = (a) => { a.el?.classList.remove('moving'); a.inner?.classList.remove('walking', 'running'); };
+  // Bạn ở bể kính chỉ đi lại trong đó
+  function boxOf(a) {
+    const L = Lay(), enc = B.floors ? B.floors.enclosure(a.pet) : null;
+    if (enc === 'tank' && L.tank) return { x1: L.tank.x1 + 22, x2: L.tank.x2 - 26, y1: L.tank.y1, y2: L.tank.y2, lift: L.tank.lift, tank: true };
+    return null;
+  }
+  function goTo(a, x, y, onArrival, fast, exact) {
+    const f = a.box || Lay().floor, pad = a.box ? 0 : 20;
+    leavePerch(a);
+    const cx = U.clamp(x, f.x1 - pad, f.x2 + pad), cy = U.clamp(y, f.y1, f.y2);
+    a.target = a.box ? { x: cx, y: cy } : exact ? { x, y } : B.scene.free(cx, cy);
     a.onArrival = onArrival || null; a.fast = !!fast;
     setPose(a, 'up');
     a.el.classList.add('moving');
+    a.inner.classList.add(fast ? 'running' : 'walking');
   }
   const snd = (a) => { if (B.audio) B.audio.play(a.kind, { src: 'pet' }); };
+
+  /* ---------- Dùng đồ trên tiểu cảnh: lên sofa, leo tháp mèo, ôm thân cây, chạy bánh xe, chui ống ---------- */
+  function liftTo(a, to, ms, arc, done, toX) {
+    const from = a.lift || 0, x0 = a.x, t0 = pnow(), id = (a.liftId = (a.liftId || 0) + 1);
+    const finish = () => { a.lift = to; if (toX != null) a.x = toX; apply(a); if (done) done(); };
+    if (reduce() || ms <= 0) { finish(); return; }
+    const step = () => {
+      if (id !== a.liftId || !a.el) return;
+      const k = Math.min(1, (pnow() - t0) / ms), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      a.lift = from + (to - from) * e + (arc || 0) * Math.sin(Math.PI * k);
+      if (toX != null) a.x = x0 + (toX - x0) * e;
+      apply(a);
+      if (k < 1) requestAnimationFrame(step); else finish();
+    };
+    requestAnimationFrame(step);
+  }
+  function leavePerch(a) {
+    const p = a.perch;
+    a.el?.classList.remove('hiding');
+    if (p?.toy) document.querySelector(`#svgActors .toy[data-toy="${p.toy}"]`)?.classList.remove('wheel-on');
+    a.perch = null; a.liftId = (a.liftId || 0) + 1;
+    if ((a.lift || 0) > 4 && p && a.el) {
+      const h = a.lift * (a.el.transform.baseVal.consolidate()?.matrix.a || 1);
+      a.lift = 0; apply(a);
+      a.el.animate?.([{ translate: `0 ${-h}px` }, { translate: '0 0' }], { duration: reduce() ? 1 : 240 + h * 0.9, easing: 'cubic-bezier(.5,0,.9,.6)', composite: 'add' });
+    } else a.lift = 0;
+  }
+  function perchesFor(a) {
+    const L = Lay(), bs = B.bun.state, taken = new Set(Object.values(actors).map((o) => o.perch && o.perch.id).filter(Boolean));
+    if (!B.floors?.viewingOther() && bs.perch) taken.add(bs.perch.id);
+    return (L.perches || []).filter((p) => p.who && p.who.includes(a.kind) && !taken.has(p.id));
+  }
+  function usePerch(a, p) {
+    const hops = (p.via || []).concat([{ x: p.x, lift: p.lift }]), start = hops[0];
+    goTo(a, start.x, p.y, () => {
+      a.perch = p; a.until = pnow() + 60000; // đang leo, nhảy: chưa nghĩ việc khác
+      if (p.dir) a.dir = p.dir;
+      apply(a);
+      const settle = () => { setPose(a, p.pose || 'sit'); if (p.dir) { a.dir = p.dir; apply(a); } if (Math.random() < 0.3) fx(a); a.until = pnow() + U.rand(p.min || 10000, p.max || 20000); };
+      if (p.kind === 'hide') { a.el.classList.add('hiding'); setPose(a, 'sit'); a.until = pnow() + U.rand(7000, 13000); return; }
+      if (p.kind === 'den') { a.dir = 1; apply(a); settle(); return; }
+      if (p.kind === 'wheel') {
+        liftTo(a, p.lift || 0, 360, 24, () => {
+          setPose(a, 'up'); a.inner.classList.add('walking');
+          document.querySelector(`#svgActors .toy[data-toy="${p.toy}"]`)?.classList.add('wheel-on');
+          a.until = pnow() + U.rand(8000, 14000);
+        });
+        return;
+      }
+      if (p.kind === 'climb') { setPose(a, p.climbPose || 'back'); liftTo(a, p.lift, 900 + p.lift * 10, 0, settle); return; }
+      setPose(a, 'up');
+      let i = 0;
+      const next = () => {
+        if (a.perch !== p) return;
+        if (i >= hops.length) { settle(); return; }
+        const h = hops[i++];
+        if (h.x !== a.x) a.dir = h.x > a.x ? 1 : -1;
+        apply(a);
+        liftTo(a, h.lift, 440 + Math.abs(h.lift - (a.lift || 0)) * 0.6, 30, () => setTimeout(next, i < hops.length ? 240 : 0), h.x);
+      };
+      next();
+    }, false, true);
+  }
+  // Mỗi lần gọi một hành động mới thì thôi chân đi và tắt các trạng thái cũ
+  function arriveActor(actor) {
+    actor.x = actor.target.x; actor.y = actor.target.y; actor.target = null;
+    stopFeet(actor);
+    const callback = actor.onArrival;
+    actor.onArrival = null;
+    apply(actor);
+    if (callback) callback();
+  }
+
   // Ăn hoặc uống ở bát riêng của mình
   function eat(a, what) {
     const sp = B.pets.spotOf(a.pet, what);
     if (!sp) { a.until = pnow() + 4000; return; }
-    goTo(a, sp.x - 46, sp.y + 4, () => {
-      a.dir = 1; apply(a); a.el.classList.add('eating');
+    const off = a.box?.tank ? 22 : 54;
+    goTo(a, sp.x - off, sp.y + 4, () => {
+      a.dir = 1; apply(a); setPose(a, 'eat'); a.el.classList.add('eating');
       if (B.audio) B.audio.play(what === 'food' ? 'eat' : 'drink', { src: 'pet' });
       a.until = pnow() + 3200;
-      setTimeout(() => { if (a.el) { a.el.classList.remove('eating'); } B.pets.consume(a.pet, what); fx(a); }, reduce() ? 600 : 3000);
+      setTimeout(() => { if (a.el) { a.el.classList.remove('eating'); if (a.pose === 'eat') setPose(a, 'up'); } B.pets.consume(a.pet, what); fx(a); }, reduce() ? 600 : 3000);
     });
   }
   // Chơi với đồ chơi riêng: chạy tới, nhảy nhót quanh nó
   function playOwn(a) {
     const toy = B.pets.objects(Lay()).find((o) => o.pet === a.pet && o.it.role === 'toy');
     if (!toy) return;
-    goTo(a, toy.x - 40, toy.y + 4, () => { a.dir = 1; apply(a); fx(a); fx(a, B.friendDef(a.kind).sound); snd(a); let n = 0; const hop = () => { if (n++ > 2 || !a.el) { a.until = pnow() + 5000; return; } a.el.classList.add('hop'); setTimeout(() => { if (a.el) { a.el.classList.remove('hop'); } setTimeout(hop, 160); }, 380); }; hop(); }, true);
+    goTo(a, toy.x - (a.box?.tank ? 20 : 46), toy.y + 4, () => { a.dir = 1; apply(a); fx(a); fx(a, B.friendDef(a.kind).sound); snd(a); a.until = pnow() + 6000; let n = 0; const hop = () => { if (n++ > 2 || !a.el) { a.until = pnow() + 5000; return; } a.el.classList.add('hop'); setTimeout(() => { if (a.el) { a.el.classList.remove('hop'); } setTimeout(hop, 160); }, 380); }; hop(); }, !a.box);
   }
   function fx(a, text) {
     if (!a.el) return;
-    const g = a.el.querySelector('.f-fx');
-    g.insertAdjacentHTML('beforeend', text ? `<g transform="translate(0,-92)"><text class="fx-say" text-anchor="middle">${U.esc(text)}</text></g>` : `<g transform="translate(${U.rand(-14, 14).toFixed(0)},-80)"><path class="fx-heart" d="M0,7 C-12,-3 -7,-12 0,-6 C7,-12 12,-3 0,7Z"/></g>`);
+    const g = a.el.querySelector('.f-fx'), low = a.pose === 'sleep' || a.pose === 'lie', top = low ? -120 : -210;
+    g.insertAdjacentHTML('beforeend', text ? `<g transform="translate(0,${top - 30}) scale(1.5)"><text class="fx-say" text-anchor="middle">${U.esc(text)}</text></g>` : `<g transform="translate(${U.rand(-30, 30).toFixed(0)},${top}) scale(1.6)"><path class="fx-heart" d="M0,7 C-12,-3 -7,-12 0,-6 C7,-12 12,-3 0,7Z"/></g>`);
     const n = g.lastElementChild;
     setTimeout(() => n?.remove(), 1700);
   }
   function restSpot(a, i) {
     const sp = B.scene.spots(), L = Lay();
-    // Mỗi bạn ngủ ở giường riêng của mình; mèo thỉnh thoảng thích bệ cửa sổ hơn
+    // Mỗi bạn ngủ ở giường riêng của mình (ghế cửa sổ, sofa, mặt tủ là chỗ đậu, chọn khi đi chơi trong phòng)
     const own = B.pets?.spotOf ? B.pets.spotOf(a.pet, 'bed') : null;
-    if (a.kind === 'cat' && Math.random() < (own ? 0.35 : 0.6)) return { sill: true, x: L.win.cx - L.win.w * 0.2, y: L.win.bot + 14 };
     if (own) return { x: own.x, y: own.y + 4 };
+    if (a.box) return { x: U.rand(a.box.x1, a.box.x2), y: a.box.y2 };
     if (a.kind === 'hedgehog') return L.lvl >= 4 && B.scene.light().fireOn ? { x: sp.fire.x + 90, y: sp.fire.y + 8 } : { x: sp.bed.x - 170, y: sp.bed.y + 40 };
     return { x: sp.rug.x + (i % 2 ? 90 : -90), y: sp.rug.y + 10 };
   }
   function settle(a, spot, sleep) {
-    const land = () => { if (spot.sill) { a.sill = true; a.x = spot.x; a.y = spot.y; a.dir = 1; apply(a); } setPose(a, sleep ? 'sleep' : 'up'); a.until = pnow() + U.rand(14000, 30000); };
-    if (spot.sill) goTo(a, spot.x, Lay().floor.y1, land); else goTo(a, spot.x, spot.y, land);
+    const land = () => { setPose(a, sleep ? 'sleep' : U.pick(['sit', 'lie'])); a.until = pnow() + U.rand(14000, 30000); };
+    goTo(a, spot.x, spot.y, land);
   }
+  // Chỉ những bạn đi lại tự do ở chung tầng với Bun mới chạy tới làm quen
+  const canMeet = (a) => !a.box && !B.floors?.viewingOther() && !B.S.bun.away;
   function meet(a) {
+    if (!canMeet(a)) { a.until = pnow() + 3000; return; }
     const bs = B.bun.state;
-    goTo(a, bs.x + (a.x < bs.x ? -96 : 96), bs.y + 6, () => {
+    goTo(a, bs.x + (a.x < bs.x ? -110 : 110), bs.y + 6, () => {
       a.dir = bs.x > a.x ? 1 : -1; apply(a);
       fx(a); B.pets.bond(a.id, 1);
       if (B.bun.friendHello) B.bun.friendHello(a.pet);
@@ -130,20 +187,21 @@
     const P = a.pet, S0 = B.S;
     if (feedIfNeeded(a, P, S0)) return;
     if (askForFood(a, P)) return;
-    wanderFriend(a, i, Lay().floor, B.S);
+    wanderFriend(a, i, a.box || Lay().floor, B.S);
   }
   function wanderFriend(actor, index, floor, S) {
-    if (S.bun.away) { actor.until = pnow() + 8000; return; }
-    const hour = B.time.hour(), sleeping = hour >= 22.5 || hour < 6 || B.bun.state.pose === 'sleep';
+    if (S.bun.away && !B.floors?.viewingOther()) { actor.until = pnow() + 8000; return; }
+    const hour = B.time.hour(), sleeping = hour >= 22.5 || hour < 6 || (!B.floors?.viewingOther() && B.bun.state.pose === 'sleep');
     if (sleeping) { settleAtNight(actor, index); return; }
-    const roll = Math.random();
-    if (roll < 0.28 && !S.focus) { meet(actor); return; }
-    if (roll < 0.58) { goTo(actor, U.rand(floor.x1, floor.x2), U.rand(floor.y1 + 10, floor.y2), () => { actor.until = pnow() + U.rand(2000, 6000); }); return; }
-    if (roll < 0.8) { settle(actor, restSpot(actor, index), Math.random() < 0.5); return; }
-    setPose(actor, 'up'); actor.until = pnow() + U.rand(5000, 11000);
+    const roll = Math.random(), spots = actor.box ? [] : perchesFor(actor);
+    if (roll < 0.2 && canMeet(actor) && !S.focus) { meet(actor); return; }
+    if (roll < 0.42 && spots.length) { usePerch(actor, U.pick(spots)); return; }
+    if (roll < 0.68) { goTo(actor, U.rand(floor.x1, floor.x2), U.rand(floor.y1 + (actor.box ? 0 : 10), floor.y2), () => { actor.until = pnow() + U.rand(2000, 6000); }); return; }
+    if (roll < 0.86) { settle(actor, restSpot(actor, index), Math.random() < 0.5); return; }
+    setPose(actor, U.pick(['up', 'sit'])); actor.until = pnow() + U.rand(5000, 11000);
   }
   function feedIfNeeded(a, pet, state) {
-    if (!pet || state.bun.away) return false;
+    if (!pet || (state.bun.away && !B.floors?.viewingOther())) return false;
     if (pet.hunger < 40 && (pet.bowlFood || 0) > 0 && B.pets.spotOf(pet, 'food')) { eat(a, 'food'); return true; }
     if (pet.thirst < 40 && (pet.bowlWater || 0) > 0 && B.pets.spotOf(pet, 'water')) { eat(a, 'water'); return true; }
     return false;
@@ -153,7 +211,7 @@
     a.askUntil = pnow() + 120000;
     const spot = B.pets.spotOf(pet, pet.hunger < 25 ? 'food' : 'water');
     if (!spot) return false;
-    goTo(a, spot.x - 50, spot.y + 6, () => { fx(a, B.friendDef(a.kind).sound); snd(a); a.until = pnow() + 8000; });
+    goTo(a, spot.x - (a.box?.tank ? 22 : 54), spot.y + 6, () => { fx(a, B.friendDef(a.kind).sound); snd(a); a.until = pnow() + 8000; });
     return true;
   }
   function settleAtNight(a, i) {
@@ -167,20 +225,12 @@
       return;
     }
     const dx = actor.target.x - actor.x, dy = actor.target.y - actor.y, distance = Math.hypot(dx, dy);
-    const speed = SPEED[actor.kind] * (actor.fast ? 2.6 : 1) * (reduce() ? 5 : 1);
+    const speed = (SPEED[actor.kind] || 60) * (actor.fast ? 2.6 : 1) * (actor.box?.tank ? 0.5 : 1) * (reduce() ? 5 : 1);
     if (Math.abs(dx) > 2) actor.dir = dx > 0 ? 1 : -1;
     if (distance <= speed * dt) return arriveActor(actor);
     actor.x += (dx / distance) * speed * dt;
     actor.y += (dy / distance) * speed * dt;
     apply(actor);
-  }
-  function arriveActor(actor) {
-    actor.x = actor.target.x; actor.y = actor.target.y; actor.target = null;
-    actor.el.classList.remove('moving');
-    const callback = actor.onArrival;
-    actor.onArrival = null;
-    apply(actor);
-    if (callback) callback();
   }
   function frame(t) {
     const dt = Math.min(0.12, (t - last) / 1000);
@@ -195,24 +245,39 @@
       a.pet = p;
       a.el = document.getElementById('fr-' + p.id);
       if (!a.el) return;
-      a.flip = a.el.querySelector('.f-flip');
-      if (!a.sill) { a.x = U.clamp(a.x, f.x1, f.x2); a.y = U.clamp(a.y, f.y1, f.y2); }
-      a.placedY = -1; a.el.dataset.pose = a.pose;
+      a.flip = a.el.querySelector('.bun-flip'); a.inner = a.el.querySelector('.bun');
+      // Dựng lại cảnh (đổi tầng, mua đồ...) thì bỏ chỗ đậu cũ; bạn trong chuồng hay bể thì đứng lại trong đó
+      const box = boxOf(a), moved = !!a.box !== !!box || a.hab !== Lay().hab;
+      a.box = box; a.hab = Lay().hab; a.perch = null; a.lift = 0; a.liftId = (a.liftId || 0) + 1;
+      const lim = box || f;
+      if (moved && box) { a.x = U.rand(lim.x1, lim.x2); a.y = U.rand(lim.y1, lim.y2); a.target = null; }
+      if (a.target) { a.target.x = U.clamp(a.target.x, lim.x1, lim.x2); a.target.y = U.clamp(a.target.y, lim.y1, lim.y2); }
+      a.x = U.clamp(a.x, lim.x1, lim.x2); a.y = U.clamp(a.y, lim.y1, lim.y2);
+      a.placedY = -1;
+      setPose(a, a.pose === 'eat' ? 'up' : a.pose);
+      if (a.target) { a.el.classList.add('moving'); a.inner.classList.add(a.fast ? 'running' : 'walking'); }
       apply(a);
     });
     Object.keys(actors).forEach((id) => { if (!B.S.pets.some((p) => p.id === id)) delete actors[id]; });
   }
 
   B.friends = {
-    thumb, art: (kind) => ART[kind] || "",
-    svg: () => (B.S.pets || []).map(one).join(''),
-    list: () => Object.keys(actors).map((id) => actors[id]).filter((a) => a.el),
+    thumb, body, size,
+    // Chỉ vẽ những bạn sống ở tầng đang xem
+    svg: () => (B.S.pets || []).filter((p) => !B.floors || B.floors.here(p)).map(one).join(''),
+    list: () => Object.keys(actors).map((id) => actors[id]).filter((a) => a.el?.isConnected),
     init() {
       bind();
       B.on('sceneBuilt', bind);
-      B.on('pets', () => { B.scene.build(); const a = actors[B.S.pets[B.S.pets.length - 1].id]; if (a) { const d = B.scene.spots().door; a.x = d.x; a.y = d.y; apply(a); meet(a); } });
-      // Khi Bun chơi đùa, các bạn cũng chạy theo
-  B.on('bunPlay', () => B.friends.list().forEach((a) => { if (a.kind === 'hedgehog' || a.pose === 'sleep') { return; } const f = Lay().floor; let n = 0; const run = () => { if (n++ >= 3) { a.until = pnow() + 3000; return; } goTo(a, U.rand(f.x1 + 40, f.x2 - 40), U.rand(f.y1 + 20, f.y2 - 10), run, true); }; run(); }));
+      // Bạn mới về: nếu ở chung tầng với Bun thì đi từ cửa vào làm quen
+      B.on('pets', () => { B.scene.build(); const a = actors[B.S.pets[B.S.pets.length - 1].id]; if (a && a.el?.isConnected && !a.box) { const d = B.scene.spots().door; a.x = d.x; a.y = d.y; apply(a); meet(a); } });
+      // Khi Bun chơi đùa, các bạn đi lại tự do ở chung tầng cũng chạy theo
+      B.on('bunPlay', () => B.friends.list().forEach((a) => {
+        if (a.kind === 'hedgehog' || a.kind === 'snake' || a.kind === 'koala' || a.pose === 'sleep' || a.box || B.floors?.viewingOther()) return;
+        const f = Lay().floor; let n = 0;
+        const run = () => { if (n++ >= 3) { a.until = pnow() + 3000; return; } goTo(a, U.rand(f.x1 + 40, f.x2 - 40), U.rand(f.y1 + 20, f.y2 - 10), run, true); };
+        run();
+      }));
       if (!started) { started = true; last = pnow(); requestAnimationFrame(frame); }
     },
     pet(id) {
@@ -222,10 +287,12 @@
       if (a.pose === 'sleep') { setPose(a, 'up'); a.until = pnow() + 6000; }
       B.pets.bond(id, 1); B.care(); B.store.save();
     },
-    // Bun chủ động lại gần một bạn
-    nearest() { const l = B.friends.list().filter((a) => !a.sill); return l.length ? U.pick(l) : null; },
+    // Bun chủ động lại gần một bạn (không lại gần bạn đang ở trong chuồng, bể kính hay trên cao)
+    nearest() { const l = B.friends.list().filter((a) => !a.box && !a.perch); return l.length ? U.pick(l) : null; },
     greeted(id) { const a = actors[id]; if (a) { fx(a); B.pets.bond(id, 1); if (a.pose !== 'sleep') a.until = pnow() + 6000; } },
     goEat(id, what) { const a = actors[id]; if (a) { a.target = null; setPose(a, 'up'); eat(a, what); } },
     playOwn(id) { const a = actors[id]; if (a) { setPose(a, 'up'); playOwn(a); } },
+    // Gọi một bạn tới chỗ đậu cụ thể (dùng khi thử trong app)
+    perch(id, perchId) { const a = actors[id], p = (Lay().perches || []).find((q) => q.id === perchId); if (a?.el && p) { usePerch(a, p); return true; } return false; },
   };
 })();

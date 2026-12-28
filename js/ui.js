@@ -503,7 +503,7 @@
     const cards = B.SPECIES_ORDER.map((id) => {
       const s = B.SPECIES[id], on = id === selected;
       return `<button type="button" class="pick ${on ? 'on' : ''}" data-species="${id}" role="radio" aria-checked="${on}" aria-label="${s.label}: ${s.desc}">
-        ${A.portrait({ head: null, face: null, neck: 'bandana_blue', body: null }, 'sit', 'happy', id)}<strong>${s.label}</strong>${s.hab ? `<em class="pick-hab">${s.hab === 'terrarium' ? 'Sống trong bể kính' : 'Sống trong khu rừng nhỏ'}</em>` : ''}<small>${s.desc}</small></button>`;
+        ${A.portrait({ head: null, face: null, neck: 'bandana_blue', body: null }, 'sit', 'happy', id)}<strong>${s.label}</strong>${s.hab ? `<em class="pick-hab">${B.habitats?.info(s.hab)?.pick || { terrarium: 'Sống trong bể kính', forest: 'Sống trong khu rừng nhỏ' }[s.hab] || ''}</em>` : ''}<small>${s.desc}</small></button>`;
     }).join('');
     return `<div class="pick-grid" role="radiogroup" aria-label="Chọn người bạn nhỏ">${cards}</div>
       <label class="pick-name"><span>Đặt tên cho bạn nhỏ</span><input id="pickName" type="text" maxlength="20" value="${esc(name || 'Bun')}" autocomplete="off"></label>`;
@@ -541,7 +541,8 @@
       const changed = B.SPECIES?.[choice.species] && choice.species !== current;
       if (changed) S.bun.species = choice.species;
       S.seenIntro = true;
-      B.mem.add({ key: 'first_day', icon: 'home', title: 'Ngày đầu tiên', text: `${S.bun.name} bước vào căn phòng nhỏ, ngửi khắp các góc rồi chọn chiếc hộp các-tông làm giường.` });
+      const firstHome = B.habitats?.info(B.habitat())?.first;
+      B.mem.add({ key: 'first_day', icon: 'home', title: 'Ngày đầu tiên', text: `${S.bun.name} ${firstHome || 'bước vào căn phòng nhỏ, ngửi khắp các góc rồi chọn chiếc hộp các-tông làm giường.'}` });
       B.store.save(); m.close();
       if (changed && B.scene?.build) { B.scene.build(); renderAll(); }
       B.bun.sayCat('day', 4500);
@@ -626,7 +627,7 @@
       else { closePopover(); if (a === 'pet') B.bun.pet(); else if (a === 'call') B.bun.call(); else if (a === 'focus') openFocus(); }
     });
     $('#popover').addEventListener('click', (e) => { const f = e.target.closest('[data-food]'); if (f) { closePopover(); B.worldui.feed(f.dataset.food); } });
-    $('#svgActors').addEventListener('click', (e) => { if (!e.target.closest('.friend')) closePopover(); });
+    $('#svgActors').addEventListener('click', (e) => { if (!e.target.closest('.friend, [data-friend-tap]')) closePopover(); });
     $('#btnShop').addEventListener('click', () => openShop());
     $('#btnJournal').addEventListener('click', openJournal);
     $('#btnSettings').addEventListener('click', openSettings);

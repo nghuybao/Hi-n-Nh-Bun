@@ -133,19 +133,19 @@
       cheer: 'vẫy đuôi suốt một lúc lâu', sleepy: 'đi ngủ với cái đuôi vẫn còn vẫy',
       vaccines: ['Vắc-xin lõi C3 (care, viêm gan, parvo)', 'Ho cũi chó (parainfluenza, Bordetella)', 'Xoắn khuẩn (leptospirosis)', 'Tẩy giun', 'Phòng ve, bọ chét', 'Phòng giun tim'],
       walkHi: 'Đi dạo thôi! Gâu!', runLine: 'Gâu! Chạy nè!' },
-    cat: { id: 'cat', label: 'Mèo', noun: 'chú mèo', sound: 'Meo', sfx: 'cat', desc: 'Thích nằm sưởi nắng bên cửa sổ, hay dụi đầu vào tay bạn.',
+    cat: { id: 'cat', label: 'Mèo', hab: 'catio', noun: 'chú mèo', sound: 'Meo', sfx: 'cat', desc: 'Thích nằm sưởi nắng bên cửa sổ, hay dụi đầu vào tay bạn.',
       cheer: 'kêu rừ rừ suốt một lúc lâu', sleepy: 'cuộn tròn đi ngủ, vẫn còn kêu rừ rừ khe khẽ',
       vaccines: ['Vắc-xin lõi F3 (giảm bạch cầu, herpes, calici)', 'Bạch cầu mèo FeLV (nếu hay ra ngoài)', 'Dại', 'Tẩy giun', 'Phòng ve, bọ chét'],
       speed: 1, act: { window: 2.6, sit: 1.5, door: 0.4, trick: 0.5, rug: 1.4 },
       walkHi: 'Ra ngoài một chút cũng được. Meo.', runLine: 'Meo! Tớ chạy đây!',
       lines: { window: ['Con chim sẻ kia… meo.', 'Nắng ở bệ cửa sổ ấm nhất nhà.', 'Tớ thích ngắm trời.'] } },
-    rabbit: { id: 'rabbit', label: 'Thỏ', noun: 'chú thỏ', sound: 'Khịt khịt', sfx: 'rabbit', desc: 'Nhanh nhẹn, hay nhảy quanh tấm thảm và mê gặm rau.',
+    rabbit: { id: 'rabbit', label: 'Thỏ', hab: 'run', noun: 'chú thỏ', sound: 'Khịt khịt', sfx: 'rabbit', desc: 'Nhanh nhẹn, hay nhảy quanh tấm thảm và mê gặm rau.',
       cheer: 'nhảy cẫng lên mấy vòng liền', sleepy: 'nằm duỗi dài đi ngủ, đôi tai vẫn còn khẽ động đậy',
       vaccines: ['Bệnh xuất huyết thỏ (RHDV1, RHDV2)', 'Myxomatosis (nơi có lưu hành)', 'Tẩy giun', 'Kiểm tra răng'],
       speed: 1.15, act: { trick: 1.6, rug: 1.4, door: 0.6 },
       walkHi: 'Đi dạo thôi! Khịt khịt!', runLine: 'Khịt khịt! Xem tớ nhảy xa nè!',
       lines: { played: ['Vui quá! Tớ nhảy cẫng lên luôn!', 'Tớ bắt được rồi nè!', 'Chơi nữa đi!'] } },
-    hedgehog: { id: 'hedgehog', label: 'Nhím', noun: 'bạn nhím', sound: 'Phì phì', sfx: 'hedgehog', desc: 'Chậm rãi, hơi nhút nhát, nhưng rất thích được ở gần bạn.',
+    hedgehog: { id: 'hedgehog', label: 'Nhím', hab: 'hogpen', noun: 'bạn nhím', sound: 'Phì phì', sfx: 'hedgehog', desc: 'Chậm rãi, hơi nhút nhát, nhưng rất thích được ở gần bạn.',
       cheer: 'khụt khịt vui suốt một lúc lâu', sleepy: 'cuộn tròn thành một quả bóng gai nhỏ rồi ngủ ngon lành',
       vaccines: ['Khám tổng quát (nhím không cần tiêm vắc-xin)', 'Tẩy giun', 'Kiểm tra ve tai và nấm da', 'Cắt móng'],
       speed: 0.7, act: { trick: 0.4, door: 0.5, rug: 1.6, front: 0.6 },
@@ -208,17 +208,17 @@
     { kind: 'cat', name: 'Mướp', price: 420, trait: 'Kiêu kỳ', desc: 'Một cô mèo mướp thích nằm trên bệ cửa sổ và giả vờ không quan tâm đến Bun.', sound: 'Meo~' },
     { kind: 'rabbit', name: 'Bông', price: 340, trait: 'Nhút nhát', desc: 'Chú thỏ trắng hay nhảy quanh tấm thảm, thấy Bun chạy là chạy theo.', sound: 'Khịt khịt' },
     { kind: 'hedgehog', name: 'Hạt Dẻ', price: 280, trait: 'Chậm rãi', desc: 'Bạn nhím nhỏ đi rất chậm, thích cuộn tròn ngủ cạnh giường của Bun.', sound: 'Phì phì' },
-    { kind: 'dog', name: 'Mực', price: 380, trait: 'Hiếu động', desc: 'Chú cún đen láy thích chạy theo bóng và nằm gác cằm cạnh Bun.', sound: 'Gâu gâu' },
+    { kind: 'dog', name: 'Mực', price: 380, trait: 'Hiếu động', desc: 'Chú cún hiếu động thích chạy theo bóng và nằm gác cằm cạnh Bun.', sound: 'Gâu gâu' },
+    { kind: 'snake', name: 'Sữa', price: 360, trait: 'Điềm tĩnh', desc: 'Bạn trăn màu kem sống trong bể kính ấm, thích quấn mình trên cành và ngủ trong hang.', sound: 'Xì~' },
+    { kind: 'koala', name: 'Bơ', price: 460, trait: 'Ngái ngủ', desc: 'Bạn koala ôm cây ngủ gần cả ngày, tỉnh dậy là đòi lá bạch đàn tươi.', sound: 'Ụt ịt' },
   ];
-  // Cửa tiệm luôn có ba bạn khác loài với Bun: nếu Bun là mèo, thỏ hay nhím thì bạn cùng loài được thay bằng một bạn cún.
-  // Phốc hươu cũng là cún nên không có thêm bạn cún. Koala không ở chung với cún (ngoài đời chó là mối nguy lớn của koala).
-  // Trăn sống một mình trong bể kính nên không đón bạn nào.
+  // Mỗi bạn sống ở chỗ hợp với loài mình (xem floors.js): loài ở chung được thì chung một tầng, loài khác có tầng riêng.
+  // Cửa tiệm không bán bạn cùng loài với Bun; phốc hươu cũng là cún nên không có thêm bạn cún.
   Object.defineProperty(B, 'FRIENDS', {
     configurable: true, enumerable: true,
     get() {
       const me = B.species().id;
-      if (me === 'snake') return [];
-      return ALL_FRIENDS.filter((f) => (['dog', 'minpin', 'koala'].includes(me) ? f.kind !== 'dog' : f.kind !== me));
+      return ALL_FRIENDS.filter((f) => (['dog', 'minpin'].includes(me) ? f.kind !== 'dog' : f.kind !== me));
     },
   });
   B.friendDef = (kind) => ALL_FRIENDS.find((f) => f.kind === kind);

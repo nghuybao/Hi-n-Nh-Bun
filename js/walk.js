@@ -167,9 +167,10 @@
   }
   function buildActors() {
     // Diễn viên: các bạn đi theo sau, rồi đến Bun ở trước
-    const pets = (B.S.pets || []).filter((p) => p.kind !== 'cat');
+    // Mèo, trăn và koala không đi dạo; các bạn khác đi theo Bun
+    const pets = (B.S.pets || []).filter((p) => !['cat', 'snake', 'koala'].includes(p.kind));
     st.pets = pets.map((p, i) => ({ pet: p, x: st.x - 120 * (i + 1), dir: 1 }));
-    $('#wkActors').innerHTML = st.pets.map((a) => `<g class="friend ${a.pet.kind} moving wk-pet" data-id="${a.pet.id}" data-pose="up"><ellipse class="bun-shadow" cx="0" cy="0" rx="32" ry="6"/><g class="f-flip"><g class="f-in">${B.friends.art(a.pet.kind)}</g></g></g>`).join('')
+    $('#wkActors').innerHTML = st.pets.map((a) => `<g class="friend ${a.pet.kind} wk-pet" data-id="${a.pet.id}" data-pose="up">${B.friends.body(a.pet.kind, 'walking')}</g>`).join('')
       + A.bun({ id: 'wkBun', outfit: B.S.bun.outfit, cls: 'walking' });
     const bun = $('#wkBun');
     bun.dataset.mood = B.mood ? B.mood() : 'happy';
@@ -202,7 +203,7 @@
     if (!b) return;
     b.classList.toggle('walking', kind === 'walk');
     b.classList.toggle('running', kind === 'run');
-    $$wkPets().forEach((el) => el.classList.toggle('moving', kind !== 'stop'));
+    $$wkPets().forEach((el) => { const f = el.querySelector('.bun'); if (!f) return; f.classList.toggle('walking', kind === 'walk'); f.classList.toggle('running', kind === 'run'); });
   }
   const $$wkPets = () => Array.from(document.querySelectorAll('#wkActors .wk-pet'));
   function place() {
@@ -214,8 +215,8 @@
     $$wkPets().forEach((el, i) => {
       const a = st.pets[i];
       if (!a) return;
-      el.setAttribute('transform', `translate(${a.x.toFixed(1)},${(pathY(a.x) + 14).toFixed(1)}) scale(.8)`);
-      el.querySelector('.f-flip').style.transform = `scaleX(${a.dir})`;
+      el.setAttribute('transform', `translate(${a.x.toFixed(1)},${(pathY(a.x) + 14).toFixed(1)}) scale(${(0.92 * B.friends.size(a.pet.kind)).toFixed(3)})`);
+      el.querySelector('.bun-flip').style.transform = `scaleX(${a.dir})`;
     });
     const VW = st.VW, want = U.clamp(st.x - VW * 0.38, 0, L - VW);
     st.camX = reduce() ? want : st.camX + (want - st.camX) * 0.08;

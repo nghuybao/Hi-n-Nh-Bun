@@ -365,72 +365,90 @@
   </g>`,
   };
 
-  /* ================= Trăn hoàng gia (ball python): không có chân, thân là chuỗi khúc tròn ================= */
-  // Trăn trắng (leucistic): thân trắng sữa ánh xanh nhạt và hồng đào, vảy mờ, mõm hồng, mắt đỏ hồng
-  // Tên khóa giữ như cũ: base = màu thân, tan/tanL = ánh xanh và hồng đào, line = viền xanh xám để trăn trắng không chìm vào nền sáng
-  const P = { base: '#F3F6F6', baseD: '#D5E1E6', tan: '#D3E6EF', tanL: '#F5DCCB', line: '#9FB3BF', belly: '#FCF8F0', iris: '#B0474F', tongue: '#D9606C', snout: '#F2BDB4' };
-  // Vảy: vài đường cong nhỏ màu xanh xám nhạt, xếp so le như lớp vảy
-  const scales = (cx, cy, rx, ry) => {
-    let d = '';
-    for (let r = 0; r < 2; r++) for (let k = -1; k <= 1; k++) {
-      const x = cx + k * rx * 0.42 + (r % 2) * rx * 0.21, y = cy - ry * (0.52 - r * 0.3), w = rx * 0.17;
-      d += `M${(x - w).toFixed(1)},${y.toFixed(1)} q${w.toFixed(1)},${(w * 0.9).toFixed(1)} ${(w * 2).toFixed(1)},0 `;
-    }
-    return `<path d="${d}" stroke="${P.baseD}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+  /* ================= Trăn hoàng gia (ball python) trắng kem: không có chân, thân là ống tròn mập ================= */
+  // Theo hình mẫu: thân trơn màu kem sữa, viền nâu nhạt, sống lưng sáng, bụng ấm hơn, mắt đen to tròn, mũi hồng, miệng cười, lưỡi chẻ hồng
+  const P = { body: '#FBF4E6', shade: '#EFE1C9', line: '#D6BA95', hi: '#FFFDF8', hole: '#E3CBA6', eye: '#1F1714', nose: '#EFA39C', tongue: '#EC8A8A', smile: '#B8946E' };
+  // Vẽ một nhóm khúc thân theo từng lớp (viền, thân, bóng bụng, sống lưng) để chỗ nối các khúc liền mạch.
+  // seg: mỗi khúc nằm trong .seg để uốn lượn khi bò (cùng thứ tự ở mọi lớp nên độ trễ khớp nhau)
+  const tubes = (list, seg) => {
+    const wrap = (s) => (seg ? `<g class="seg">${s}</g>` : s);
+    const layer = (fn) => list.map((t) => wrap(fn(t))).join('');
+    const line = (t, c, w, dy) => `<path d="${t.d}" stroke="${c}" stroke-width="${w.toFixed(1)}" fill="none" stroke-linecap="round" stroke-linejoin="round"${dy ? ` transform="translate(0,${dy.toFixed(1)})"` : ''}/>`;
+    return `<g>${layer((t) => line(t, P.line, t.w + 4.4, 0))}</g><g>${layer((t) => line(t, P.body, t.w, 0))}</g>`
+      + `<g>${layer((t) => line(t, P.shade, t.w * 0.42, t.w * 0.24))}</g><g>${layer((t) => line(t, P.hi, t.w * 0.2, -t.w * 0.2))}</g>`;
   };
-  // Một khúc thân: trắng, mảng ánh xanh hoặc hồng đào trên lưng, bụng màu kem, viền mảnh
-  const bead = (cx, cy, rx, ry, i) => {
-    const tint = `<ellipse cx="${cx - rx * 0.1}" cy="${cy - ry * 0.4}" rx="${rx * 0.55}" ry="${ry * 0.32}" fill="${i % 3 === 1 ? P.tanL : P.tan}" opacity=".75"/>`;
-    return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${P.base}" stroke="${P.line}" stroke-width="1.8"/>${tint}<ellipse cx="${cx}" cy="${cy + ry * 0.58}" rx="${rx * 0.78}" ry="${ry * 0.3}" fill="${P.belly}"/>${scales(cx, cy, rx, ry)}`;
+  // Thân thon dần liền một khối: lấy điểm dọc các đường cong, nới ra hai bên theo độ dày ở từng điểm.
+  // Chia thành vài đoạn (pieces); wave đoạn đầu nằm trong .seg để uốn lượn khi bò, các đoạn còn lại đứng yên
+  const bez = (c, t) => { const u = 1 - t; return [u * u * u * c[0] + 3 * u * u * t * c[2] + 3 * u * t * t * c[4] + t * t * t * c[6], u * u * u * c[1] + 3 * u * u * t * c[3] + 3 * u * t * t * c[5] + t * t * t * c[7]]; };
+  const bodyPts = (curves, wf) => {
+    const pts = [];
+    curves.forEach((c, ci) => { for (let i = ci ? 1 : 0; i <= 12; i++) pts.push(bez(c, i / 12)); });
+    const n = pts.length;
+    return pts.map((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+      return { x: p[0], y: p[1], nx: -dy / l, ny: dx / l, w: wf(i / (n - 1)) };
+    });
   };
-  const beads = (list, segs) => list.map((b, i) => (segs ? `<g class="seg">${bead(...b, i)}</g>` : bead(...b, i))).join('');
-  // Vòng cuộn tròn: các vòng chồng lên nhau, vòng trên nhỏ dần
-  const ring = (cx, cy, rx, ry, n) => {
-    let marks = '';
-    for (let i = 0; i < n; i++) {
-      const a = Math.PI * (0.12 + (0.76 * i) / Math.max(1, n - 1)), x = cx - Math.cos(a) * rx * 0.78, y = cy - Math.sin(a) * ry * 0.25;
-      marks += `<ellipse cx="${x.toFixed(1)}" cy="${(y - ry * 0.2).toFixed(1)}" rx="${(rx * 0.17).toFixed(1)}" ry="${(ry * 0.34).toFixed(1)}" fill="${i % 3 === 1 ? P.tanL : P.tan}" opacity=".8"/>`;
-      marks += `<path d="M${(x - rx * 0.07).toFixed(1)},${(y - ry * 0.05).toFixed(1)} q${(rx * 0.07).toFixed(1)},${(ry * 0.22).toFixed(1)} ${(rx * 0.14).toFixed(1)},0" stroke="${P.baseD}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
-    }
-    return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${P.base}" stroke="${P.line}" stroke-width="1.8"/><path d="M${cx - rx * 0.92},${cy + ry * 0.25} C${cx - rx * 0.5},${cy + ry * 1.05} ${cx + rx * 0.5},${cy + ry * 1.05} ${cx + rx * 0.92},${cy + ry * 0.25} C${cx + rx * 0.5},${cy + ry * 0.7} ${cx - rx * 0.5},${cy + ry * 0.7} ${cx - rx * 0.92},${cy + ry * 0.25}Z" fill="${P.belly}"/>${marks}`;
+  const band = (pts, a, b) => {
+    const side = (f) => pts.map((p) => `${(p.x + (p.nx * f * p.w) / 2).toFixed(1)},${(p.y + (p.ny * f * p.w) / 2).toFixed(1)}`);
+    return `M${side(a).concat(side(b).reverse()).join(' L')}Z`;
   };
-  const COIL = `${ring(0, -15, 58, 17, 6)}${ring(-4, -35, 48, 16, 5)}${ring(2, -54, 36, 14, 4)}`;
+  const body = (curves, wf, pieces, wave) => {
+    const pts = bodyPts(curves, wf), n = pts.length, step = Math.ceil((n - 1) / (pieces || 1)), parts = [];
+    for (let i = 0; i < n - 1; i += step) parts.push(pts.slice(Math.max(0, i - 1), Math.min(n, i + step + 1)));
+    const tip = pts[0], cap = (fill, extra) => `<circle cx="${tip.x.toFixed(1)}" cy="${tip.y.toFixed(1)}" r="${(tip.w / 2 + extra).toFixed(1)}" fill="${fill}"/>`;
+    const layer = (fn) => parts.map((q, i) => (i < (wave || 0) ? `<g class="seg">${fn(q, i)}</g>` : fn(q, i))).join('');
+    return `<g>${layer((q, i) => (i ? '' : cap(P.line, 2.2)) + `<path d="${band(q, -1, 1)}" fill="${P.line}" stroke="${P.line}" stroke-width="4.4" stroke-linejoin="round"/>`)}</g>`
+      + `<g>${layer((q, i) => (i ? '' : cap(P.body, 0)) + `<path d="${band(q, -1, 1)}" fill="${P.body}"/>`)}</g>`
+      + `<g>${layer((q) => `<path d="${band(q, 0.12, 0.8)}" fill="${P.shade}"/>`)}</g><g>${layer((q) => `<path d="${band(q, -0.64, -0.24)}" fill="${P.hi}"/>`)}</g>`;
+  };
+  // Độ dày từ chóp đuôi tới thân: to nhanh rồi giữ đều
+  const taper = (tip, max, at) => (s) => tip + (max - tip) * Math.min(1, Math.pow(s / at, 0.8));
+  // Vòng cuộn hình elip: lỗ giữa tối hơn để thấy độ sâu
+  const loop = (cx, cy, rx, ry) => `M${cx - rx},${cy} a${rx},${ry} 0 1,0 ${rx * 2},0 a${rx},${ry} 0 1,0 ${-rx * 2},0`;
+  const hole = (cx, cy, rx, ry, w) => (ry * 2 > w ? `<ellipse cx="${cx}" cy="${cy}" rx="${Math.max(4, rx - w / 2)}" ry="${(ry - w / 2 + 1).toFixed(1)}" fill="${P.hole}"/>` : '');
+  // Cuộn tròn: vòng dưới to, vòng trên nhỏ hơn, đuôi thò ra phía trước. Cổ vươn lên từ vòng trên (nx: cổ lệch sang bên);
+  // khi ngủ thì cổ ngả xuống để đầu gối lên vòng cuộn (sn-rest), như trong hình mẫu
+  const coil = (nx) => {
+    const r2 = { d: loop(2, -58, 42, 14), w: 29 };
+    return `${body([[90, -8, 76, -9, 62, -12, 46, -18]], taper(7, 16, 1))}
+    ${hole(0, -32, 58, 16, 32)}${tubes([{ d: loop(0, -32, 58, 16), w: 32 }])}${hole(2, -58, 42, 14, 29)}
+    <g class="sn-up">${tubes([r2, { d: `M36,-50 C${36 + nx * 0.2},-64 ${nx + 10},-74 ${nx},-86`, w: 28 }])}</g>
+    <g class="sn-rest">${tubes([r2, { d: 'M30,-48 C14,-44 -6,-46 -22,-50', w: 28 }])}</g>`;
+  };
   const snake = {
     scale: 1,
     noBody: true,
     boxes: { avatar: '-60 -96 120 146', portrait: '-110 -206 220 222', head: '-60 -96 120 172' },
     torso: {},
     head(o) {
-      const base = `<path class="head-base" d="M-46,2 C-46,-26 -26,-38 0,-38 C26,-38 46,-26 46,2 C46,22 26,30 0,30 C-26,30 -46,22 -46,2Z" fill="${P.base}" stroke="${P.line}" stroke-width="2"/>
-        <g class="head-back"><path d="M-14,-34 C-6,-20 6,-20 14,-34 C8,-38 -8,-38 -14,-34Z" fill="${P.tan}" stroke="${P.line}" stroke-width="2"/><ellipse cx="-26" cy="-10" rx="8" ry="10" fill="${P.tan}" stroke="${P.line}" stroke-width="2"/><ellipse cx="26" cy="-10" rx="8" ry="10" fill="${P.tan}" stroke="${P.line}" stroke-width="2"/></g>`;
-      // Mặt trăn trắng: đỉnh đầu ánh xanh nhạt, vảy mờ, mõm hồng đào, mắt đỏ hồng
-      const face = `<path d="M-45,2 C-42,26 -20,32 0,32 C20,32 42,26 45,2 C30,9 14,8 0,8 C-14,8 -30,9 -45,2Z" fill="${P.belly}"/>
-        <path d="M-30,-24 C-16,-34 16,-34 30,-24 C18,-28 -18,-28 -30,-24Z" fill="${P.tan}" opacity=".8"/>
-        <path d="M-18,-30 q4,3 8,0 M-4,-32 q4,3 8,0 M10,-30 q4,3 8,0 M-32,-18 q4,3 8,0 M24,-18 q4,3 8,0" stroke="${P.baseD}" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-        <path d="M-30,9 C-20,15 20,15 30,9 C20,19 -20,19 -30,9Z" fill="${P.snout}" opacity=".7"/>
-        ${brows(P.line)}
-        <g class="eyes eyes-open"><circle cx="-20" cy="-6" r="7.4" fill="${P.iris}"/><circle cx="-20" cy="-6" r="7.4" fill="none" stroke="${P.line}" stroke-width="1.6"/><circle cx="-17.4" cy="-9" r="2.6" fill="#fff"/><circle cx="-22" cy="-3" r="1.2" fill="#fff" opacity=".7"/>
-          <circle cx="20" cy="-6" r="7.4" fill="${P.iris}"/><circle cx="20" cy="-6" r="7.4" fill="none" stroke="${P.line}" stroke-width="1.6"/><circle cx="22.6" cy="-9" r="2.6" fill="#fff"/><circle cx="18" cy="-3" r="1.2" fill="#fff" opacity=".7"/></g>
-        ${closedEyes('#7C8F9B', 20)}${blush(31, 8)}
-        <ellipse cx="-6" cy="3" rx="1.6" ry="1.1" fill="#C9A3A0"/><ellipse cx="6" cy="3" rx="1.6" ry="1.1" fill="#C9A3A0"/>
-        <g class="mouth mouth-open"><path d="M-16,13 Q0,24 16,13 Q0,30 -16,13Z" fill="${MOUTH}"/><path class="tongue-flick" d="M0,18 L0,34 L-4,40 M0,34 L4,40" stroke="${P.tongue}" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
-        <g class="mouth mouth-calm"><path d="M-16,13 Q0,22 16,13" stroke="${P.line}" stroke-width="2.2" fill="none" stroke-linecap="round"/><path class="tongue-flick" d="M0,17 L0,32 L-4,38 M0,32 L4,38" stroke="${P.tongue}" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
-        <g class="mouth mouth-sad"><path d="M-10,19 Q0,13 10,19" stroke="${P.line}" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>`;
+      const base = `<path class="head-base" d="M-44,4 C-46,-22 -26,-36 0,-36 C26,-36 46,-22 44,4 C42,22 24,30 0,30 C-24,30 -42,22 -44,4Z" fill="${P.body}" stroke="${P.line}" stroke-width="2.4"/>
+        <g class="head-back"><ellipse cx="0" cy="-20" rx="17" ry="6" fill="${P.hi}"/><path d="M-40,10 C-30,24 30,24 40,10" stroke="${P.shade}" stroke-width="8" fill="none" stroke-linecap="round"/></g>`;
+      const face = `<path d="M-42,9 C-36,24 -18,29 0,29 C18,29 36,24 42,9 C28,18 -28,18 -42,9Z" fill="${P.shade}"/>
+        <ellipse cx="0" cy="-24" rx="18" ry="6" fill="${P.hi}"/>
+        ${brows('#C9AC86')}
+        <g class="eyes eyes-open"><circle cx="-22" cy="-5" r="8.6" fill="${P.eye}"/><circle cx="-19" cy="-8.4" r="3" fill="#fff"/><circle cx="-24.6" cy="-1.6" r="1.4" fill="#fff" opacity=".8"/>
+          <circle cx="22" cy="-5" r="8.6" fill="${P.eye}"/><circle cx="25" cy="-8.4" r="3" fill="#fff"/><circle cx="19.4" cy="-1.6" r="1.4" fill="#fff" opacity=".8"/></g>
+        ${closedEyes(P.eye, 22)}${blush(32, 9)}
+        <ellipse cx="-6" cy="7" rx="2.6" ry="1.8" fill="${P.nose}"/><ellipse cx="6" cy="7" rx="2.6" ry="1.8" fill="${P.nose}"/>
+        <g class="mouth mouth-open"><path d="M-14,15 Q0,28 14,15 Q0,22 -14,15Z" fill="${MOUTH}"/><path class="tongue-flick" d="M0,19 L0,33 L-5,40 M0,33 L5,40" stroke="${P.tongue}" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+        <g class="mouth mouth-calm"><path d="M-15,14 Q-7,21 0,16 Q7,21 15,14" stroke="${P.smile}" stroke-width="2.4" fill="none" stroke-linecap="round"/><path class="tongue-flick" d="M0,18 L0,32 L-5,39 M0,32 L5,39" stroke="${P.tongue}" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+        <g class="mouth mouth-sad"><path d="M-9,20 Q0,14 9,20" stroke="${P.smile}" stroke-width="2.4" fill="none" stroke-linecap="round"/></g>`;
       return wrapHead(o, '', '', base, face);
     },
     poses: () => `
   <g class="pose pose-stand"><g class="bobber">
-    ${beads([[-106, -9, 8, 7], [-92, -11, 11, 10], [-74, -14, 14, 13], [-52, -16, 17, 15], [-26, -17, 18, 17], [0, -18, 19, 18]], true)}
-    ${beads([[24, -20, 19, 19], [42, -34, 18, 19], [52, -54, 17, 18], [58, -74, 16, 17]])}
+    <g class="sn-head-up">    ${body([[-122, -6, -104, -9, -86, -11, -66, -13], [-66, -13, -44, -15, -22, -18, 6, -19], [6, -19, 30, -19, 44, -28, 50, -46], [50, -46, 54, -58, 56, -68, 58, -80]], taper(8, 34, 0.55), 6, 4)}</g>
+    <g class="sn-head-down">${body([[-122, -6, -104, -9, -86, -11, -66, -13], [-66, -13, -44, -15, -22, -18, 6, -19], [6, -19, 30, -19, 52, -21, 74, -24]], taper(8, 34, 0.55), 6, 4)}</g>
   </g></g>
   <g class="pose pose-sit">
-    <g class="breath">${COIL}${beads([[16, -66, 15, 14], [20, -80, 14, 14]])}</g>
+    <g class="breath">${coil(22)}</g>
   </g>
   <g class="pose pose-lie">
-    <g class="breath">${beads([[-118, -7, 7, 6], [-104, -8, 10, 8], [-86, -10, 13, 11], [-62, -12, 16, 13], [-34, -13, 18, 14], [-6, -14, 19, 15], [22, -14, 19, 15], [48, -13, 18, 14], [70, -13, 17, 14]])}</g>
+    <g class="breath">${body([[-128, -6, -110, -8, -90, -10, -66, -12], [-66, -12, -40, -14, -14, -17, 14, -18], [14, -18, 40, -18, 62, -18, 84, -18]], taper(8, 32, 0.6))}</g>
   </g>
   <g class="pose pose-back">
-    <g class="breath">${COIL}${beads([[0, -66, 15, 14], [0, -82, 14, 14]])}</g>
+    <g class="breath">${coil(0)}</g>
   </g>`,
   };
 

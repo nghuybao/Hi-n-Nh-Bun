@@ -1,5 +1,5 @@
 /* Hiên Nhà Bun — chỗ ở theo loài: bể kính cho trăn hoàng gia, khu rừng nhỏ cho koala.
-   Cún, phốc hươu, mèo, thỏ và nhím vẫn ở căn phòng (scene.js). Mỗi chỗ ở giữ riêng đồ đang bày (house.placed)
+   Cún và phốc hươu ở căn phòng (scene.js); nhà lưới, vườn thỏ, chuồng nhím ở homes.js. Mỗi chỗ ở giữ riêng đồ đang bày (house.placed)
    và vị trí kéo thả (house.pos); đồ đã mua, cấp nhà, cúp và ảnh dùng chung. Khi Bun đời mới là loài khác,
    chỗ ở cũ được cất nguyên vẹn trong house.stash để quay lại sau. */
 (function () {
@@ -11,6 +11,10 @@
   // Món này có thuộc chỗ ở hiện tại không (trang phục thì đi theo Bun ở mọi nơi)
   B.inHab = (it) => !it || B.WEAR_SLOTS.includes(it.slot) || habOf(it) === current();
   const NAMES = { room: 'căn phòng', terrarium: 'bể kính', forest: 'khu rừng' };
+  // Chỗ ở đăng ký thêm từ homes.js (nhà lưới cho mèo, sân cỏ cho thỏ, chuồng gỗ cho nhím)
+  const HABS = {};
+  // Chỗ ở ngoài trời hoặc không có rèm: ánh sáng không đổi theo rèm kéo
+  const OPEN = new Set(['forest']);
 
   /* ---------- Đồ riêng của từng chỗ ở ---------- */
   const ITEMS = [
@@ -323,16 +327,24 @@
 
   /* ---------- Gắn vào bộ vẽ chung ---------- */
   const base = { bed: A.bed, rug: A.rug, plant: A.plant, lamp: A.lamp, wall: A.wall, toy: A.toy, lights: A.lights, thumb: A.thumb, houseThumb: A.houseThumb, bowl: A.bowl };
-  A.bed = (id) => (BEDS[id] ? BEDS[id]() : base.bed(id));
-  A.rug = (id, rx, ry) => rugArt(id, rx, ry) ?? base.rug(id, rx, ry);
-  A.plant = (id) => plantArt(id) ?? base.plant(id);
-  A.lamp = (id) => lampArt(id) ?? base.lamp(id);
-  A.wall = (id, outfit) => wallArt(id) ?? base.wall(id, outfit);
-  A.toy = (id) => toyArt(id) ?? base.toy(id);
+  const habArt = (slot, id, ...args) => { const d = HABS[habOf(B.item(id))]; return d && d.art[slot] ? d.art[slot](id, ...args) : null; };
+  A.bed = (id) => (BEDS[id] ? BEDS[id]() : habArt('bed', id) ?? base.bed(id));
+  A.rug = (id, rx, ry) => rugArt(id, rx, ry) ?? habArt('rug', id, rx, ry) ?? base.rug(id, rx, ry);
+  A.plant = (id) => plantArt(id) ?? habArt('plant', id) ?? base.plant(id);
+  A.lamp = (id) => lampArt(id) ?? habArt('lamp', id) ?? base.lamp(id);
+  A.wall = (id, outfit) => wallArt(id) ?? habArt('wall', id) ?? base.wall(id, outfit);
+  A.toy = (id) => toyArt(id) ?? habArt('toy', id) ?? base.toy(id);
   A.lights = (W, y0) => (B.S?.house?.placed?.lights === 'fo_lights' ? firefliesString(W, y0) : base.lights(W, y0));
-  A.bowl = (kind, level) => bowlArt(kind, level) ?? base.bowl(kind, level);
+  A.bowl = (kind, level) => { const d = HABS[current()]; return bowlArt(kind, level) ?? (d && d.art.bowl ? d.art.bowl(kind, level) : null) ?? base.bowl(kind, level); };
   A.thumb = (item, outfit) => {
     if (!item || habOf(item) === 'room') return base.thumb(item, outfit);
+    const hd = HABS[habOf(item)];
+    if (hd) {
+      const vbx = item.vb || { rug: '-130 -62 260 124', wall: '-76 -76 152 152' }[item.slot] || '-120 -150 240 170';
+      if (item.slot === 'bed') { const b = hd.art.bed(item.id); return `<svg viewBox="${vbx}" aria-hidden="true">${b.back + b.front}</svg>`; }
+      const inner = item.slot === 'rug' ? hd.art.rug(item.id, 112, 44) : hd.art[item.slot] ? hd.art[item.slot](item.id) : '';
+      return `<svg viewBox="${vbx}" aria-hidden="true">${inner || ''}</svg>`;
+    }
     const wrap = (vb, inner) => `<svg viewBox="${vb}" aria-hidden="true">${inner}</svg>`;
     if (item.slot === 'bed') { const b = BEDS[item.id](); return wrap(item.vb, b.back + b.front); }
     if (item.slot === 'rug') return wrap('-130 -62 260 124', rugArt(item.id, 112, 44));
@@ -343,8 +355,9 @@
     if (item.slot === 'lights') return wrap('0 50 340 70', firefliesString(340, 66));
     return '';
   };
-  A.houseThumb = (lv) => {
-    const hb = current();
+  A.houseThumb = (lv, hab) => {
+    const hb = hab || current();
+    if (HABS[hb]) return HABS[hb].houseThumb(lv);
     if (hb === 'terrarium') {
       return `<svg viewBox="0 0 120 84" aria-hidden="true"><rect width="120" height="84" rx="8" fill="#8A5A40"/><rect y="0" width="120" height="10" fill="#1E1C1B"/>
         <rect x="10" y="22" width="30" height="22" rx="5" fill="#B08D6E"/><circle cx="25" cy="35" r="6" fill="#2A1A12"/><path d="M34,58 L44,30 M44,30 L36,16 M44,30 L54,18 M14,60 C40,48 70,44 104,30" stroke="#CDB89E" stroke-width="4" stroke-linecap="round" fill="none"/><rect y="58" width="120" height="26" fill="#7A4430"/>
@@ -367,10 +380,11 @@
   };
 
   /* ---------- Bố cục theo chỗ ở ---------- */
-  function layout(L) {
-    const hb = current(), W = L.W;
+  function layout(L, hab) {
+    const hb = hab || current(), W = L.W;
     L.hab = hb;
-    if (hb === 'terrarium') {
+    if (HABS[hb]) HABS[hb].layout(L);
+    else if (hb === 'terrarium') {
       const ww = L.lvl >= 3 ? 210 : 160;
       L.win = { cx: Math.round(W * 0.43), w: ww, top: L.top + 40, bot: L.top + 118 };
       L.desk = { x: 26, w: 226, top: 430 };
@@ -402,7 +416,7 @@
     const S = B.S, cx = L.shelf.cx, w = L.shelf.w, y = L.shelf.y;
     let s = '';
     S.house.trophies.forEach((id, i) => (s += `<g transform="translate(${cx - w / 2 + 22 + i * 30},${y})">${A.trophy(id)}</g>`));
-    const wid = S.house.placed.wall;
+    const wid = (B.scene.placed ? B.scene.placed() : S.house.placed).wall;
     if (wid) s += `<g transform="translate(${cx},${y - 128})"><g id="wallArt">${A.wall(wid, S.bun.outfit)}</g></g>`;
     return s;
   }
@@ -562,6 +576,8 @@
     [[0.035, 56], [0.235, 44], [0.565, 48], [0.795, 64]].forEach(([f, tw], i) => (s += trunk(Math.round(W * f), tw, T - 40, 1000 + i * 20)));
     s += wood(`M${W * 0.235},${T + 200} C${W * 0.3},${T + 120} ${W * 0.36},${T + 70} ${W * 0.42},${T - 10}`, 14) + wood(`M${W * 0.565},${T + 260} C${W * 0.52},${T + 180} ${W * 0.47},${T + 140} ${W * 0.4},${T + 110}`, 12);
     s += gumLeaves(W * 0.42, T + 4, 16, 3000) + gumLeaves(W * 0.4, T + 106, 12, 3100);
+    // Cành ngang thấp trên thân cây giữa: chỗ koala leo lên ngồi
+    s += wood(`M${W * 0.565 + 8},372 C${W * 0.53},370 ${W * 0.5},362 ${W * 0.455},350`, 16) + gumLeaves(W * 0.455, 346, 12, 3150);
     // Cành ngang làm kệ cúp; cành cao hơn để treo đồ
     const tx = Math.round(W * 0.795);
     s += wood(`M${tx - 20},${sh.y + 14} C${tx - 80},${sh.y + 6} ${sh.cx - sh.w / 2 + 40},${sh.y + 8} ${sh.cx - sh.w / 2 - 10},${sh.y - 4}`, 20) + wood(`M${tx - 20},${sh.y - 190} C${tx - 90},${sh.y - 204} ${sh.cx - 60},${sh.y - 200} ${sh.cx - 120},${sh.y - 214}`, 12);
@@ -624,17 +640,19 @@
   }
 
   function bg(L) {
-    const lights = B.S.house.placed.lights ? `<g id="stringLights">${A.lights(L.W, L.top + (L.hab === 'forest' ? 60 : 70))}</g>` : '';
+    const lights = B.scene.placed().lights ? `<g id="stringLights">${A.lights(L.W, L.top + (L.hab === 'forest' ? 60 : 70))}</g>` : '';
+    if (HABS[L.hab]) return HABS[L.hab].bg(L) + lights;
     if (L.hab === 'terrarium') return terrariumBG(L) + lights;
     if (L.hab === 'forest') return forestBG(L) + lights;
     return '';
   }
-  function front(L) { return L.hab === 'terrarium' ? terrariumFront(L) : ''; }
+  function front(L) { if (HABS[L.hab]) return HABS[L.hab].front ? HABS[L.hab].front(L) : ''; return L.hab === 'terrarium' ? terrariumFront(L) : ''; }
 
   /* ---------- Ánh sáng riêng: đèn sưởi trong bể, đom đóm trong rừng ---------- */
   // Đèn sưởi bật ban ngày (7 giờ đến 19 giờ 30) sau khi bạn đã làm xong buổi sáng; trả về các nguồn sáng thêm
   function light(L, st) {
     const scene = document.getElementById('scene'), extra = [];
+    if (HABS[L.hab]) { if (HABS[L.hab].light) return HABS[L.hab].light(L, st); scene.classList.remove('heat-on'); return { extra, handledBeam: false }; }
     if (L.hab === 'terrarium') {
       const on = !st.closed && st.h >= 7 && st.h < 19.5;
       scene.classList.toggle('heat-on', on);
@@ -652,11 +670,41 @@
     if (L.hab === 'forest') {
       scene.classList.remove('heat-on');
       if (st.dark) for (let i = 0; i < 5; i++) extra.push({ x: Math.round(rnd(i + 2300) * L.W), y: Math.round(360 + rnd(i + 2340) * 360), r: 90, a: 0.5, halo: 0 });
-      return { extra, handledBeam: false };
+      // Rừng không có khung cửa sổ: không vẽ vệt nắng hình chữ nhật trên nền cỏ
+      ['beam', 'patch'].forEach((id) => document.getElementById(id)?.setAttribute('opacity', 0));
+      return { extra, handledBeam: true };
     }
     scene.classList.remove('heat-on');
     return { extra, handledBeam: false };
   }
 
-  B.habitats = { ensure, layout, bg, front, light, current, name: () => NAMES[current()], ITEMS };
+  /* ---------- Chỗ đậu: nơi Bun nhảy lên, leo lên, chui vào hay chạy trong đó ---------- */
+  // Mỗi chỗ đậu: x, y (chỗ đứng dưới đất), lift (nâng lên bao nhiêu), pose, kind (jump | climb | hide | wheel), who (loài dùng được)
+  function perches(L) {
+    // Tầng của bạn khác có sẵn món đồ chơi chính của chỗ ở đó (bánh xe, cành leo...); tầng của Bun dùng đồ Bun đã mua
+    const out = [], bed = L.bed, toy = (id) => (B.floors?.viewingOther() ? (B.floors.toys(L.hab).includes(id) ? L.toys[id] : null) : B.S.house.owned.includes(id) && !(B.S.house.stored || []).includes(id) ? L.toys[id] : null);
+    if (L.hab === 'room' && L.sofa) out.push({ id: 'sofa', x: L.sofa.x - 46, y: L.sofa.y + 3, lift: 66, pose: 'lie', kind: 'jump', who: ['dog', 'minpin', 'cat'], say: 'Sofa êm ghê, cho tớ nằm một chút nha.' });
+    // Ghế cạnh cửa sổ (đệm ở độ cao 448): nhảy lên nằm ngắm vườn; mèo còn nhảy được lên mặt tủ trang trí
+    if (L.hab === 'room' && L.seat) out.push({ id: 'seat', x: Math.round(L.seat.x1 + (L.seat.x2 - L.seat.x1) * 0.36), y: 594, lift: 594 - 450, pose: 'lie', kind: 'jump', who: ['dog', 'minpin', 'cat'], say: 'Nằm đây ngắm vườn thích ghê.' });
+    if (L.hab === 'room' && L.desk && L.side && !L.side.fire && !L.tank) out.push({ id: 'side', x: L.desk.x + 36, y: 594, lift: 594 - L.desk.top, pose: 'sit', kind: 'jump', who: ['cat'], say: 'Trên tủ cao nhìn được cả phòng.' });
+    if (L.hab === 'terrarium') {
+      const br = toy('toy_branch');
+      if (br) out.push({ id: 'branch', x: br.x + 10, y: br.y + 2, lift: 44, pose: 'lie', kind: 'climb', who: ['snake'], say: 'Sss… trên cành cao nhìn rõ cả bể.' });
+      out.push({ id: 'hide', x: bed.cx, y: bed.cy + 4, lift: 0, pose: 'sit', kind: 'hide', who: ['snake'] });
+    }
+    // Koala quay lưng ôm thân cây giữa rồi leo lên ngồi ở cành ngang (vẽ trong forestBG ở độ cao cố định)
+    if (L.hab === 'forest') out.push({ id: 'trunk', x: Math.round(L.W * 0.565) - 26, y: 600, lift: 600 - 360, pose: 'sit', kind: 'climb', dir: -1, who: ['koala'], say: 'Ư ừm… trên này mát ghê.', min: 18000, max: 32000 });
+    if (HABS[L.hab] && HABS[L.hab].perches) HABS[L.hab].perches(L, out, toy);
+    // Tầng của bạn khác không bày giường của chỗ ở (bạn ấy có giường riêng) nên bỏ các chỗ trốn gắn với giường
+    return B.floors?.viewingOther() ? out.filter((p) => p.id !== 'den' && p.id !== 'hide') : out;
+  }
+  // Đăng ký một chỗ ở mới: tên, đồ trong tiệm, bộ đồ khởi đầu, tên các cấp nhà và cách vẽ
+  function register(id, def) {
+    HABS[id] = def; NAMES[id] = def.name; STARTER[id] = def.starter; HOUSE_TEXT[id] = def.house;
+    if (def.open) OPEN.add(id);
+    def.items.forEach((it) => { it.hab = id; ITEMS.push(it); if (!B.ITEMS.some((x) => x.id === it.id)) B.ITEMS.push(it); });
+  }
+  // Đồ nghề vẽ dùng chung cho homes.js
+  const kit = { rnd, shadow, leaf, rockShape, moss, wood, pothos, trophiesAndWall, portraitsAndRest };
+  B.habitats = { ensure, layout, bg, front, light, current, perches, register, kit, open: (h) => OPEN.has(h || current()), name: (h) => NAMES[h || current()], info: (h) => HABS[h || current()], starter: (h) => STARTER[h], thumb: (h, lv) => A.houseThumb(lv, h), names: NAMES, ITEMS };
 })();

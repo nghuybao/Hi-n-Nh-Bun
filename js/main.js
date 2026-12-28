@@ -58,6 +58,7 @@
   function initModules() {
     B.bun.init();
     if (B.friends) B.friends.init();
+    if (B.floors) B.floors.init();
     B.ui.init();
     if (B.focusui) B.focusui.init();
     if (B.worldui) B.worldui.init();
